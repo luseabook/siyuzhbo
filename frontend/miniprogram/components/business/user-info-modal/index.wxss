@@ -1,0 +1,160 @@
+/* components/business/user-info-modal/index.wxss */
+
+.modal-content {
+  padding: 40rpx 32rpx;
+}
+
+.modal-header {
+  text-align: center;
+  margin-bottom: 48rpx;
+}
+
+.modal-header .title {
+  display: block;
+  font-size: 36rpx;
+  font-weight: bold;
+  color: #333;
+  margin-bottom: 12rpx;
+}
+
+.modal-header .subtitle {
+  display: block;
+  font-size: 26rpx;
+  color: #999;
+}
+
+.modal-body {
+  margin-bottom: 40rpx;
+}
+
+.form-item {
+  display: flex;
+  align-items: center;
+  padding: 24rpx 0;
+  border-bottom: 1rpx solid #f0f0f0;
+}
+
+.form-item:last-child {
+  border-bottom: none;
+}
+
+.form-item .label {
+  width: 120rpx;
+  font-size: 28rpx;
+  color: #333;
+  flex-shrink: 0;
+}
+
+.form-item .input {
+  flex: 1;
+  font-size: 28rpx;
+  color: #333;
+  text-align: right;
+}
+
+/* 头像 */
+.avatar-item {
+  justify-content: space-between;
+}
+
+.avatar-btn {
+  position: relative;
+  width: 100rpx;
+  height: 100rpx;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: none;
+}
+
+.avatar-btn::after {
+  border: none;
+}
+
+.avatar {
+  width: 100rpx;
+  height: 100rpx;
+  border-radius: 50%;
+  background-color: #f5f5f5;
+}
+
+.avatar-edit {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 36rpx;
+  height: 36rpx;
+  background-color: #ff4d4f;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 手机号按钮 */
+.phone-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: none;
+  font-size: 28rpx;
+}
+
+.phone-btn::after {
+  border: none;
+}
+
+.phone-text {
+  color: #999;
+  margin-right: 8rpx;
+}
+
+.phone-display {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  font-size: 28rpx;
+  color: #333;
+}
+
+.phone-display text {
+  margin-right: 12rpx;
+}
+
+/* 底部按钮 */
+.modal-footer {
+  display: flex;
+  gap: 24rpx;
+}
+
+.modal-footer button {
+  flex: 1;
+  height: 80rpx;
+  line-height: 80rpx;
+  font-size: 28rpx;
+  border-radius: 40rpx;
+  border: none;
+}
+
+.modal-footer button::after {
+  border: none;
+}
+
+.btn-skip {
+  background-color: #f5f5f5;
+  color: #666;
+}
+
+.btn-save {
+  background: linear-gradient(135deg, #ff4d4f, #ff7875);
+  color: #fff;
+}
+
+.btn-save[loading] {
+  opacity: 0.7;
+}

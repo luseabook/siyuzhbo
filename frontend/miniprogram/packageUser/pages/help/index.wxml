@@ -1,0 +1,99 @@
+<!-- packageUser/pages/help/index.wxml - 帮助中心页面 -->
+<view class="help-container">
+  <!-- 搜索栏 -->
+  <view class="search-bar">
+    <view class="search-input-wrap {{searchFocused ? 'focused' : ''}}">
+      <van-icon name="search" class="search-icon" />
+      <input 
+        class="search-input"
+        type="text"
+        placeholder="搜索帮助文章"
+        value="{{keyword}}"
+        bindinput="onSearchInput"
+        bindfocus="onSearchFocus"
+        bindblur="onSearchBlur"
+        bindconfirm="onSearch"
+        confirm-type="search"
+      />
+      <van-icon 
+        wx:if="{{keyword}}" 
+        name="clear" 
+        class="clear-icon" 
+        bindtap="onClearSearch" 
+      />
+    </view>
+    <view wx:if="{{keyword}}" class="search-btn" bindtap="onSearch">搜索</view>
+  </view>
+
+  <!-- 分类标签 -->
+  <scroll-view class="category-tabs" scroll-x enable-flex>
+    <view 
+      class="category-tab {{currentCategory === '' ? 'active' : ''}}"
+      bindtap="onCategoryChange"
+      data-id=""
+    >
+      全部
+    </view>
+    <view 
+      wx:for="{{categories}}" 
+      wx:key="id"
+      class="category-tab {{currentCategory === item.id ? 'active' : ''}}"
+      bindtap="onCategoryChange"
+      data-id="{{item.id}}"
+    >
+      {{item.name}}
+    </view>
+  </scroll-view>
+
+  <!-- 加载状态 -->
+  <custom-loading wx:if="{{loading}}" />
+
+  <!-- 文章列表 -->
+  <view wx:elif="{{articles.length > 0}}" class="article-list">
+    <view 
+      wx:for="{{articles}}" 
+      wx:key="id"
+      class="article-item"
+      bindtap="goToDetail"
+      data-id="{{item.id}}"
+    >
+      <view class="article-header">
+        <view class="article-title">{{item.title}}</view>
+        <view wx:if="{{item.category_name}}" class="article-tag">{{item.category_name}}</view>
+      </view>
+      <view wx:if="{{item.summary}}" class="article-summary">{{item.summary}}</view>
+      <view class="article-footer">
+        <view class="article-views">
+          <van-icon name="eye-o" size="14px" />
+          <text>{{item.view_count || 0}}</text>
+        </view>
+        <van-icon name="arrow" size="14px" color="#999" />
+      </view>
+    </view>
+
+    <!-- 加载更多 -->
+    <view wx:if="{{loadingMore}}" class="loading-more">
+      <van-loading size="20px">加载中...</van-loading>
+    </view>
+    <view wx:elif="{{!hasMore}}" class="no-more">没有更多了</view>
+  </view>
+
+  <!-- 空状态 -->
+  <custom-empty 
+    wx:else 
+    icon="search" 
+    text="{{keyword ? '未找到相关文章' : '暂无帮助文章'}}" 
+  />
+
+  <!-- 底部快捷入口 -->
+  <view class="quick-links">
+    <view class="quick-link" bindtap="goToAgreement">
+      <van-icon name="description" size="20px" />
+      <text>用户协议</text>
+    </view>
+    <view class="quick-link" bindtap="goToPrivacy">
+      <van-icon name="shield-o" size="20px" />
+      <text>隐私政策</text>
+    </view>
+  </view>
+</view>

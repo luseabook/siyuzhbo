@@ -1,0 +1,10 @@
+{
+  "navigationBarTitleText": "优惠券",
+  "enablePullDownRefresh": true,
+  "usingComponents": {
+    "van-button": "@vant/weapp/button/index",
+    "van-loading": "@vant/weapp/loading/index",
+    "coupon-card": "/components/business/coupon-card/coupon-card",
+    "custom-empty": "/components/common/empty/empty"
+  }
+}

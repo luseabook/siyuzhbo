@@ -1,0 +1,378 @@
+/* pages/cart/index.wxss - 购物车页面样式 */
+
+.container {
+  min-height: 100vh;
+  background-color: #f5f5f5;
+  padding-bottom: constant(safe-area-inset-bottom);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* 加载状态 */
+.loading-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+}
+
+/* 未登录/空购物车 */
+.not-logged,
+.empty-cart {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 200rpx;
+}
+
+.empty-image {
+  width: 240rpx;
+  height: 240rpx;
+  margin-bottom: 32rpx;
+}
+
+.empty-text {
+  font-size: 28rpx;
+  color: #999999;
+  margin-bottom: 40rpx;
+}
+
+.login-btn,
+.shop-btn {
+  width: 240rpx;
+  height: 80rpx;
+  line-height: 80rpx;
+  background-color: #ff4d4f;
+  color: #ffffff;
+  font-size: 28rpx;
+  border-radius: 40rpx;
+  border: none;
+}
+
+/* 顶部操作栏 */
+.cart-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20rpx 24rpx;
+  background-color: #ffffff;
+}
+
+.cart-title {
+  font-size: 26rpx;
+  color: #666666;
+}
+
+.edit-btn {
+  font-size: 26rpx;
+  color: #ff4d4f;
+}
+
+/* 购物车列表 */
+.cart-list {
+  height: calc(100vh - 200rpx);
+  padding: 0 20rpx;
+}
+
+.cart-section {
+  margin-top: 20rpx;
+}
+
+/* 滑动单元格 */
+.swipe-cell {
+  margin-bottom: 20rpx;
+  border-radius: 16rpx;
+  overflow: hidden;
+}
+
+/* 购物车项 */
+.cart-item {
+  display: flex;
+  align-items: center;
+  padding: 24rpx;
+  background-color: #ffffff;
+  border-radius: 16rpx;
+  position: relative;
+}
+
+.cart-item.unavailable {
+  opacity: 0.7;
+}
+
+/* 选择框 */
+.checkbox {
+  width: 44rpx;
+  height: 44rpx;
+  border: 2rpx solid #dddddd;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 20rpx;
+  flex-shrink: 0;
+  transition: all 0.2s;
+}
+
+.checkbox.checked {
+  border-color: #ff4d4f;
+  background-color: #fff5f5;
+}
+
+.checkbox.disabled {
+  background-color: #f5f5f5;
+}
+
+/* 失效标记 */
+.invalid-badge {
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 50%;
+  background-color: #cccccc;
+  color: #ffffff;
+  font-size: 18rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 20rpx;
+  flex-shrink: 0;
+}
+
+/* 商品图片 */
+.item-image {
+  width: 160rpx;
+  height: 160rpx;
+  border-radius: 12rpx;
+  margin-right: 20rpx;
+  flex-shrink: 0;
+  background-color: #f5f5f5;
+}
+
+/* 商品信息 */
+.item-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.item-name {
+  font-size: 26rpx;
+  color: #333333;
+  line-height: 1.4;
+  margin-bottom: 8rpx;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.item-spec {
+  font-size: 22rpx;
+  color: #999999;
+  margin-bottom: 8rpx;
+  padding: 4rpx 12rpx;
+  background-color: #f5f5f5;
+  border-radius: 4rpx;
+  display: inline-block;
+  max-width: fit-content;
+}
+
+.item-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: auto;
+  padding-top: 12rpx;
+}
+
+/* 价格样式 */
+.price {
+  color: #ff4d4f;
+  font-size: 32rpx;
+  font-weight: 600;
+}
+
+.price-symbol {
+  font-size: 22rpx;
+  font-weight: normal;
+}
+
+.invalid-price {
+  color: #999999;
+  text-decoration: line-through;
+}
+
+.invalid-reason {
+  font-size: 22rpx;
+  color: #999999;
+}
+
+/* 滑动删除按钮 */
+.delete-slot {
+  width: 130rpx;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background-color: #ff4d4f;
+  color: #ffffff;
+}
+
+.delete-text {
+  font-size: 24rpx;
+  margin-top: 8rpx;
+}
+
+/* 失效商品区域 */
+.invalid-section {
+  margin-top: 30rpx;
+}
+
+.invalid-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20rpx 24rpx;
+  background-color: #ffffff;
+  border-radius: 16rpx 16rpx 0 0;
+}
+
+.invalid-title {
+  display: flex;
+  align-items: center;
+  font-size: 26rpx;
+  color: #666666;
+}
+
+.invalid-title van-icon {
+  margin-left: 8rpx;
+}
+
+.clear-btn {
+  font-size: 24rpx;
+  color: #999999;
+}
+
+.invalid-list {
+  background-color: #ffffff;
+  border-radius: 0 0 16rpx 16rpx;
+  padding: 0 24rpx 24rpx;
+}
+
+.invalid-list .swipe-cell {
+  margin-bottom: 16rpx;
+}
+
+.invalid-list .swipe-cell:last-child {
+  margin-bottom: 0;
+}
+
+.invalid-list .cart-item {
+  padding: 16rpx 0;
+  border-radius: 0;
+  border-bottom: 1rpx solid #f0f0f0;
+}
+
+.invalid-list .cart-item:last-child {
+  border-bottom: none;
+}
+
+/* 底部占位 */
+.bottom-placeholder {
+  height: 140rpx;
+}
+
+/* 底部结算栏 */
+.cart-footer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  height: 100rpx;
+  padding: 0 24rpx;
+  background-color: #ffffff;
+  box-shadow: 0 -2rpx 12rpx rgba(0, 0, 0, 0.05);
+  z-index: 100;
+}
+
+.safe-area-bottom {
+  padding-bottom: constant(safe-area-inset-bottom);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.select-all {
+  display: flex;
+  align-items: center;
+  font-size: 26rpx;
+  color: #333333;
+}
+
+.select-all .checkbox {
+  margin-right: 12rpx;
+}
+
+.footer-spacer {
+  flex: 1;
+}
+
+.total-info {
+  flex: 1;
+  text-align: right;
+  padding-right: 24rpx;
+  font-size: 26rpx;
+  color: #333333;
+}
+
+.total-info .price {
+  font-size: 36rpx;
+}
+
+.checkout-btn {
+  width: 200rpx;
+  height: 72rpx;
+  line-height: 72rpx;
+  background-color: #ff4d4f;
+  color: #ffffff;
+  font-size: 28rpx;
+  border-radius: 36rpx;
+  padding: 0;
+  border: none;
+}
+
+.checkout-btn.disabled {
+  background-color: #cccccc;
+}
+
+.delete-btn-footer {
+  width: 200rpx;
+  height: 72rpx;
+  line-height: 72rpx;
+  background-color: #ff4d4f;
+  color: #ffffff;
+  font-size: 28rpx;
+  border-radius: 36rpx;
+  padding: 0;
+  border: none;
+}
+
+.delete-btn-footer.disabled {
+  background-color: #cccccc;
+}
+
+/* 文本省略 */
+.text-ellipsis-2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Stepper 样式覆盖 */
+.cart-item .van-stepper {
+  --stepper-background-color: #f5f5f5;
+  --stepper-button-round-theme-color: #ff4d4f;
+}

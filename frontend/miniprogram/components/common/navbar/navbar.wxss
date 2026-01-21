@@ -1,0 +1,73 @@
+/* 自定义导航栏样式 */
+.navbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 999;
+  background-color: var(--navbar-bg-color, #ffffff);
+}
+
+.navbar-status-bar {
+  width: 100%;
+}
+
+.navbar-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16rpx;
+  box-sizing: border-box;
+}
+
+.navbar-left {
+  display: flex;
+  align-items: center;
+  min-width: 80rpx;
+  height: 100%;
+}
+
+.navbar-back,
+.navbar-home {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 60rpx;
+  height: 60rpx;
+  border-radius: 50%;
+}
+
+.navbar-back:active,
+.navbar-home:active {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+.navbar-center {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  overflow: hidden;
+}
+
+.navbar-title {
+  font-size: 32rpx;
+  font-weight: 500;
+  max-width: 400rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.navbar-right {
+  display: flex;
+  align-items: center;
+  min-width: 80rpx;
+  height: 100%;
+  justify-content: flex-end;
+}
+
+.navbar-placeholder {
+  width: 100%;
+}

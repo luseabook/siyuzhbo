@@ -1,0 +1,8 @@
+{
+  "navigationBarTitleText": "我的团队",
+  "enablePullDownRefresh": true,
+  "usingComponents": {
+    "van-loading": "@vant/weapp/loading/index",
+    "custom-empty": "/components/common/empty/empty"
+  }
+}

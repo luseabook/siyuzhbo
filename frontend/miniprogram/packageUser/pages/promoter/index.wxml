@@ -1,0 +1,210 @@
+<!-- packageUser/pages/promoter/index.wxml - 推广中心页面 -->
+<view class="promoter-page">
+  <!-- 加载中 -->
+  <view class="loading-state" wx:if="{{loading}}">
+    <van-loading size="24px" vertical>加载中...</van-loading>
+  </view>
+  
+  <!-- 已是推广员 -->
+  <block wx:elif="{{isPromoter}}">
+    <!-- 头部信息卡片 -->
+    <view class="header-card">
+      <view class="user-info">
+        <image class="avatar" src="{{promoterInfo.avatar || '/assets/images/default-avatar.png'}}" mode="aspectFill" />
+        <view class="info">
+          <view class="name">{{promoterInfo.nickname || '推广员'}}</view>
+          <view class="level">
+            <text class="level-tag">{{promoterInfo.level_name || 'Lv.1'}}</text>
+          </view>
+        </view>
+      </view>
+      
+      <!-- 邀请码 -->
+      <view class="invite-code" wx:if="{{promoterInfo.invite_code}}">
+        <text class="label">邀请码：</text>
+        <text class="code">{{promoterInfo.invite_code}}</text>
+        <text class="copy-btn" bindtap="copyInviteCode">复制</text>
+      </view>
+    </view>
+    
+    <!-- 佣金统计 -->
+    <view class="stats-card">
+      <view class="stats-row">
+        <view class="stat-item" bindtap="goToWithdraw">
+          <view class="stat-value">{{promoterInfo.available_commission || '0.00'}}</view>
+          <view class="stat-label">可提现(元)</view>
+        </view>
+        <view class="stat-item">
+          <view class="stat-value">{{promoterInfo.pending_commission || '0.00'}}</view>
+          <view class="stat-label">待结算(元)</view>
+        </view>
+        <view class="stat-item">
+          <view class="stat-value">{{promoterInfo.total_commission || '0.00'}}</view>
+          <view class="stat-label">累计佣金(元)</view>
+        </view>
+      </view>
+      
+      <view class="withdraw-btn" bindtap="goToWithdraw">
+        <text>立即提现</text>
+        <van-icon name="arrow" />
+      </view>
+    </view>
+    
+    <!-- 团队统计 -->
+    <view class="team-card">
+      <view class="card-title">我的团队</view>
+      <view class="team-stats">
+        <view class="team-item">
+          <view class="team-value">{{promoterInfo.team_count || 0}}</view>
+          <view class="team-label">团队总人数</view>
+        </view>
+        <view class="team-item">
+          <view class="team-value">{{promoterInfo.direct_count || 0}}</view>
+          <view class="team-label">直推人数</view>
+        </view>
+        <view class="team-item">
+          <view class="team-value">{{promoterInfo.indirect_count || 0}}</view>
+          <view class="team-label">间推人数</view>
+        </view>
+      </view>
+    </view>
+    
+    <!-- 分享统计 -->
+    <view class="share-card" wx:if="{{shareStats}}">
+      <view class="card-title">推广数据</view>
+      <view class="share-stats">
+        <view class="share-item">
+          <view class="share-value">{{shareStats.total_shares || 0}}</view>
+          <view class="share-label">分享次数</view>
+        </view>
+        <view class="share-item">
+          <view class="share-value">{{shareStats.total_clicks || 0}}</view>
+          <view class="share-label">点击次数</view>
+        </view>
+        <view class="share-item">
+          <view class="share-value">{{shareStats.total_orders || 0}}</view>
+          <view class="share-label">成交订单</view>
+        </view>
+      </view>
+    </view>
+    
+    <!-- 功能菜单 -->
+    <view class="menu-card">
+      <view 
+        class="menu-item" 
+        wx:for="{{menuList}}" 
+        wx:key="title"
+        data-item="{{item}}"
+        bindtap="onMenuTap"
+      >
+        <view class="menu-left">
+          <van-icon name="{{item.icon}}" size="20px" color="#666" />
+          <text class="menu-title">{{item.title}}</text>
+        </view>
+        <van-icon name="arrow" color="#ccc" />
+      </view>
+    </view>
+  </block>
+  
+  <!-- 审核中 -->
+  <block wx:elif="{{promoterStatus === 'pending'}}">
+    <view class="status-card pending">
+      <van-icon name="clock-o" size="60px" color="#faad14" />
+      <view class="status-title">申请审核中</view>
+      <view class="status-desc">您的推广员申请正在审核中，请耐心等待</view>
+    </view>
+  </block>
+  
+  <!-- 审核拒绝 -->
+  <block wx:elif="{{promoterStatus === 'rejected'}}">
+    <view class="status-card rejected">
+      <van-icon name="close" size="60px" color="#ff4d4f" />
+      <view class="status-title">申请未通过</view>
+      <view class="status-desc">{{promoterInfo.reject_reason || '您的申请未通过审核，请重新申请'}}</view>
+      <van-button type="danger" size="small" round bindtap="onReapply">重新申请</van-button>
+    </view>
+  </block>
+  
+  <!-- 未申请 - 申请表单 -->
+  <block wx:else>
+    <view class="apply-page">
+      <!-- 顶部介绍 -->
+      <view class="apply-header">
+        <view class="apply-intro">
+          <view class="intro-title">成为推广员</view>
+          <view class="intro-desc">分享商品赚取佣金，邀请好友获得奖励</view>
+        </view>
+      </view>
+      
+      <!-- 用户信息展示 -->
+      <view class="user-info-card" wx:if="{{userInfo}}">
+        <view class="card-title">申请人信息</view>
+        <view class="user-info-row">
+          <image class="user-avatar" src="{{userInfo.avatar || '/assets/images/default-avatar.png'}}" mode="aspectFill" />
+          <view class="user-detail">
+            <view class="user-name">{{userInfo.nickname || '微信用户'}}</view>
+            <view class="user-phone" wx:if="{{userInfo.phone}}">{{userInfo.phone}}</view>
+          </view>
+        </view>
+      </view>
+      
+      <!-- 权益说明 -->
+      <view class="benefits-card">
+        <view class="card-title">推广员权益</view>
+        <view class="benefit-list">
+          <view class="benefit-item">
+            <van-icon name="gold-coin-o" size="24px" color="#ff4d4f" />
+            <view class="benefit-text">
+              <view class="benefit-title">佣金奖励</view>
+              <view class="benefit-desc">分享商品成交后获得佣金</view>
+            </view>
+          </view>
+          <view class="benefit-item">
+            <van-icon name="friends-o" size="24px" color="#ff4d4f" />
+            <view class="benefit-text">
+              <view class="benefit-title">团队奖励</view>
+              <view class="benefit-desc">邀请好友成为推广员获得额外奖励</view>
+            </view>
+          </view>
+          <view class="benefit-item">
+            <van-icon name="gift-o" size="24px" color="#ff4d4f" />
+            <view class="benefit-text">
+              <view class="benefit-title">专属福利</view>
+              <view class="benefit-desc">享受推广员专属优惠和活动</view>
+            </view>
+          </view>
+        </view>
+      </view>
+      
+      <!-- 申请表单 - 只需要邀请码 -->
+      <view class="apply-form">
+        <view class="card-title">填写邀请码</view>
+        
+        <view class="form-item">
+          <view class="form-label">邀请码</view>
+          <input 
+            class="form-input" 
+            placeholder="选填，有邀请码请填写"
+            placeholder-style="color: #969799; font-size: 28rpx;"
+            value="{{applyForm.invite_code}}"
+            data-field="invite_code"
+            bindinput="onInputChange"
+          />
+        </view>
+        
+        <view class="form-tip">没有邀请码也可以直接申请</view>
+        
+        <van-button 
+          type="danger" 
+          block 
+          round
+          loading="{{applying}}"
+          disabled="{{applying}}"
+          bindtap="onSubmitApply"
+        >
+          提交申请
+        </van-button>
+      </view>
+    </view>
+  </block>
+</view>

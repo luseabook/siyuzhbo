@@ -1,0 +1,8 @@
+{
+  "navigationBarTitleText": "分享推广",
+  "usingComponents": {
+    "van-icon": "@vant/weapp/icon/index",
+    "van-button": "@vant/weapp/button/index",
+    "van-loading": "@vant/weapp/loading/index"
+  }
+}

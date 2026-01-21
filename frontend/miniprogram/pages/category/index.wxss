@@ -1,0 +1,271 @@
+/* pages/category/index.wxss - 分类页面样式 */
+/* Requirements: 4.1, 4.2 - 分类树展示、分类筛选商品 */
+
+.container {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: #f5f5f5;
+}
+
+/* 搜索栏 */
+.search-bar {
+  display: flex;
+  align-items: center;
+  height: 72rpx;
+  margin: 20rpx 24rpx;
+  padding: 0 24rpx;
+  background-color: #f5f5f5;
+  border-radius: 36rpx;
+  flex-shrink: 0;
+}
+
+.search-placeholder {
+  margin-left: 16rpx;
+  font-size: 26rpx;
+  color: #999999;
+}
+
+/* 加载状态 */
+.loading-container {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* 分类页面布局 */
+.category-page {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+}
+
+/* 左侧分类栏 */
+.category-sidebar {
+  width: 180rpx;
+  height: 100%;
+  background-color: #f8f8f8;
+  flex-shrink: 0;
+}
+
+.category-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24rpx 12rpx;
+  font-size: 26rpx;
+  color: #666666;
+  position: relative;
+  transition: all 0.2s;
+}
+
+.category-item.active {
+  background-color: #ffffff;
+  color: #ff4d4f;
+  font-weight: 600;
+}
+
+.category-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 6rpx;
+  height: 48rpx;
+  background-color: #ff4d4f;
+  border-radius: 0 3rpx 3rpx 0;
+}
+
+.category-icon {
+  width: 64rpx;
+  height: 64rpx;
+  margin-bottom: 8rpx;
+  border-radius: 8rpx;
+}
+
+.category-emoji {
+  font-size: 48rpx;
+  margin-bottom: 8rpx;
+  line-height: 1;
+}
+
+.category-name {
+  text-align: center;
+  line-height: 1.3;
+  word-break: break-all;
+}
+
+/* 右侧内容区 */
+.category-content {
+  flex: 1;
+  height: 100%;
+  background-color: #ffffff;
+}
+
+/* 二级分类标签 */
+.sub-category-wrapper {
+  padding: 20rpx 0;
+  border-bottom: 1rpx solid #f0f0f0;
+  background-color: #ffffff;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.sub-category-scroll {
+  width: 100%;
+}
+
+.sub-category-list {
+  display: flex;
+  padding: 0 20rpx;
+  white-space: nowrap;
+}
+
+.sub-category-item {
+  display: inline-block;
+  padding: 12rpx 28rpx;
+  margin-right: 16rpx;
+  font-size: 24rpx;
+  color: #666666;
+  background-color: #f5f5f5;
+  border-radius: 28rpx;
+  transition: all 0.2s;
+}
+
+.sub-category-item.active {
+  color: #ffffff;
+  background-color: #ff4d4f;
+}
+
+/* 商品区域 */
+.product-section {
+  padding: 20rpx;
+}
+
+.product-grid {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 -8rpx;
+}
+
+.product-item {
+  width: calc(50% - 16rpx);
+  margin: 0 8rpx 20rpx;
+  background-color: #ffffff;
+  border-radius: 12rpx;
+  overflow: hidden;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+}
+
+.product-image-wrapper {
+  position: relative;
+  width: 100%;
+  height: 240rpx;
+}
+
+.product-image {
+  width: 100%;
+  height: 100%;
+}
+
+.soldout-mask {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.soldout-mask text {
+  color: #ffffff;
+  font-size: 24rpx;
+  padding: 8rpx 20rpx;
+  background-color: rgba(0, 0, 0, 0.6);
+  border-radius: 6rpx;
+}
+
+.product-info {
+  padding: 16rpx;
+}
+
+.product-name {
+  font-size: 26rpx;
+  color: #333333;
+  line-height: 1.4;
+  height: 72rpx;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.product-price-row {
+  display: flex;
+  align-items: baseline;
+  margin-top: 8rpx;
+}
+
+.product-price {
+  color: #ff4d4f;
+  font-weight: 600;
+}
+
+.price-symbol {
+  font-size: 22rpx;
+}
+
+.price-value {
+  font-size: 32rpx;
+}
+
+.original-price {
+  margin-left: 8rpx;
+  font-size: 22rpx;
+  color: #999999;
+  text-decoration: line-through;
+}
+
+.product-sales {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  color: #999999;
+}
+
+/* 加载更多 */
+.loading-more {
+  display: flex;
+  justify-content: center;
+  padding: 24rpx;
+}
+
+/* 没有更多 */
+.no-more {
+  display: flex;
+  justify-content: center;
+  padding: 24rpx;
+  font-size: 24rpx;
+  color: #999999;
+}
+
+/* 空状态 */
+.empty-state {
+  padding: 80rpx 0;
+}
+
+/* 空分类容器 */
+.empty-container {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}

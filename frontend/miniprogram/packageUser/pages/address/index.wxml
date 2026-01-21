@@ -1,0 +1,226 @@
+<!--packageUser/pages/address/index.wxml - 地址管理页面-->
+<view class="address-page">
+  <!-- 加载状态 -->
+  <view wx:if="{{loading}}" class="loading-container">
+    <van-loading size="24px" vertical>加载中...</van-loading>
+  </view>
+
+  <!-- 地址列表 -->
+  <block wx:else>
+    <!-- 空状态 -->
+    <view wx:if="{{addressList.length === 0}}" class="empty-container">
+      <custom-empty 
+        icon="location-o" 
+        description="暂无收货地址"
+      />
+      <view class="empty-action">
+        <van-button 
+          type="primary" 
+          size="small" 
+          round
+          bind:click="addNewAddress"
+        >
+          添加地址
+        </van-button>
+        <van-button 
+          size="small" 
+          round
+          custom-style="margin-left: 20rpx;"
+          bind:click="chooseWxAddress"
+        >
+          导入微信地址
+        </van-button>
+      </view>
+    </view>
+
+    <!-- 地址列表 -->
+    <view wx:else class="address-list">
+      <view 
+        wx:for="{{addressList}}" 
+        wx:key="id"
+        class="address-item"
+        data-address="{{item}}"
+        bindtap="onAddressTap"
+      >
+        <!-- 选择模式下的选中状态 -->
+        <view wx:if="{{selectMode}}" class="address-radio" catchtap="onSelectAddress" data-address="{{item}}">
+          <van-icon 
+            name="{{selectedAddressId === item.id ? 'checked' : 'circle'}}" 
+            size="22px" 
+            color="{{selectedAddressId === item.id ? '#07c160' : '#dcdee0'}}"
+          />
+        </view>
+        
+        <!-- 地址信息 -->
+        <view class="address-content">
+          <view class="address-header">
+            <text class="address-name">{{item.name || item.receiver_name}}</text>
+            <text class="address-phone">{{item.phone || item.receiver_phone}}</text>
+            <view wx:if="{{item.is_default}}" class="default-tag">默认</view>
+          </view>
+          <view class="address-detail">
+            {{item.province}}{{item.city}}{{item.district}}{{item.detail || item.address}}
+          </view>
+        </view>
+        
+        <!-- 操作按钮 -->
+        <view class="address-actions" catchtap="">
+          <view 
+            class="action-btn"
+            data-address="{{item}}"
+            catchtap="onEditAddress"
+          >
+            <van-icon name="edit" size="18px" color="#666" />
+          </view>
+          <view 
+            class="action-btn"
+            data-address="{{item}}"
+            catchtap="setDefaultAddress"
+            wx:if="{{!item.is_default}}"
+          >
+            <van-icon name="star-o" size="18px" color="#666" />
+          </view>
+          <view 
+            class="action-btn delete-btn"
+            data-address="{{item}}"
+            catchtap="onSwipeDelete"
+          >
+            <van-icon name="delete-o" size="18px" color="#ff4d4f" />
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 底部操作栏 -->
+    <view class="footer safe-area-bottom">
+      <!-- 导入微信地址按钮（更醒目） -->
+      <view class="wx-address-btn-primary" bindtap="chooseWxAddress">
+        <van-icon name="wechat" size="20px" color="#fff" />
+        <text>一键导入微信地址</text>
+      </view>
+      <van-button 
+        type="default" 
+        block 
+        round
+        custom-style="margin-top: 16rpx;"
+        bind:click="addNewAddress"
+      >
+        <van-icon name="plus" size="16px" />
+        <text style="margin-left: 8rpx;">手动新增地址</text>
+      </van-button>
+    </view>
+  </block>
+
+  <!-- 编辑/新增地址弹窗 -->
+  <van-popup 
+    show="{{showEditPopup}}" 
+    position="bottom" 
+    round
+    closeable
+    safe-area-inset-bottom
+    custom-style="height: 80vh;"
+    bind:close="closeEditPopup"
+  >
+    <view class="edit-popup">
+      <view class="popup-header">
+        <text class="popup-title">{{editMode === 'add' ? '新增地址' : '编辑地址'}}</text>
+      </view>
+      
+      <scroll-view class="popup-content" scroll-y>
+        <!-- 收货人 -->
+        <view class="form-item">
+          <view class="form-label required">收货人</view>
+          <input 
+            class="form-input"
+            type="text"
+            placeholder="请输入收货人姓名"
+            value="{{form.name}}"
+            maxlength="20"
+            bindinput="onNameInput"
+          />
+        </view>
+        
+        <!-- 手机号 -->
+        <view class="form-item">
+          <view class="form-label required">手机号</view>
+          <input 
+            class="form-input"
+            type="number"
+            placeholder="请输入手机号码"
+            value="{{form.phone}}"
+            maxlength="11"
+            bindinput="onPhoneInput"
+          />
+        </view>
+        
+        <!-- 所在地区 -->
+        <view class="form-item">
+          <view class="form-label required">所在地区</view>
+          <input 
+            class="form-input"
+            type="text"
+            placeholder="省 市 区，用空格分隔"
+            value="{{areaValue}}"
+            bindinput="onAreaInput"
+          />
+        </view>
+        
+        <!-- 详细地址 -->
+        <view class="form-item">
+          <view class="form-label required">详细地址</view>
+          <textarea 
+            class="form-textarea"
+            placeholder="请输入详细地址，如街道、门牌号等"
+            value="{{form.detail}}"
+            maxlength="200"
+            bindinput="onDetailInput"
+            auto-height
+          />
+        </view>
+        
+        <!-- 设为默认 -->
+        <view class="form-item switch-item">
+          <view class="form-label">设为默认地址</view>
+          <switch 
+            checked="{{form.is_default}}"
+            color="#ff4d4f"
+            bindchange="onDefaultChange"
+          />
+        </view>
+      </scroll-view>
+      
+      <!-- 底部按钮 -->
+      <view class="popup-footer">
+        <view wx:if="{{editMode === 'edit'}}" class="delete-link" bindtap="deleteFromEdit">
+          <van-icon name="delete-o" size="16px" />
+          <text>删除地址</text>
+        </view>
+        <van-button 
+          type="primary" 
+          block 
+          round
+          loading="{{submitting}}"
+          loading-text="保存中..."
+          bind:click="saveAddress"
+        >
+          保存
+        </van-button>
+      </view>
+    </view>
+  </van-popup>
+
+  <!-- 删除确认弹窗 -->
+  <van-dialog
+    use-slot
+    show="{{showDeleteConfirm}}"
+    title="确认删除"
+    show-cancel-button
+    confirm-button-color="#ff4d4f"
+    bind:confirm="confirmDelete"
+    bind:cancel="cancelDelete"
+  >
+    <view class="delete-confirm-content">
+      确定要删除这个地址吗？删除后无法恢复。
+    </view>
+  </van-dialog>
+</view>

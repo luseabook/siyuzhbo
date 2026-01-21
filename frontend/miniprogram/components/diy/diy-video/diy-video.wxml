@@ -1,0 +1,25 @@
+<!--components/diy/diy-video/diy-video.wxml-->
+<view class="diy-video" wx:if="{{config.src}}">
+  <video
+    class="video-player"
+    style="height: {{config.height || 400}}rpx;"
+    src="{{config.src}}"
+    poster="{{config.poster}}"
+    autoplay="{{config.autoplay}}"
+    loop="{{config.loop}}"
+    muted="{{config.muted}}"
+    controls="{{config.controls !== false}}"
+    show-center-play-btn="{{!config.autoplay}}"
+    show-play-btn="{{config.controls !== false}}"
+    show-fullscreen-btn="{{config.controls !== false}}"
+    enable-progress-gesture="{{config.controls !== false}}"
+    object-fit="{{config.objectFit || 'contain'}}"
+    bindplay="onPlay"
+    bindpause="onPause"
+    bindended="onEnded"
+    binderror="onError"
+  />
+</view>
+<view class="diy-video-empty" wx:else>
+  <text>请配置视频地址</text>
+</view>

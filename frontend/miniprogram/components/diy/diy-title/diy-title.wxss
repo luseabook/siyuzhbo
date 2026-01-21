@@ -1,0 +1,31 @@
+/* components/diy/diy-title/diy-title.wxss */
+
+.diy-title {
+  background-color: #ffffff;
+}
+
+.title-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.title-text {
+  flex: 1;
+  line-height: 1.4;
+}
+
+.title-more {
+  display: flex;
+  align-items: center;
+  color: #999999;
+  font-size: 26rpx;
+}
+
+.more-text {
+  margin-right: 4rpx;
+}
+
+.more-arrow {
+  font-size: 28rpx;
+}

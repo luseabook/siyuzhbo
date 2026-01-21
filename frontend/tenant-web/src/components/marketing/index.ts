@@ -1,0 +1,6 @@
+export { default as CouponForm } from './CouponForm.vue'
+export { default as CouponRecords } from './CouponRecords.vue'
+export { default as PromotionForm } from './PromotionForm.vue'
+export { default as SeckillForm } from './SeckillForm.vue'
+export { default as CombinationForm } from './CombinationForm.vue'
+export { default as CombinationGroups } from './CombinationGroups.vue'

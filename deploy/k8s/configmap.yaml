@@ -1,0 +1,41 @@
+# ConfigMap for Live Commerce Platform
+# Requirements: 3.1 - Create ConfigMap templates
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: live-commerce
+  labels:
+    app.kubernetes.io/name: live-commerce
+    app.kubernetes.io/component: config
+data:
+  # Server configuration
+  SERVER_PORT: "8080"
+  SERVER_READ_TIMEOUT: "30s"
+  SERVER_WRITE_TIMEOUT: "30s"
+  SERVER_SHUTDOWN_TIMEOUT: "30s"
+  
+  # Database configuration (non-sensitive)
+  DB_PORT: "5432"
+  DB_MAX_OPEN_CONNS: "100"
+  DB_MAX_IDLE_CONNS: "25"
+  DB_CONN_MAX_LIFETIME: "30m"
+  DB_QUERY_TIMEOUT: "30s"
+  DB_POOL_TIMEOUT: "5s"
+  
+  # Redis configuration (non-sensitive)
+  REDIS_PORT: "6379"
+  REDIS_MAX_CONNS: "50"
+  REDIS_POOL_SIZE: "50"
+  
+  # Logging configuration
+  LOG_LEVEL: "info"
+  LOG_FORMAT: "json"
+  
+  # Metrics configuration
+  METRICS_ENABLED: "true"
+  METRICS_PATH: "/metrics"
+  
+  # Health check configuration
+  HEALTH_CHECK_PATH: "/health"
+  READY_CHECK_PATH: "/ready"

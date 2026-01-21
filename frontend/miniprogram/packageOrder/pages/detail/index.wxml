@@ -1,0 +1,343 @@
+<!--packageOrder/pages/detail/index.wxml - 订单详情页面-->
+<view class="container">
+  <!-- 加载中 -->
+  <view wx:if="{{loading}}" class="loading-container">
+    <van-loading size="48rpx" vertical>加载中...</van-loading>
+  </view>
+
+  <block wx:elif="{{order}}">
+    <!-- 订单状态 -->
+    <view class="status-section {{order.status}}">
+      <view class="status-icon">
+        <van-icon 
+          name="{{order.status === 'completed' ? 'checked' : order.status === 'cancelled' ? 'close' : 'clock-o'}}" 
+          size="80rpx" 
+          color="#ffffff" 
+        />
+      </view>
+      <view class="status-info">
+        <text class="status-text">{{order.status_text}}</text>
+        <text class="status-desc">{{order.status_desc}}</text>
+      </view>
+    </view>
+
+    <!-- 收货地址 -->
+    <view class="address-section" wx:if="{{order.address}}">
+      <view class="address-icon">
+        <van-icon name="location-o" size="40rpx" color="#ff4d4f" />
+      </view>
+      <view class="address-info">
+        <view class="address-header">
+          <text class="name">{{order.address.name}}</text>
+          <text class="phone">{{order.address.phone}}</text>
+        </view>
+        <view class="address-detail">
+          {{order.address.province}}{{order.address.city}}{{order.address.district}}{{order.address.detail}}
+        </view>
+      </view>
+      <van-icon 
+        name="phone-o" 
+        size="40rpx" 
+        color="#666" 
+        bindtap="callPhone"
+      />
+    </view>
+
+    <!-- 物流信息 -->
+    <view class="logistics-section" wx:if="{{order.show_logistics_btn && order.express_no}}" bindtap="showLogisticsPopup">
+      <view class="logistics-icon">
+        <van-icon name="logistics" size="40rpx" color="#1890ff" />
+      </view>
+      <view class="logistics-info">
+        <text class="logistics-company">{{order.express_company || '快递'}}</text>
+        <text class="logistics-no">单号：{{order.express_no}}</text>
+      </view>
+      <van-icon name="arrow" size="32rpx" color="#999" />
+    </view>
+
+    <!-- 商品列表 -->
+    <view class="goods-section">
+      <view class="section-title">商品信息</view>
+      <view 
+        class="goods-item" 
+        wx:for="{{order.items}}" 
+        wx:key="id"
+        data-id="{{item.product_id}}"
+        bindtap="goToProduct"
+      >
+        <image 
+          class="goods-image" 
+          src="{{item.product_img || item.product_image || item.image}}" 
+          mode="aspectFill"
+        />
+        <view class="goods-info">
+          <text class="goods-name text-ellipsis-2">{{item.product_name || item.name}}</text>
+          <text class="goods-spec" wx:if="{{item.sku_spec || item.sku_name || item.spec_text}}">
+            {{item.sku_spec || item.sku_name || item.spec_text}}
+          </text>
+          <view class="goods-bottom">
+            <text class="goods-price">¥{{item.price}}</text>
+            <text class="goods-quantity">x{{item.quantity}}</text>
+          </view>
+        </view>
+        <!-- 单品退款按钮 -->
+        <button 
+          wx:if="{{order.show_refund_btn}}"
+          class="item-refund-btn"
+          data-item-id="{{item.id}}"
+          catchtap="applyRefund"
+        >退款</button>
+      </view>
+    </view>
+
+    <!-- 金额明细 -->
+    <view class="amount-section">
+      <view class="amount-row">
+        <text>商品金额</text>
+        <text>¥{{order.goods_amount || order.total_amount}}</text>
+      </view>
+      <view class="amount-row">
+        <text>运费</text>
+        <text wx:if="{{order.freight_amount > 0}}">¥{{order.freight_amount}}</text>
+        <text wx:else class="free-freight">免运费</text>
+      </view>
+      <view class="amount-row" wx:if="{{order.discount_amount > 0}}">
+        <text>优惠</text>
+        <text class="discount">-¥{{order.discount_amount}}</text>
+      </view>
+      <view class="amount-row total">
+        <text>实付金额</text>
+        <text class="total-amount">¥{{order.pay_amount || order.total_amount}}</text>
+      </view>
+    </view>
+
+    <!-- 订单信息 -->
+    <view class="info-section">
+      <view class="section-title">订单信息</view>
+      <view class="info-row">
+        <text class="info-label">订单编号</text>
+        <view class="info-value">
+          <text>{{order.order_no}}</text>
+          <text class="copy-btn" bindtap="copyOrderNo">复制</text>
+        </view>
+      </view>
+      <view class="info-row">
+        <text class="info-label">下单时间</text>
+        <text class="info-value">{{order.created_at}}</text>
+      </view>
+      <view class="info-row" wx:if="{{order.paid_at}}">
+        <text class="info-label">支付时间</text>
+        <text class="info-value">{{order.paid_at}}</text>
+      </view>
+      <view class="info-row" wx:if="{{order.shipped_at}}">
+        <text class="info-label">发货时间</text>
+        <text class="info-value">{{order.shipped_at}}</text>
+      </view>
+      <view class="info-row" wx:if="{{order.remark}}">
+        <text class="info-label">订单备注</text>
+        <text class="info-value">{{order.remark}}</text>
+      </view>
+    </view>
+
+    <!-- 订单时间线 -->
+    <view class="timeline-section" wx:if="{{order.timeline.length > 0}}">
+      <view class="section-title">订单跟踪</view>
+      <view class="timeline">
+        <view 
+          class="timeline-item {{index === 0 ? 'active' : ''}}" 
+          wx:for="{{order.timeline}}" 
+          wx:key="index"
+        >
+          <view class="timeline-dot"></view>
+          <view class="timeline-content">
+            <text class="timeline-title">{{item.title}}</text>
+            <text class="timeline-desc">{{item.desc}}</text>
+            <text class="timeline-time">{{item.time}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 底部操作栏 -->
+    <view class="footer safe-area-bottom">
+      <button class="action-btn" bindtap="contactService">
+        <van-icon name="service-o" size="32rpx" />
+        <text>联系客服</text>
+      </button>
+      
+      <view class="action-btns">
+        <!-- 删除订单 -->
+        <button 
+          wx:if="{{order.show_delete_btn}}"
+          class="btn"
+          bindtap="deleteOrder"
+        >删除订单</button>
+        
+        <!-- 申请退款 -->
+        <button 
+          wx:if="{{order.show_refund_btn}}"
+          class="btn"
+          bindtap="applyRefund"
+        >申请退款</button>
+        
+        <!-- 去评价 -->
+        <button 
+          wx:if="{{order.show_review_btn}}"
+          class="btn primary"
+          bindtap="showReviewPopup"
+        >去评价</button>
+        
+        <!-- 确认收货 -->
+        <button 
+          wx:if="{{order.show_confirm_btn}}"
+          class="btn primary"
+          bindtap="confirmReceipt"
+        >确认收货</button>
+        
+        <!-- 取消订单 -->
+        <button 
+          wx:if="{{order.show_cancel_btn}}"
+          class="btn"
+          bindtap="cancelOrder"
+        >取消订单</button>
+        
+        <!-- 去支付 -->
+        <button 
+          wx:if="{{order.show_pay_btn}}"
+          class="btn primary"
+          bindtap="payOrder"
+          disabled="{{paying}}"
+        >{{paying ? '支付中...' : '去支付'}}</button>
+      </view>
+    </view>
+
+    <!-- 物流弹窗 -->
+    <van-popup 
+      show="{{showLogistics}}" 
+      position="bottom" 
+      round
+      bind:close="closeLogisticsPopup"
+    >
+      <view class="logistics-popup">
+        <view class="popup-header">
+          <text class="popup-title">物流信息</text>
+          <van-icon name="cross" size="40rpx" bindtap="closeLogisticsPopup" />
+        </view>
+        <view class="logistics-header">
+          <text>{{order.express_company || '快递'}}</text>
+          <view class="express-no">
+            <text>{{order.express_no}}</text>
+            <text class="copy-btn" bindtap="copyExpressNo">复制</text>
+          </view>
+        </view>
+        <scroll-view class="logistics-list" scroll-y>
+          <view wx:if="{{logistics && logistics.traces && logistics.traces.length > 0}}">
+            <view 
+              class="logistics-item {{index === 0 ? 'active' : ''}}" 
+              wx:for="{{logistics.traces}}" 
+              wx:key="index"
+            >
+              <view class="logistics-dot"></view>
+              <view class="logistics-content">
+                <text class="logistics-text">{{item.content}}</text>
+                <text class="logistics-time">{{item.time}}</text>
+              </view>
+            </view>
+          </view>
+          <view wx:else class="logistics-empty">
+            <text>暂无物流信息</text>
+          </view>
+        </scroll-view>
+      </view>
+    </van-popup>
+
+    <!-- 评价弹窗 -->
+    <van-popup 
+      show="{{showReviewPopup}}" 
+      position="bottom" 
+      round
+      bind:close="closeReviewPopup"
+    >
+      <view class="review-popup">
+        <view class="popup-header">
+          <text class="popup-title">发表评价</text>
+          <van-icon name="cross" size="40rpx" bindtap="closeReviewPopup" />
+        </view>
+        
+        <view class="review-product" wx:if="{{currentReviewItem}}">
+          <image 
+            class="review-product-image" 
+            src="{{currentReviewItem.product_img || currentReviewItem.product_image || currentReviewItem.image}}" 
+            mode="aspectFill"
+          />
+          <text class="review-product-name text-ellipsis">
+            {{currentReviewItem.product_name || currentReviewItem.name}}
+          </text>
+        </view>
+        
+        <view class="review-rating">
+          <text class="rating-label">商品评分</text>
+          <van-rate 
+            value="{{reviewData.rating}}" 
+            size="40rpx"
+            color="#ff4d4f"
+            void-color="#ddd"
+            bind:change="onRatingChange"
+          />
+        </view>
+        
+        <view class="review-content">
+          <textarea 
+            class="review-textarea"
+            placeholder="请分享您的使用体验，帮助其他买家做出选择"
+            value="{{reviewData.content}}"
+            bindinput="onReviewInput"
+            maxlength="500"
+          />
+          <text class="review-count">{{reviewData.content.length}}/500</text>
+        </view>
+        
+        <view class="review-images">
+          <view 
+            class="image-item" 
+            wx:for="{{reviewData.images}}" 
+            wx:key="index"
+          >
+            <image src="{{item}}" mode="aspectFill" />
+            <van-icon 
+              name="cross" 
+              class="remove-icon"
+              data-index="{{index}}"
+              bindtap="removeReviewImage"
+            />
+          </view>
+          <view 
+            class="image-add" 
+            wx:if="{{reviewData.images.length < 9}}"
+            bindtap="chooseReviewImages"
+          >
+            <van-icon name="plus" size="48rpx" color="#999" />
+            <text>添加图片</text>
+          </view>
+        </view>
+        
+        <view class="review-anonymous">
+          <text>匿名评价</text>
+          <switch 
+            checked="{{reviewData.anonymous}}" 
+            color="#ff4d4f"
+            bindchange="onAnonymousChange"
+          />
+        </view>
+        
+        <button 
+          class="review-submit-btn"
+          bindtap="submitReview"
+          disabled="{{operating}}"
+        >
+          {{operating ? '提交中...' : '提交评价'}}
+        </button>
+      </view>
+    </van-popup>
+  </block>
+</view>

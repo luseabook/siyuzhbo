@@ -1,0 +1,111 @@
+/* packageUser/pages/help/detail.wxss - 文章详情样式 */
+.detail-container {
+  min-height: 100vh;
+  background-color: #fff;
+  padding-bottom: 120rpx;
+}
+
+/* 文章详情 */
+.article-detail {
+  padding: 30rpx;
+}
+
+/* 文章头部 */
+.article-header {
+  padding-bottom: 30rpx;
+  border-bottom: 1rpx solid #eee;
+  margin-bottom: 30rpx;
+}
+
+.article-title {
+  font-size: 40rpx;
+  font-weight: 600;
+  color: #333;
+  line-height: 1.4;
+  margin-bottom: 20rpx;
+}
+
+.article-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16rpx;
+}
+
+.article-category {
+  display: inline-block;
+  padding: 6rpx 20rpx;
+  font-size: 24rpx;
+  color: #ff4d4f;
+  background-color: rgba(255, 77, 79, 0.1);
+  border-radius: 6rpx;
+}
+
+.article-info {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+  font-size: 24rpx;
+  color: #999;
+}
+
+.article-info text {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+}
+
+/* 文章正文 */
+.article-content {
+  font-size: 30rpx;
+  color: #333;
+  line-height: 1.8;
+  word-wrap: break-word;
+}
+
+.article-content image {
+  max-width: 100%;
+  height: auto;
+  margin: 20rpx 0;
+  border-radius: 8rpx;
+}
+
+/* 文章底部 */
+.article-footer {
+  margin-top: 40rpx;
+  padding-top: 30rpx;
+  border-top: 1rpx solid #eee;
+  font-size: 24rpx;
+  color: #999;
+  text-align: right;
+}
+
+/* 分享栏 */
+.share-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 20rpx 30rpx;
+  padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
+  background-color: #fff;
+  border-top: 1rpx solid #eee;
+}
+
+.share-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+  height: 88rpx;
+  font-size: 30rpx;
+  color: #666;
+  background-color: #f5f5f5;
+  border-radius: 44rpx;
+  border: none;
+}
+
+.share-btn::after {
+  border: none;
+}

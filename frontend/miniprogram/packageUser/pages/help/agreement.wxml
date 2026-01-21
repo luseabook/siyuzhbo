@@ -1,0 +1,14 @@
+<!-- packageUser/pages/help/agreement.wxml - 用户协议页面 -->
+<view class="agreement-container">
+  <!-- 加载状态 -->
+  <custom-loading wx:if="{{loading}}" />
+
+  <!-- 协议内容 -->
+  <view wx:elif="{{content}}" class="agreement-content">
+    <view class="agreement-title">{{title}}</view>
+    <rich-text nodes="{{content}}" class="agreement-text" />
+  </view>
+
+  <!-- 空状态 -->
+  <custom-empty wx:else icon="info-o" text="暂无内容" />
+</view>

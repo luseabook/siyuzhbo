@@ -1,0 +1,20 @@
+# 钉钉告警配置
+# 使用 prometheus-webhook-dingtalk 作为中间件
+# GitHub: https://github.com/timonwong/prometheus-webhook-dingtalk
+
+targets:
+  webhook:
+    # 钉钉机器人Webhook地址 (需要替换为实际地址)
+    url: https://oapi.dingtalk.com/robot/send?access_token=YOUR_ACCESS_TOKEN
+    # 钉钉机器人安全设置 - 加签密钥 (可选)
+    secret: YOUR_SECRET_KEY
+    # 消息配置
+    message:
+      # 消息标题
+      title: '{{ template "dingtalk.default.title" . }}'
+      # 消息内容
+      text: '{{ template "dingtalk.default.content" . }}'
+
+# 模板配置
+templates:
+  - /etc/prometheus-webhook-dingtalk/templates/default.tmpl

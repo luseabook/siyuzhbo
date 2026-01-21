@@ -1,0 +1,119 @@
+<!-- SKU选择器组件 -->
+<van-popup 
+  show="{{show}}" 
+  position="bottom" 
+  round
+  safe-area-inset-bottom
+  bind:close="onClose"
+>
+  <view class="sku-container">
+    <!-- 商品信息 -->
+    <view class="sku-header">
+      <image class="sku-image" src="{{selectedSku.image || product.image}}" mode="aspectFill" />
+      <view class="sku-info">
+        <view class="sku-price">
+          <text class="price-symbol">¥</text>
+          <text class="price-value">{{selectedSku.price || product.price}}</text>
+        </view>
+        <view class="sku-stock">库存：{{selectedSku.stock || product.stock}}</view>
+        <view class="sku-selected" wx:if="{{selectedSpecText}}">
+          已选：{{selectedSpecText}}
+        </view>
+      </view>
+      <view class="sku-close" bindtap="onClose">
+        <van-icon name="cross" size="20px" color="#999" />
+      </view>
+    </view>
+    
+    <!-- 规格选择 -->
+    <scroll-view class="sku-body" scroll-y>
+      <view class="sku-group" wx:for="{{processedSpecs}}" wx:key="name" wx:for-item="spec">
+        <view class="sku-group-title">{{spec.name}}</view>
+        <view class="sku-group-values">
+          <view 
+            class="sku-value {{item.selected ? 'selected' : ''}} {{item.disabled ? 'disabled' : ''}}"
+            wx:for="{{spec.values}}" 
+            wx:key="value"
+            wx:for-item="item"
+            data-spec-name="{{spec.name}}"
+            data-value="{{item.value}}"
+            bindtap="onSpecTap"
+          >
+            {{item.value}}
+          </view>
+        </view>
+      </view>
+      
+      <!-- 数量选择 -->
+      <view class="sku-quantity">
+        <view class="sku-quantity-title">数量</view>
+        <view class="sku-quantity-stepper">
+          <van-stepper 
+            value="{{quantity}}" 
+            min="1" 
+            max="{{maxQuantity}}"
+            bind:change="onQuantityChange"
+          />
+        </view>
+      </view>
+    </scroll-view>
+    
+    <!-- 底部按钮 -->
+    <view class="sku-footer">
+      <block wx:if="{{mode === 'both'}}">
+        <view class="sku-btn-wrapper">
+          <van-button 
+            custom-class="sku-btn" 
+            type="warning" 
+            round
+            block
+            disabled="{{!canSubmit}}"
+            bind:click="onAddCart"
+          >
+            加入购物车
+          </van-button>
+        </view>
+        <view class="sku-btn-wrapper">
+          <van-button 
+            custom-class="sku-btn" 
+            type="danger" 
+            round
+            block
+            disabled="{{!canSubmit}}"
+            bind:click="onBuyNow"
+          >
+            立即购买
+          </van-button>
+        </view>
+      </block>
+      <block wx:elif="{{mode === 'cart'}}">
+        <view class="sku-btn-wrapper full">
+          <van-button 
+            custom-class="sku-btn" 
+            type="warning" 
+            round
+            block
+            disabled="{{!canSubmit}}"
+            bind:click="onAddCart"
+          >
+            加入购物车
+          </van-button>
+        </view>
+      </block>
+      <block wx:else>
+        <view class="sku-btn-wrapper full">
+          <van-button 
+            custom-class="sku-btn" 
+            type="danger" 
+            round
+            block
+            disabled="{{!canSubmit}}"
+            bind:click="onBuyNow"
+          >
+            立即购买
+          </van-button>
+        </view>
+      </block>
+    </view>
+  </view>
+</van-popup>

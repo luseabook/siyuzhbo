@@ -1,0 +1,247 @@
+<!--packageLive/pages/playback/index.wxml - 回放播放页-->
+<!--Requirements: 18.2 - 视频播放控制-->
+<!--Requirements: 18.3 - 商品时间轴同步-->
+<!--Requirements: 18.4 - 进度跳转与商品同步-->
+
+<view class="container">
+  <!-- 加载中 -->
+  <view wx:if="{{loading}}" class="loading-container">
+    <van-loading size="48rpx" vertical color="#fff">加载中...</van-loading>
+  </view>
+
+  <!-- 错误状态 -->
+  <view wx:elif="{{error}}" class="error-container">
+    <van-icon name="warning-o" size="120rpx" color="#ff4d4f" />
+    <text class="error-text">{{error}}</text>
+    <view class="error-actions">
+      <van-button type="primary" size="small" bindtap="onRetry">重试</van-button>
+      <van-button type="default" size="small" bindtap="goBack">返回</van-button>
+    </view>
+  </view>
+
+  <!-- 回放播放 -->
+  <view wx:else class="playback-container">
+    <!-- 视频播放器 - Requirements 18.2 -->
+    <view class="video-wrapper" bindtap="onVideoTap">
+      <video
+        id="playbackVideo"
+        class="playback-video"
+        src="{{playUrl}}"
+        autoplay="{{true}}"
+        muted="{{isMuted}}"
+        show-center-play-btn="{{false}}"
+        show-play-btn="{{false}}"
+        show-fullscreen-btn="{{false}}"
+        show-progress="{{false}}"
+        controls="{{false}}"
+        object-fit="contain"
+        enable-progress-gesture="{{true}}"
+        play-btn-position="center"
+        bindplay="onVideoPlay"
+        bindpause="onVideoPause"
+        bindended="onVideoEnded"
+        binderror="onVideoError"
+        bindtimeupdate="onVideoTimeUpdate"
+        bindprogress="onVideoProgress"
+        bindloadedmetadata="onVideoLoadedMetaData"
+        bindfullscreenchange="onFullscreenChange"
+      />
+      
+      <!-- 视频控制层 -->
+      <view class="video-controls {{showControls ? 'show' : ''}}">
+        <!-- 顶部栏 -->
+        <view class="controls-top">
+          <view class="back-btn" bindtap="goBack">
+            <van-icon name="arrow-left" size="40rpx" color="#fff" />
+          </view>
+          <text class="video-title">{{playbackInfo.name || playbackInfo.title || '直播回放'}}</text>
+          <view class="top-right">
+            <!-- 分享按钮 -->
+            <button class="share-btn" open-type="share">
+              <van-icon name="share-o" size="40rpx" color="#fff" />
+            </button>
+          </view>
+        </view>
+        
+        <!-- 中间播放按钮 -->
+        <view class="controls-center">
+          <!-- 快退 -->
+          <view class="seek-btn" bindtap="seekBackward">
+            <van-icon name="replay" size="60rpx" color="#fff" />
+            <text class="seek-text">15s</text>
+          </view>
+          <!-- 播放/暂停 -->
+          <view class="play-btn" bindtap="togglePlay">
+            <van-icon name="{{isPlaying ? 'pause-circle' : 'play-circle'}}" size="100rpx" color="#fff" />
+          </view>
+          <!-- 快进 -->
+          <view class="seek-btn" bindtap="seekForward">
+            <van-icon name="replay" size="60rpx" color="#fff" style="transform: scaleX(-1);" />
+            <text class="seek-text">15s</text>
+          </view>
+        </view>
+        
+        <!-- 底部控制栏 - Requirements 18.2 -->
+        <view class="controls-bottom">
+          <!-- 进度条 -->
+          <view class="progress-wrapper">
+            <text class="time-text">{{currentTimeText}}</text>
+            <view class="progress-bar-container">
+              <!-- 缓冲进度 -->
+              <view class="buffered-bar" style="width: {{buffered}}%;"></view>
+              <!-- 播放进度滑块 -->
+              <van-slider 
+                value="{{progress}}" 
+                bar-height="6rpx"
+                active-color="#ff4d4f"
+                inactive-color="rgba(255,255,255,0.3)"
+                bindchange="onProgressChange"
+                binddrag="onProgressDrag"
+              />
+            </view>
+            <text class="time-text">{{durationText}}</text>
+          </view>
+          
+          <!-- 控制按钮 -->
+          <view class="control-buttons">
+            <!-- 静音 -->
+            <view class="control-btn" bindtap="toggleMute">
+              <van-icon name="{{isMuted ? 'volume-o' : 'volume'}}" size="44rpx" color="#fff" />
+            </view>
+            <!-- 播放速度 -->
+            <view class="control-btn rate-btn" bindtap="toggleRateSelector">
+              <text class="rate-text">{{playbackRate}}x</text>
+            </view>
+            <!-- 全屏 -->
+            <view class="control-btn" bindtap="toggleFullscreen">
+              <van-icon name="{{isFullscreen ? 'shrink' : 'expand-o'}}" size="44rpx" color="#fff" />
+            </view>
+          </view>
+        </view>
+      </view>
+      
+      <!-- 播放速度选择器 -->
+      <view wx:if="{{showRateSelector}}" class="rate-selector" catchtap="toggleRateSelector">
+        <view class="rate-selector-content" catchtap="">
+          <view 
+            wx:for="{{playbackRates}}" 
+            wx:key="*this"
+            class="rate-option {{playbackRate === item ? 'active' : ''}}"
+            data-rate="{{item}}"
+            bindtap="selectPlaybackRate"
+          >
+            {{item}}x
+          </view>
+        </view>
+      </view>
+    </view>
+    
+    <!-- 回放信息区域（非全屏时显示） -->
+    <view wx:if="{{!isFullscreen}}" class="playback-info-area">
+      <!-- 回放标题和主播信息 -->
+      <view class="playback-header">
+        <view class="playback-title-row">
+          <text class="playback-title">{{playbackInfo.name || playbackInfo.title}}</text>
+        </view>
+        <view class="playback-meta">
+          <view class="anchor-info">
+            <image 
+              class="anchor-avatar" 
+              src="{{playbackInfo.anchor_avatar || '/assets/images/default-avatar.png'}}"
+            />
+            <text class="anchor-name">{{playbackInfo.anchor_name || '主播'}}</text>
+          </view>
+          <view class="playback-stats">
+            <van-icon name="eye-o" size="28rpx" color="#999" />
+            <text class="stats-text">{{playbackInfo.view_count || 0}}次观看</text>
+          </view>
+        </view>
+      </view>
+      
+      <!-- 当前商品卡片 - Requirements 18.3 -->
+      <view wx:if="{{currentProduct}}" class="current-product" bindtap="goToProduct" data-id="{{currentProduct.id}}">
+        <view class="current-badge">讲解中</view>
+        <image class="current-image" src="{{currentProduct.image}}" mode="aspectFill" />
+        <view class="current-info">
+          <text class="current-name">{{currentProduct.name}}</text>
+          <text class="current-price">¥{{currentProduct.price}}</text>
+        </view>
+        <view class="current-buy-btn" catchtap="buyProduct" data-id="{{currentProduct.id}}">
+          购买
+        </view>
+        <view class="current-close" catchtap="closeCurrentProduct">
+          <van-icon name="cross" size="24rpx" />
+        </view>
+      </view>
+      
+      <!-- 商品列表入口 -->
+      <view wx:if="{{productList.length > 0}}" class="product-entry" bindtap="toggleProductList">
+        <van-icon name="shopping-cart-o" size="40rpx" color="#ff4d4f" />
+        <text class="product-entry-text">回放商品 ({{productList.length}})</text>
+        <van-icon name="arrow" size="32rpx" color="#999" />
+      </view>
+      
+      <!-- 商品时间轴提示 -->
+      <view wx:if="{{productTimeline.length > 0}}" class="timeline-tip">
+        <van-icon name="info-o" size="28rpx" color="#999" />
+        <text>点击商品可跳转到讲解时间点</text>
+      </view>
+    </view>
+    
+    <!-- 商品列表弹窗 - Requirements 18.3, 18.4 -->
+    <van-popup 
+      show="{{showProductList}}" 
+      position="bottom" 
+      round
+      custom-style="height: 60vh; background: #fff;"
+      bind:close="closeProductList"
+    >
+      <view class="product-popup">
+        <view class="popup-header">
+          <text class="popup-title">回放商品 ({{productList.length}})</text>
+          <van-icon name="cross" size="40rpx" color="#999" bindtap="closeProductList" />
+        </view>
+        <scroll-view class="product-list" scroll-y>
+          <view 
+            wx:for="{{productList}}" 
+            wx:key="id" 
+            class="product-item"
+          >
+            <view class="product-index">{{index + 1}}</view>
+            <image 
+              class="product-image" 
+              src="{{item.image}}" 
+              mode="aspectFill" 
+              bindtap="goToProduct"
+              data-id="{{item.id}}"
+            />
+            <view class="product-info" bindtap="goToProduct" data-id="{{item.id}}">
+              <text class="product-name">{{item.name}}</text>
+              <view class="product-meta">
+                <text class="product-price">¥{{item.price}}</text>
+                <text class="product-sales">已售{{item.sales || 0}}</text>
+              </view>
+            </view>
+            <!-- 跳转到讲解时间点 - Requirements 18.4 -->
+            <view 
+              wx:if="{{productTimeline.length > 0}}"
+              class="product-seek-btn" 
+              bindtap="seekToProduct" 
+              data-id="{{item.id}}"
+            >
+              <van-icon name="play-circle-o" size="32rpx" />
+              <text>看讲解</text>
+            </view>
+            <!-- 购买按钮 -->
+            <view class="product-buy-btn" bindtap="buyProduct" data-id="{{item.id}}">
+              购买
+            </view>
+          </view>
+          <view wx:if="{{productList.length === 0}}" class="empty-products">
+            <van-empty image="search" description="暂无商品" />
+          </view>
+        </scroll-view>
+      </view>
+    </van-popup>
+  </view>
+</view>

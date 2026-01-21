@@ -1,0 +1,65 @@
+<!-- 商品卡片组件 -->
+<view class="product-card {{mode}}" bindtap="onTap">
+  <!-- 商品图片 -->
+  <view class="product-image-wrapper">
+    <image 
+      class="product-image" 
+      src="{{product.image || product.cover}}" 
+      mode="aspectFill"
+      lazy-load
+    />
+    <!-- 标签 -->
+    <view class="product-tags" wx:if="{{showTags}}">
+      <view class="product-tag tag-new" wx:if="{{product.is_new}}">新品</view>
+      <view class="product-tag tag-hot" wx:if="{{product.is_hot}}">热卖</view>
+      <view class="product-tag tag-recommend" wx:if="{{product.is_recommend}}">推荐</view>
+    </view>
+    <!-- 售罄遮罩 -->
+    <view class="product-soldout" wx:if="{{product.stock <= 0}}">
+      <text class="soldout-text">已售罄</text>
+    </view>
+  </view>
+  
+  <!-- 商品信息 -->
+  <view class="product-info">
+    <!-- 商品名称 -->
+    <view class="product-name">
+      <text class="product-name-text">{{product.name}}</text>
+    </view>
+    
+    <!-- 商品描述 -->
+    <view class="product-desc" wx:if="{{showDesc && product.description}}">
+      <text class="product-desc-text">{{product.description}}</text>
+    </view>
+    
+    <!-- 价格区域 -->
+    <view class="product-price-row">
+      <view class="product-price">
+        <text class="price-symbol">¥</text>
+        <text class="price-integer">{{priceInfo.integer}}</text>
+        <text class="price-decimal" wx:if="{{priceInfo.decimal}}">.{{priceInfo.decimal}}</text>
+      </view>
+      <view class="product-original-price" wx:if="{{showOriginalPrice && product.original_price > product.price}}">
+        <text>¥{{product.original_price}}</text>
+      </view>
+    </view>
+    
+    <!-- 销量/库存 -->
+    <view class="product-meta" wx:if="{{showMeta}}">
+      <text class="product-sales" wx:if="{{product.sales !== undefined}}">已售{{product.sales}}</text>
+      <text class="product-stock" wx:if="{{showStock && product.stock !== undefined}}">库存{{product.stock}}</text>
+    </view>
+    
+    <!-- 购买按钮 -->
+    <view class="product-action" wx:if="{{showAction}}" catchtap="onActionTap">
+      <van-button 
+        type="danger" 
+        size="mini" 
+        round
+        disabled="{{product.stock <= 0}}"
+      >
+        {{actionText}}
+      </van-button>
+    </view>
+  </view>
+</view>

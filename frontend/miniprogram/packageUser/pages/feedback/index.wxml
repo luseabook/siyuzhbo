@@ -1,0 +1,289 @@
+<!--packageUser/pages/feedback/index.wxml - 意见反馈页面-->
+<view class="feedback-page">
+  <!-- 顶部Tab切换 -->
+  <view class="tab-bar">
+    <view 
+      class="tab-item {{mode === 'submit' ? 'active' : ''}}"
+      data-mode="submit"
+      bindtap="switchMode"
+    >
+      <text>提交反馈</text>
+    </view>
+    <view 
+      class="tab-item {{mode === 'list' ? 'active' : ''}}"
+      data-mode="list"
+      bindtap="switchMode"
+    >
+      <text>我的反馈</text>
+    </view>
+  </view>
+
+  <!-- 提交反馈表单 -->
+  <view wx:if="{{mode === 'submit'}}" class="submit-form">
+    <!-- 反馈类型 -->
+    <view class="form-item">
+      <view class="item-label">
+        <text class="required">*</text>
+        <text>反馈类型</text>
+      </view>
+      <view class="item-content">
+        <picker 
+          mode="selector" 
+          range="{{typeOptions}}" 
+          value="{{typeIndex}}"
+          bindchange="onTypeChange"
+        >
+          <view class="type-picker">
+            <text class="type-text">{{typeOptions[typeIndex]}}</text>
+            <van-icon name="arrow" color="#999" />
+          </view>
+        </picker>
+      </view>
+    </view>
+
+    <!-- 反馈内容 -->
+    <view class="form-item content-item">
+      <view class="item-label">
+        <text class="required">*</text>
+        <text>反馈内容</text>
+      </view>
+      <view class="item-content">
+        <textarea 
+          class="content-textarea"
+          placeholder="请详细描述您的问题或建议（至少10个字符）"
+          value="{{content}}"
+          maxlength="1000"
+          bindinput="onContentInput"
+        />
+        <view class="content-count">{{content.length}}/1000</view>
+      </view>
+    </view>
+
+    <!-- 图片上传 -->
+    <view class="form-item images-item">
+      <view class="item-label">
+        <text>上传图片</text>
+        <text class="label-hint">（最多{{maxImages}}张）</text>
+      </view>
+      <view class="item-content">
+        <view class="images-grid">
+          <!-- 已上传的图片 -->
+          <view 
+            wx:for="{{images}}" 
+            wx:key="*this" 
+            class="image-item"
+          >
+            <image 
+              class="uploaded-image" 
+              src="{{item}}" 
+              mode="aspectFill"
+              data-url="{{item}}"
+              bindtap="previewImage"
+            />
+            <view 
+              class="delete-btn"
+              data-index="{{index}}"
+              catchtap="deleteImage"
+            >
+              <van-icon name="cross" size="12px" color="#fff" />
+            </view>
+          </view>
+          
+          <!-- 添加图片按钮 -->
+          <view 
+            wx:if="{{images.length < maxImages}}"
+            class="add-image-btn"
+            bindtap="chooseImage"
+          >
+            <van-icon name="plus" size="32px" color="#999" />
+            <text class="add-text">添加图片</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 联系方式 -->
+    <view class="form-item">
+      <view class="item-label">
+        <text>联系方式</text>
+        <text class="label-hint">（选填）</text>
+      </view>
+      <view class="item-content">
+        <input 
+          class="contact-input"
+          placeholder="手机号或微信号，方便我们联系您"
+          value="{{contact}}"
+          maxlength="50"
+          bindinput="onContactInput"
+        />
+      </view>
+    </view>
+
+    <!-- 提交按钮 -->
+    <view class="submit-btn-container">
+      <van-button 
+        type="primary" 
+        block 
+        round
+        loading="{{submitting}}"
+        loading-text="提交中..."
+        disabled="{{submitting}}"
+        bind:click="submitFeedback"
+      >
+        提交反馈
+      </van-button>
+    </view>
+
+    <!-- 提示信息 -->
+    <view class="tips-container">
+      <view class="tips-title">
+        <van-icon name="info-o" size="14px" />
+        <text>温馨提示</text>
+      </view>
+      <view class="tips-list">
+        <text>1. 请详细描述您遇到的问题或建议</text>
+        <text>2. 上传截图可以帮助我们更快定位问题</text>
+        <text>3. 我们会尽快处理您的反馈</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 反馈列表 -->
+  <view wx:elif="{{mode === 'list'}}" class="feedback-list">
+    <!-- 加载状态 -->
+    <view wx:if="{{loading}}" class="loading-container">
+      <van-loading size="24px" vertical>加载中...</van-loading>
+    </view>
+
+    <!-- 空状态 -->
+    <view wx:elif="{{feedbackList.length === 0}}" class="empty-container">
+      <custom-empty 
+        description="暂无反馈记录"
+        icon="comment-o"
+      />
+      <van-button 
+        type="primary" 
+        size="small" 
+        round
+        custom-style="margin-top: 20rpx;"
+        data-mode="submit"
+        bind:click="switchMode"
+      >
+        去提交反馈
+      </van-button>
+    </view>
+
+    <!-- 列表内容 -->
+    <view wx:else class="list-content">
+      <view 
+        wx:for="{{feedbackList}}" 
+        wx:key="id" 
+        class="feedback-item"
+        data-id="{{item.id}}"
+        bindtap="viewDetail"
+      >
+        <view class="item-header">
+          <view class="type-tag {{item.type}}">{{item.typeText}}</view>
+          <view class="status-tag {{item.status}}">{{item.statusText}}</view>
+        </view>
+        <view class="item-content">
+          <text class="content-text">{{item.content}}</text>
+        </view>
+        <view class="item-footer">
+          <text class="time-text">{{item.createdAtText}}</text>
+          <van-icon name="arrow" color="#999" />
+        </view>
+      </view>
+
+      <!-- 加载更多 -->
+      <view wx:if="{{loadingMore}}" class="loading-more">
+        <van-loading size="20px">加载中...</van-loading>
+      </view>
+      
+      <!-- 没有更多 -->
+      <view wx:elif="{{!hasMore && feedbackList.length > 0}}" class="no-more">
+        <text>没有更多了</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 反馈详情弹窗 -->
+  <van-popup 
+    show="{{showDetail}}" 
+    position="bottom"
+    round
+    closeable
+    custom-style="height: 80vh;"
+    bind:close="closeDetail"
+  >
+    <view class="detail-popup" wx:if="{{currentFeedback}}">
+      <view class="detail-header">
+        <text class="detail-title">反馈详情</text>
+      </view>
+      
+      <scroll-view scroll-y class="detail-content">
+        <!-- 基本信息 -->
+        <view class="detail-section">
+          <view class="detail-row">
+            <text class="row-label">反馈类型</text>
+            <view class="type-tag {{currentFeedback.type}}">{{currentFeedback.typeText}}</view>
+          </view>
+          <view class="detail-row">
+            <text class="row-label">状态</text>
+            <view class="status-tag {{currentFeedback.status}}">{{currentFeedback.statusText}}</view>
+          </view>
+          <view class="detail-row">
+            <text class="row-label">提交时间</text>
+            <text class="row-value">{{currentFeedback.createdAtText}}</text>
+          </view>
+        </view>
+
+        <!-- 反馈内容 -->
+        <view class="detail-section">
+          <view class="section-title">反馈内容</view>
+          <view class="section-content">
+            <text>{{currentFeedback.content}}</text>
+          </view>
+        </view>
+
+        <!-- 图片 -->
+        <view class="detail-section" wx:if="{{currentFeedback.images && currentFeedback.images.length > 0}}">
+          <view class="section-title">图片附件</view>
+          <view class="detail-images">
+            <image 
+              wx:for="{{currentFeedback.images}}" 
+              wx:key="*this"
+              class="detail-image"
+              src="{{item}}"
+              mode="aspectFill"
+              data-url="{{item}}"
+              bindtap="previewDetailImage"
+            />
+          </view>
+        </view>
+
+        <!-- 回复内容 -->
+        <view class="detail-section reply-section" wx:if="{{currentFeedback.reply_content}}">
+          <view class="section-title">
+            <van-icon name="chat-o" size="16px" />
+            <text>官方回复</text>
+          </view>
+          <view class="section-content reply-content">
+            <text>{{currentFeedback.reply_content}}</text>
+          </view>
+          <view class="reply-time" wx:if="{{currentFeedback.repliedAtText}}">
+            <text>回复时间：{{currentFeedback.repliedAtText}}</text>
+          </view>
+        </view>
+
+        <!-- 等待回复提示 -->
+        <view class="detail-section waiting-section" wx:elif="{{currentFeedback.status === 'pending' || currentFeedback.status === 'processing'}}">
+          <view class="waiting-content">
+            <van-icon name="clock-o" size="40px" color="#999" />
+            <text>正在处理中，请耐心等待...</text>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+  </van-popup>
+</view>

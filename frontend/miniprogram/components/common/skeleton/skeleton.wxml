@@ -1,0 +1,76 @@
+<!-- 骨架屏组件 -->
+<view class="skeleton-container" wx:if="{{loading}}">
+  <!-- 预设模板：商品列表 -->
+  <block wx:if="{{type === 'product-list'}}">
+    <view class="skeleton-product-list">
+      <view class="skeleton-product-item" wx:for="{{rowCount}}" wx:key="index">
+        <view class="skeleton-product-image {{animate ? 'skeleton-animate' : ''}}"></view>
+        <view class="skeleton-product-info">
+          <view class="skeleton-product-title {{animate ? 'skeleton-animate' : ''}}"></view>
+          <view class="skeleton-product-price {{animate ? 'skeleton-animate' : ''}}"></view>
+        </view>
+      </view>
+    </view>
+  </block>
+  
+  <!-- 预设模板：商品详情 -->
+  <block wx:elif="{{type === 'product-detail'}}">
+    <view class="skeleton-product-detail">
+      <view class="skeleton-detail-image {{animate ? 'skeleton-animate' : ''}}"></view>
+      <view class="skeleton-detail-info">
+        <view class="skeleton-detail-title {{animate ? 'skeleton-animate' : ''}}"></view>
+        <view class="skeleton-detail-price {{animate ? 'skeleton-animate' : ''}}"></view>
+        <view class="skeleton-detail-desc {{animate ? 'skeleton-animate' : ''}}"></view>
+        <view class="skeleton-detail-desc short {{animate ? 'skeleton-animate' : ''}}"></view>
+      </view>
+    </view>
+  </block>
+  
+  <!-- 预设模板：订单列表 -->
+  <block wx:elif="{{type === 'order-list'}}">
+    <view class="skeleton-order-list">
+      <view class="skeleton-order-item" wx:for="{{rowCount}}" wx:key="index">
+        <view class="skeleton-order-header {{animate ? 'skeleton-animate' : ''}}"></view>
+        <view class="skeleton-order-content">
+          <view class="skeleton-order-image {{animate ? 'skeleton-animate' : ''}}"></view>
+          <view class="skeleton-order-info">
+            <view class="skeleton-order-title {{animate ? 'skeleton-animate' : ''}}"></view>
+            <view class="skeleton-order-price {{animate ? 'skeleton-animate' : ''}}"></view>
+          </view>
+        </view>
+        <view class="skeleton-order-footer {{animate ? 'skeleton-animate' : ''}}"></view>
+      </view>
+    </view>
+  </block>
+  
+  <!-- 预设模板：文章列表 -->
+  <block wx:elif="{{type === 'article-list'}}">
+    <view class="skeleton-article-list">
+      <view class="skeleton-article-item" wx:for="{{rowCount}}" wx:key="index">
+        <view class="skeleton-article-content">
+          <view class="skeleton-article-title {{animate ? 'skeleton-animate' : ''}}"></view>
+          <view class="skeleton-article-desc {{animate ? 'skeleton-animate' : ''}}"></view>
+          <view class="skeleton-article-meta {{animate ? 'skeleton-animate' : ''}}"></view>
+        </view>
+        <view class="skeleton-article-image {{animate ? 'skeleton-animate' : ''}}"></view>
+      </view>
+    </view>
+  </block>
+  
+  <!-- 自定义骨架屏 -->
+  <block wx:else>
+    <view class="skeleton-custom">
+      <view 
+        wx:for="{{rows}}" 
+        wx:key="index"
+        class="skeleton-row {{animate ? 'skeleton-animate' : ''}}"
+        style="width: {{item.width || '100%'}}; height: {{item.height || '32rpx'}}; margin-bottom: {{item.marginBottom || '24rpx'}}; border-radius: {{item.round ? '50%' : '8rpx'}};"
+      ></view>
+    </view>
+  </block>
+</view>
+
+<!-- 加载完成后显示内容 -->
+<view wx:else>
+  <slot></slot>
+</view>

@@ -1,0 +1,122 @@
+<!--packageLive/pages/list/index.wxml - 直播列表页-->
+<view class="container">
+  <!-- 功能未开放提示 -->
+  <view wx:if="{{!featureEnabled}}" class="feature-disabled">
+    <van-empty description="该功能暂未开放" />
+  </view>
+
+  <block wx:else>
+    <!-- Tab切换 -->
+    <view class="tabs">
+      <view 
+        wx:for="{{tabs}}" 
+        wx:key="key"
+        class="tab-item {{activeTab === item.key ? 'active' : ''}}"
+        data-key="{{item.key}}"
+        bindtap="onTabChange"
+      >
+        <text>{{item.name}}</text>
+      </view>
+    </view>
+
+    <!-- 加载中 -->
+    <view wx:if="{{loading && liveRooms.length === 0}}" class="loading-container">
+      <van-loading size="48rpx" vertical>加载中...</van-loading>
+    </view>
+
+    <!-- 直播列表 -->
+    <scroll-view 
+      wx:else
+      class="live-list"
+      scroll-y
+      enable-back-to-top
+      refresher-enabled
+      refresher-triggered="{{loading}}"
+      bindrefresherrefresh="onPullDownRefresh"
+      bindscrolltolower="onReachBottom"
+    >
+      <view 
+        wx:for="{{liveRooms}}" 
+        wx:key="id"
+        class="live-card"
+        data-id="{{item.id}}"
+        data-status="{{item.status}}"
+        bindtap="goToRoom"
+      >
+        <!-- 封面图 -->
+        <view class="cover-wrapper">
+          <image 
+            class="live-cover" 
+            src="{{item.cover || '/assets/images/default-live-cover.png'}}" 
+            mode="aspectFill" 
+            lazy-load
+          />
+          
+          <!-- 直播状态标识 -->
+          <view class="live-status status-{{item.status}}">
+            <view wx:if="{{item.status === 'live'}}" class="status-dot"></view>
+            <text>{{item.statusText}}</text>
+          </view>
+          
+          <!-- 观看人数 -->
+          <view wx:if="{{item.status === 'live'}}" class="view-count">
+            <van-icon name="eye-o" size="24rpx" />
+            <text>{{item.viewCountText}}</text>
+          </view>
+          
+          <!-- 预约时间 -->
+          <view wx:if="{{item.status === 'pending' && item.scheduleTimeText}}" class="schedule-time">
+            <van-icon name="clock-o" size="24rpx" />
+            <text>{{item.scheduleTimeText}}</text>
+          </view>
+        </view>
+        
+        <!-- 直播信息 -->
+        <view class="live-info">
+          <text class="live-title text-ellipsis">{{item.name || item.title}}</text>
+          <view class="live-meta">
+            <view class="anchor-info">
+              <image 
+                class="anchor-avatar" 
+                src="{{item.anchor_avatar || '/assets/images/default-avatar.png'}}" 
+              />
+              <text class="anchor-name">{{item.anchor_name || '主播'}}</text>
+            </view>
+            
+            <!-- 预约按钮（仅预告状态显示） -->
+            <view 
+              wx:if="{{item.status === 'pending'}}"
+              class="subscribe-btn {{item.isSubscribed ? 'subscribed' : ''}}"
+              data-id="{{item.id}}"
+              data-subscribed="{{item.isSubscribed}}"
+              catchtap="toggleSubscribe"
+            >
+              <van-icon name="{{item.isSubscribed ? 'checked' : 'bell'}}" size="28rpx" />
+              <text>{{item.isSubscribed ? '已预约' : '预约'}}</text>
+            </view>
+            
+            <!-- 观看回放按钮（仅已结束状态显示） -->
+            <view wx:if="{{item.status === 'ended' && item.enable_playback}}" class="playback-btn">
+              <van-icon name="play-circle-o" size="28rpx" />
+              <text>看回放</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 空状态 -->
+      <view wx:if="{{liveRooms.length === 0 && !loading}}" class="empty-state">
+        <van-empty 
+          image="search" 
+          description="{{activeTab === 'live' ? '暂无直播中的内容' : activeTab === 'pending' ? '暂无预告直播' : '暂无直播'}}"
+        />
+      </view>
+
+      <!-- 加载更多 -->
+      <view wx:if="{{liveRooms.length > 0}}" class="load-more">
+        <van-loading wx:if="{{loading}}" size="24rpx">加载中...</van-loading>
+        <text wx:elif="{{!hasMore}}" class="no-more">没有更多了</text>
+      </view>
+    </scroll-view>
+  </block>
+</view>

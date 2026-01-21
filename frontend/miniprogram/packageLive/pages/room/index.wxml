@@ -1,0 +1,444 @@
+<!--packageLive/pages/room/index.wxml - 直播间页面-->
+<!--支持横屏（传统布局）和竖屏（抖音风格）两种模式-->
+
+<view class="container {{isVerticalMode ? 'vertical-mode' : 'horizontal-mode'}}">
+  <!-- 加载中 -->
+  <view wx:if="{{loading}}" class="loading-container">
+    <van-loading size="48rpx" vertical color="#fff">进入直播间...</van-loading>
+  </view>
+
+  <!-- 错误状态 -->
+  <view wx:elif="{{error}}" class="error-container">
+    <van-icon name="warning-o" size="120rpx" color="#ff4d4f" />
+    <text class="error-text">{{error}}</text>
+    <view class="error-actions">
+      <van-button wx:if="{{!isBanned}}" type="primary" size="small" bindtap="onRetry">重试</van-button>
+      <van-button type="default" size="small" bindtap="goBack">返回</van-button>
+    </view>
+  </view>
+
+  <!-- 直播已结束 -->
+  <view wx:elif="{{isLiveEnded}}" class="ended-container">
+    <image class="ended-cover" src="{{roomInfo.cover || '/assets/images/default-live-cover.png'}}" mode="aspectFill"/>
+    <view class="ended-overlay">
+      <view class="ended-content">
+        <van-icon name="video-o" size="80rpx" color="#fff" />
+        <text class="ended-title">直播已结束</text>
+        <text class="ended-subtitle">{{roomInfo.name}}</text>
+        <view class="ended-actions">
+          <van-button wx:if="{{hasPlayback}}" type="primary" size="small" bindtap="goToPlayback">观看回放</van-button>
+          <van-button type="default" size="small" bindtap="goBack">返回列表</van-button>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- ==================== 竖屏模式（抖音风格） ==================== -->
+  <view wx:elif="{{isVerticalMode}}" class="live-container vertical">
+    <!-- 全屏视频（点击触发点赞） -->
+    <video
+      id="liveVideo"
+      class="fullscreen-video"
+      src="{{playUrl}}"
+      autoplay="{{true}}"
+      muted="{{isMutedAudio}}"
+      show-center-play-btn="{{false}}"
+      show-play-btn="{{false}}"
+      show-fullscreen-btn="{{false}}"
+      show-progress="{{false}}"
+      controls="{{false}}"
+      object-fit="cover"
+      bindplay="onVideoPlay"
+      binderror="onVideoError"
+      bindtap="onLike"
+    />
+
+    <!-- 顶部信息栏 -->
+    <view class="v-top-bar">
+      <view class="v-anchor-card">
+        <image class="v-anchor-avatar" src="{{roomInfo.anchor_avatar || '/assets/images/default-avatar.png'}}"/>
+        <view class="v-anchor-info">
+          <text class="v-anchor-name">{{roomInfo.anchor_name || '主播'}}</text>
+          <text class="v-viewer-count">{{roomInfo.view_count || 0}}观看</text>
+        </view>
+        <view class="v-follow-btn {{isFollowed ? 'followed' : ''}}" catchtap="onFollow">
+          {{isFollowed ? '已关注' : '+关注'}}
+        </view>
+      </view>
+      <view class="v-close-btn" bindtap="goBack">
+        <van-icon name="cross" size="40rpx" color="#fff"/>
+      </view>
+    </view>
+
+    <!-- 跑马灯 -->
+    <view wx:if="{{marqueeEnabled && marqueeContent}}" class="v-marquee">
+      <text style="color: {{marqueeColor}};">{{marqueeContent}}</text>
+    </view>
+
+    <!-- 弹幕区域（左下角） -->
+    <scroll-view class="v-danmaku-area" scroll-y scroll-into-view="{{scrollToView}}" show-scrollbar="{{false}}">
+      <view wx:for="{{danmakuList}}" wx:key="id" class="v-danmaku-item">
+        <block wx:if="{{item.type === 'system'}}">
+          <text class="v-system-msg">📢 {{item.content}}</text>
+        </block>
+        <block wx:elif="{{item.type === 'enter'}}">
+          <text class="v-enter-msg">{{item.nickname}} 进入直播间</text>
+        </block>
+        <block wx:else>
+          <text class="v-chat-nickname">{{item.nickname}}</text>
+          <text class="v-chat-content">{{item.content}}</text>
+        </block>
+      </view>
+      <view id="danmaku-bottom"></view>
+    </scroll-view>
+
+    <!-- 讲解中商品卡片（抖音风格：右下角大卡片） -->
+    <view wx:if="{{explainingProduct}}" class="v-product-card-wrapper">
+      <!-- 热卖标签（卡片外部右上角，中控台填写hot_sales时才显示） -->
+      <view wx:if="{{explainingProduct.hot_sales}}" class="v-product-hot">
+        <text class="v-hot-icon">🔥</text>
+        <text class="v-hot-text">热卖×{{explainingProduct.hot_sales}}</text>
+      </view>
+      <!-- 商品卡片主体 - 点击弹出半屏购买 -->
+      <view class="v-product-card" bindtap="showQuickBuy" data-id="{{explainingProduct.product_id || explainingProduct.id}}">
+        <view class="v-product-main">
+          <view class="v-product-status">
+            <text class="v-status-dot"></text>
+            <text class="v-status-text">讲解中</text>
+          </view>
+          <image class="v-product-img" src="{{explainingProduct.product_image || explainingProduct.image}}" mode="aspectFill"/>
+          <view class="v-product-info">
+            <text class="v-product-name">{{explainingProduct.product_name || explainingProduct.name}}</text>
+            <view class="v-product-price-row">
+              <text class="v-price-label">优惠价</text>
+              <text class="v-price-symbol">¥</text>
+              <text class="v-price-value">{{explainingProduct.product_price || explainingProduct.price || 0}}</text>
+            </view>
+          </view>
+          <view class="v-buy-btn" catchtap="showQuickBuy" data-id="{{explainingProduct.product_id || explainingProduct.id}}">抢</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 点赞动画 -->
+    <view class="v-like-animations">
+      <view wx:for="{{likeAnimations}}" wx:key="id" class="v-like-heart" style="left:{{item.left}}rpx; font-size:{{item.size}}rpx; animation-delay:{{item.delay}}ms; animation-duration:{{item.duration}}ms;">{{item.emoji}}</view>
+    </view>
+
+    <!-- 底部操作栏：输入框 + 购物袋 + 点赞 + 分享 -->
+    <view class="v-bottom-bar">
+      <view class="v-input-box">
+        <input 
+          class="v-direct-input" 
+          placeholder="{{isMuted ? '您已被禁言' : '说点什么...'}}" 
+          placeholder-class="v-input-placeholder"
+          value="{{inputMessage}}" 
+          bindinput="onInputMessage" 
+          bindconfirm="sendDanmaku" 
+          disabled="{{isMuted}}" 
+          maxlength="50"
+          confirm-type="send"
+          adjust-position="{{true}}"
+        />
+        <view class="v-send-btn-inline" bindtap="sendDanmaku">发送</view>
+      </view>
+      <view class="v-bottom-actions">
+        <view class="v-bottom-btn" bindtap="toggleProductList">
+          <van-icon name="bag-o" size="44rpx" color="#fff"/>
+          <text wx:if="{{productList.length}}" class="v-btn-badge">{{productList.length}}</text>
+        </view>
+        <view class="v-bottom-btn" bindtap="onLike">
+          <van-icon name="good-job-o" size="44rpx" color="#fff"/>
+        </view>
+        <button class="v-bottom-btn v-share-btn" open-type="share">
+          <van-icon name="share-o" size="44rpx" color="#fff"/>
+        </button>
+      </view>
+    </view>
+  </view>
+
+  <!-- ==================== 横屏模式（传统布局） ==================== -->
+  <view wx:else class="live-container horizontal">
+    <!-- 视频区域 -->
+    <view class="video-wrapper" bindtap="onVideoTap">
+      <video
+        id="liveVideo"
+        class="live-video"
+        src="{{playUrl}}"
+        autoplay="{{true}}"
+        muted="{{isMutedAudio}}"
+        show-center-play-btn="{{true}}"
+        controls="{{true}}"
+        object-fit="contain"
+        bindplay="onVideoPlay"
+        binderror="onVideoError"
+      />
+      
+      <!-- 跑马灯 -->
+      <view wx:if="{{marqueeEnabled && marqueeContent}}" class="marquee-container">
+        <text class="marquee-content" style="color:{{marqueeColor}};">{{marqueeContent}}</text>
+      </view>
+
+      <!-- 视频控制层 -->
+      <view class="video-controls {{showControls ? 'show' : ''}}">
+        <view class="controls-top">
+          <view class="room-info">
+            <image class="anchor-avatar" src="{{roomInfo.anchor_avatar || '/assets/images/default-avatar.png'}}"/>
+            <view class="anchor-info">
+              <text class="anchor-name">{{roomInfo.anchor_name || '主播'}}</text>
+              <text class="view-count">{{roomInfo.view_count || 0}}人观看</text>
+            </view>
+            <view class="follow-btn {{isFollowed ? 'followed' : ''}}" bindtap="onFollow">
+              {{isFollowed ? '已关注' : '+关注'}}
+            </view>
+          </view>
+          <view class="close-btn" bindtap="goBack">
+            <van-icon name="cross" size="40rpx" color="#fff"/>
+          </view>
+        </view>
+      </view>
+
+      <!-- 点赞动画 -->
+      <view class="like-animations">
+        <view wx:for="{{likeAnimations}}" wx:key="id" class="like-heart" style="left:{{item.left}}%; font-size:{{item.size}}rpx; animation-delay:{{item.delay}}ms; animation-duration:{{item.duration}}ms;">{{item.emoji}}</view>
+      </view>
+    </view>
+    
+    <!-- 直播信息区域 -->
+    <view class="live-info-area">
+      <view class="live-header">
+        <text class="live-title">{{roomInfo.name}}</text>
+        <view class="like-count">
+          <van-icon name="like-o" size="28rpx" color="#ff4d4f"/>
+          <text>{{likeCount}}</text>
+        </view>
+      </view>
+      
+      <!-- 讲解中商品 -->
+      <view wx:if="{{explainingProduct}}" class="explaining-product" bindtap="goToProduct" data-id="{{explainingProduct.id}}">
+        <view class="explaining-badge">讲解中</view>
+        <image class="explaining-image" src="{{explainingProduct.image}}" mode="aspectFill"/>
+        <view class="explaining-info">
+          <text class="explaining-name">{{explainingProduct.name}}</text>
+          <text class="explaining-price">¥{{explainingProduct.price}}</text>
+        </view>
+        <view class="explaining-buy-btn" catchtap="buyProduct" data-id="{{explainingProduct.id}}">购买</view>
+      </view>
+      
+      <!-- 弹幕区域 -->
+      <scroll-view class="danmaku-area" scroll-y scroll-into-view="{{scrollToView}}">
+        <view wx:for="{{danmakuList}}" wx:key="id" class="danmaku-item {{item.type === 'system' ? 'system-msg' : ''}}">
+          <block wx:if="{{item.type === 'system'}}">
+            <text class="system-content">📢 {{item.content}}</text>
+          </block>
+          <block wx:elif="{{item.type === 'enter'}}">
+            <text class="enter-content">{{item.nickname}} 进入直播间</text>
+          </block>
+          <block wx:else>
+            <text class="danmaku-nickname">{{item.nickname}}</text>
+            <text class="danmaku-content">{{item.content}}</text>
+          </block>
+        </view>
+        <view id="danmaku-bottom"></view>
+      </scroll-view>
+      
+      <!-- 底部操作栏 -->
+      <view class="bottom-bar">
+        <view class="input-area">
+          <input class="message-input" placeholder="{{isMuted ? '您已被禁言' : '说点什么...'}}" value="{{inputMessage}}" bindinput="onInputMessage" bindconfirm="sendDanmaku" disabled="{{isMuted}}" maxlength="50"/>
+          <view class="send-btn" bindtap="sendDanmaku">发送</view>
+        </view>
+        <view class="action-buttons">
+          <view class="action-btn" bindtap="toggleProductList">
+            <van-icon name="shopping-cart-o" size="44rpx" color="#fff"/>
+            <text wx:if="{{productList.length}}" class="action-badge">{{productList.length}}</text>
+          </view>
+          <view class="action-btn" bindtap="onLike">
+            <van-icon name="like-o" size="44rpx" color="#ff4d4f"/>
+          </view>
+          <button class="action-btn share-btn" open-type="share">
+            <van-icon name="share-o" size="44rpx" color="#fff"/>
+          </button>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 商品列表弹窗（两种模式共用）- 无遮罩 -->
+  <van-popup show="{{showProductList}}" position="bottom" round custom-style="height: 60vh; background: #1a1a1a;" bind:close="closeProductList" overlay="{{false}}" lock-scroll="{{false}}">
+    <view class="product-popup">
+      <view class="popup-header">
+        <text class="popup-title">直播间商品 ({{productList.length}})</text>
+        <van-icon name="cross" size="40rpx" color="#999" bindtap="closeProductList"/>
+      </view>
+      <scroll-view class="product-list" scroll-y>
+        <view wx:for="{{productList}}" wx:key="id" class="product-item {{explainingProductIndex === index ? 'explaining' : ''}}">
+          <view class="product-index">{{index + 1}}</view>
+          <image class="product-image" src="{{item.product_image || item.image}}" mode="aspectFill" bindtap="showQuickBuy" data-id="{{item.product_id || item.id}}"/>
+          <view class="product-info" bindtap="showQuickBuy" data-id="{{item.product_id || item.id}}">
+            <text class="product-name">{{item.product_name || item.name}}</text>
+            <view class="product-meta">
+              <text class="product-price">¥{{item.product_price || item.price || 0}}</text>
+              <text class="product-sales">已售{{item.sales_count || item.sales || 0}}</text>
+            </view>
+          </view>
+          <view wx:if="{{explainingProductIndex === index || item.is_explaining}}" class="explaining-tag">讲解中</view>
+          <view class="product-buy-btn" bindtap="showQuickBuy" data-id="{{item.product_id || item.id}}">购买</view>
+        </view>
+        <view wx:if="{{!productList.length}}" class="empty-products">暂无商品</view>
+      </scroll-view>
+    </view>
+  </van-popup>
+
+  <!-- 半屏快速购买弹窗 - 无遮罩 -->
+  <van-popup show="{{showQuickBuyPopup}}" position="bottom" round custom-style="height: 70vh; background: #fff;" bind:close="closeQuickBuy" safe-area-inset-bottom overlay="{{false}}" lock-scroll="{{false}}">
+    <view class="quick-buy-popup" wx:if="{{quickBuyProduct}}">
+      <!-- 头部：商品信息 -->
+      <view class="quick-buy-header">
+        <image class="quick-buy-image" src="{{quickBuyProduct.image}}" mode="aspectFill"/>
+        <view class="quick-buy-info">
+          <text class="quick-buy-name">{{quickBuyProduct.name}}</text>
+          <view class="quick-buy-price-row">
+            <text class="quick-buy-price">¥{{quickBuyProduct.price}}</text>
+            <text class="quick-buy-stock">库存: {{quickBuyProduct.stock || '充足'}}</text>
+          </view>
+        </view>
+        <view class="quick-buy-close" bindtap="closeQuickBuy">
+          <van-icon name="cross" size="40rpx" color="#999"/>
+        </view>
+      </view>
+
+      <!-- SKU选择区域 -->
+      <scroll-view class="quick-buy-body" scroll-y>
+        <!-- 规格选择 -->
+        <view class="quick-buy-section" wx:if="{{quickBuyProduct.specs && quickBuyProduct.specs.length > 0}}">
+          <view wx:for="{{quickBuyProduct.specs}}" wx:key="name" class="spec-group">
+            <text class="spec-title">{{item.name}}</text>
+            <view class="spec-values">
+              <view 
+                wx:for="{{item.values}}" 
+                wx:for-item="val" 
+                wx:for-index="valIdx"
+                wx:key="*this" 
+                class="spec-value {{selectedSpecs[item.name] === val ? 'selected' : ''}}"
+                bindtap="selectSpec"
+                data-spec-name="{{item.name}}"
+                data-spec-value="{{val}}"
+              >{{val}}</view>
+            </view>
+          </view>
+        </view>
+
+        <!-- 数量选择 -->
+        <view class="quick-buy-section">
+          <view class="quantity-row">
+            <text class="quantity-label">购买数量</text>
+            <view class="quantity-stepper">
+              <view class="stepper-btn {{buyQuantity <= 1 ? 'disabled' : ''}}" bindtap="decreaseQuantity">-</view>
+              <text class="stepper-value">{{buyQuantity}}</text>
+              <view class="stepper-btn" bindtap="increaseQuantity">+</view>
+            </view>
+          </view>
+        </view>
+
+        <!-- 收货地址 -->
+        <view class="quick-buy-section" wx:if="{{defaultAddress}}">
+          <view class="address-row" bindtap="chooseAddress">
+            <van-icon name="location-o" size="36rpx" color="#ff4d4f"/>
+            <view class="address-info">
+              <view class="address-user">
+                <text class="address-name">{{defaultAddress.name}}</text>
+                <text class="address-phone">{{defaultAddress.phone}}</text>
+              </view>
+              <text class="address-detail">{{defaultAddress.province}}{{defaultAddress.city}}{{defaultAddress.district}}{{defaultAddress.detail}}</text>
+            </view>
+            <van-icon name="arrow" size="32rpx" color="#999"/>
+          </view>
+        </view>
+        <view class="quick-buy-section" wx:else>
+          <view class="address-row empty" bindtap="chooseAddress">
+            <van-icon name="location-o" size="36rpx" color="#999"/>
+            <text class="address-empty">请选择收货地址</text>
+            <van-icon name="arrow" size="32rpx" color="#999"/>
+          </view>
+        </view>
+      </scroll-view>
+
+      <!-- 底部：合计 + 提交订单 -->
+      <view class="quick-buy-footer">
+        <view class="footer-left">
+          <text class="footer-label">合计:</text>
+          <text class="footer-total">¥{{totalPrice}}</text>
+        </view>
+        <view class="footer-btn" bindtap="submitQuickOrder">提交订单</view>
+      </view>
+    </view>
+  </van-popup>
+
+  <!-- 红包雨动画 -->
+  <view wx:if="{{showRedPacketRain}}" class="red-packet-rain-container">
+    <view 
+      wx:for="{{redPacketRainList}}" 
+      wx:key="id" 
+      class="red-packet-rain-item"
+      style="left: {{item.left}}%; animation-delay: {{item.delay}}ms; animation-duration: {{item.duration}}ms;"
+      bindtap="onTapRedPacketRain"
+      data-id="{{activeRedPacket.id}}"
+    >🧧</view>
+  </view>
+
+  <!-- 悬浮红包（定时红包） -->
+  <view wx:if="{{floatingRedPacket}}" class="floating-red-packet" bindtap="onTapFloatingRedPacket">
+    <text class="floating-red-packet-icon">🧧</text>
+    <text wx:if="{{floatingRedPacketCountdown > 0}}" class="floating-red-packet-countdown">{{floatingRedPacketCountdown}}s</text>
+    <text wx:else class="floating-red-packet-text">抢</text>
+  </view>
+
+  <!-- 红包领取弹窗 -->
+  <van-popup show="{{showRedPacketPopup}}" round custom-style="background: transparent;" bind:close="closeRedPacketPopup">
+    <view class="red-packet-popup">
+      <view class="red-packet-card">
+        <view class="red-packet-header">
+          <text class="red-packet-title">{{activeRedPacket.name || '恭喜发财'}}</text>
+        </view>
+        <view class="red-packet-body">
+          <block wx:if="{{!redPacketResult}}">
+            <!-- 倒计时未结束时显示倒计时 -->
+            <block wx:if="{{floatingRedPacketCountdown > 0}}">
+              <text class="red-packet-hint">红包即将开抢</text>
+              <view class="red-packet-countdown-btn">{{floatingRedPacketCountdown}}s</view>
+            </block>
+            <!-- 倒计时结束后显示开按钮 -->
+            <block wx:else>
+              <text class="red-packet-hint">点击开红包</text>
+              <view class="red-packet-open-btn" bindtap="claimRedPacket">开</view>
+            </block>
+          </block>
+          <block wx:else>
+            <view wx:if="{{redPacketResult.success}}" class="red-packet-result success">
+              <!-- 撒花动画 -->
+              <view class="confetti-container">
+                <view class="confetti confetti-1">🎉</view>
+                <view class="confetti confetti-2">✨</view>
+                <view class="confetti confetti-3">🎊</view>
+                <view class="confetti confetti-4">💰</view>
+                <view class="confetti confetti-5">🎉</view>
+                <view class="confetti confetti-6">✨</view>
+                <view class="confetti confetti-7">🎊</view>
+                <view class="confetti confetti-8">💰</view>
+              </view>
+              <text class="result-amount animate-bounce">¥{{redPacketResult.amount}}</text>
+              <text class="result-msg">{{redPacketResult.message}}</text>
+            </view>
+            <view wx:else class="red-packet-result fail">
+              <text class="result-msg">{{redPacketResult.message}}</text>
+            </view>
+          </block>
+        </view>
+        <view class="red-packet-close" bindtap="closeRedPacketPopup">
+          <van-icon name="cross" size="40rpx" color="#fff"/>
+        </view>
+      </view>
+    </view>
+  </van-popup>
+</view>

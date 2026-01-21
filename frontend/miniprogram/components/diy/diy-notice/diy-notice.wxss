@@ -1,0 +1,59 @@
+/* components/diy/diy-notice/diy-notice.wxss */
+
+.diy-notice {
+  display: flex;
+  align-items: center;
+  margin: 0 24rpx 20rpx;
+  padding: 16rpx 24rpx;
+  border-radius: 8rpx;
+}
+
+/* 垂直滚动 */
+.notice-swiper {
+  flex: 1;
+  height: 40rpx;
+  margin-left: 16rpx;
+}
+
+.notice-text {
+  font-size: 26rpx;
+  line-height: 40rpx;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 横向滚动（跑马灯） */
+.notice-marquee {
+  flex: 1;
+  height: 40rpx;
+  margin-left: 16rpx;
+  overflow: hidden;
+}
+
+.marquee-content {
+  display: inline-flex;
+  white-space: nowrap;
+  animation: marquee linear infinite;
+}
+
+.marquee-text {
+  font-size: 26rpx;
+  line-height: 40rpx;
+  padding-right: 100rpx;
+}
+
+@keyframes marquee {
+  0% {
+    transform: translateX(100%);
+  }
+  100% {
+    transform: translateX(-100%);
+  }
+}
+
+/* 更多按钮 */
+.notice-more {
+  margin-left: 16rpx;
+  padding: 8rpx;
+}

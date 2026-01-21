@@ -1,0 +1,65 @@
+<!--components/diy/diy-notice/diy-notice.wxml-->
+<view 
+  class="diy-notice"
+  style="background-color: {{config.backgroundColor || '#fff8f8'}};"
+  wx:if="{{config.list && config.list.length > 0}}"
+>
+  <!-- 图标 -->
+  <van-icon 
+    wx:if="{{config.showIcon !== false}}"
+    name="{{config.icon || 'volume-o'}}" 
+    size="32rpx" 
+    color="{{config.iconColor || '#ff4d4f'}}" 
+  />
+
+  <!-- 垂直滚动模式 -->
+  <swiper 
+    wx:if="{{config.scrollDirection !== 'horizontal'}}"
+    class="notice-swiper" 
+    vertical 
+    autoplay 
+    circular
+    interval="{{config.speed || 3000}}"
+    bindchange="onSwiperChange"
+  >
+    <swiper-item 
+      wx:for="{{config.list}}" 
+      wx:key="index"
+      data-item="{{item}}"
+      data-index="{{index}}"
+      bindtap="onNoticeTap"
+    >
+      <text 
+        class="notice-text" 
+        style="color: {{config.textColor || '#666666'}};"
+      >{{item.content}}</text>
+    </swiper-item>
+  </swiper>
+
+  <!-- 横向滚动模式（跑马灯） -->
+  <view 
+    wx:else 
+    class="notice-marquee"
+    data-item="{{config.list[0]}}"
+    data-index="{{0}}"
+    bindtap="onNoticeTap"
+  >
+    <view class="marquee-content" style="animation-duration: {{config.list.length * 5}}s;">
+      <text 
+        wx:for="{{config.list}}" 
+        wx:key="index"
+        class="marquee-text"
+        style="color: {{config.textColor || '#666666'}};"
+      >{{item.content}}</text>
+    </view>
+  </view>
+
+  <!-- 更多按钮 -->
+  <view 
+    class="notice-more" 
+    wx:if="{{config.showMore}}"
+    bindtap="onMoreTap"
+  >
+    <van-icon name="arrow" size="24rpx" color="#999999" />
+  </view>
+</view>

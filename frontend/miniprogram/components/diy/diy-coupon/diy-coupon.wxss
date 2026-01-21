@@ -1,0 +1,124 @@
+/* components/diy/diy-coupon/diy-coupon.wxss */
+
+.diy-coupon {
+  margin: 20rpx 24rpx;
+  background-color: #ffffff;
+  border-radius: 16rpx;
+  overflow: hidden;
+}
+
+.coupon-header {
+  padding: 24rpx;
+  border-bottom: 1rpx solid #f5f5f5;
+}
+
+.header-title {
+  font-size: 32rpx;
+  font-weight: bold;
+  color: #333333;
+}
+
+.coupon-loading,
+.coupon-empty {
+  padding: 40rpx;
+  text-align: center;
+  color: #999999;
+  font-size: 28rpx;
+}
+
+.coupon-list {
+  padding: 20rpx;
+  white-space: nowrap;
+}
+
+.coupon-list.list {
+  white-space: normal;
+}
+
+.coupon-item {
+  display: inline-flex;
+  width: 520rpx;
+  margin-right: 20rpx;
+  background: linear-gradient(135deg, #ff6b6b 0%, #ff8e53 100%);
+  border-radius: 12rpx;
+  overflow: hidden;
+}
+
+.coupon-list.list .coupon-item {
+  display: flex;
+  width: 100%;
+  margin-right: 0;
+  margin-bottom: 16rpx;
+}
+
+.coupon-list.list .coupon-item:last-child {
+  margin-bottom: 0;
+}
+
+.coupon-left {
+  width: 180rpx;
+  padding: 24rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-right: 2rpx dashed rgba(255, 255, 255, 0.3);
+}
+
+.coupon-amount {
+  display: flex;
+  align-items: baseline;
+  color: #ffffff;
+}
+
+.amount-symbol {
+  font-size: 24rpx;
+}
+
+.amount-value {
+  font-size: 56rpx;
+  font-weight: bold;
+}
+
+.coupon-condition {
+  font-size: 22rpx;
+  color: rgba(255, 255, 255, 0.8);
+  margin-top: 8rpx;
+}
+
+.coupon-right {
+  flex: 1;
+  padding: 20rpx;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.coupon-name {
+  font-size: 28rpx;
+  color: #ffffff;
+  font-weight: 500;
+}
+
+.coupon-expire {
+  font-size: 22rpx;
+  color: rgba(255, 255, 255, 0.7);
+  margin-top: 8rpx;
+}
+
+.coupon-btn {
+  margin-top: 12rpx;
+  padding: 0 24rpx;
+  height: 48rpx;
+  line-height: 48rpx;
+  font-size: 24rpx;
+  color: #ff6b6b;
+  background-color: #ffffff;
+  border-radius: 24rpx;
+  border: none;
+}
+
+.coupon-btn.disabled {
+  color: #999999;
+  background-color: rgba(255, 255, 255, 0.5);
+}

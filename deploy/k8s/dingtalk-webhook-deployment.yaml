@@ -1,0 +1,154 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: dingtalk-secret
+  namespace: live-commerce
+type: Opaque
+stringData:
+  # 替换为实际的钉钉机器人Webhook Token
+  access_token: "YOUR_DINGTALK_ACCESS_TOKEN"
+  # 替换为实际的加签密钥 (如果启用了加签)
+  secret: "YOUR_DINGTALK_SECRET"
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dingtalk-webhook-config
+  namespace: live-commerce
+data:
+  config.yml: |
+    targets:
+      webhook:
+        url: https://oapi.dingtalk.com/robot/send?access_token=$(DINGTALK_ACCESS_TOKEN)
+        secret: $(DINGTALK_SECRET)
+        message:
+          title: '{{ template "dingtalk.default.title" . }}'
+          text: '{{ template "dingtalk.default.content" . }}'
+    templates:
+      - /etc/prometheus-webhook-dingtalk/templates/*.tmpl
+
+  default.tmpl: |
+    {{ define "dingtalk.default.title" }}
+    {{ if eq .Status "firing" }}🔥 告警触发{{ else }}✅ 告警恢复{{ end }}
+    {{ end }}
+
+    {{ define "dingtalk.default.content" }}
+    {{ if eq .Status "firing" }}
+    ### 🔥 告警触发
+
+    {{ range .Alerts }}
+    **告警名称:** {{ .Labels.alertname }}
+
+    **告警级别:** {{ .Labels.severity }}
+
+    **告警摘要:** {{ .Annotations.summary }}
+
+    **告警详情:** {{ .Annotations.description }}
+
+    **触发时间:** {{ .StartsAt.Local.Format "2006-01-02 15:04:05" }}
+
+    ---
+    {{ end }}
+
+    {{ else }}
+
+    ### ✅ 告警恢复
+
+    {{ range .Alerts }}
+    **告警名称:** {{ .Labels.alertname }}
+
+    **告警级别:** {{ .Labels.severity }}
+
+    **告警摘要:** {{ .Annotations.summary }}
+
+    **恢复时间:** {{ .EndsAt.Local.Format "2006-01-02 15:04:05" }}
+
+    ---
+    {{ end }}
+
+    {{ end }}
+
+    **告警数量:** {{ len .Alerts }}
+
+    **告警来源:** Prometheus AlertManager
+    {{ end }}
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dingtalk-webhook
+  namespace: live-commerce
+  labels:
+    app: dingtalk-webhook
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dingtalk-webhook
+  template:
+    metadata:
+      labels:
+        app: dingtalk-webhook
+    spec:
+      containers:
+        - name: dingtalk-webhook
+          image: timonwong/prometheus-webhook-dingtalk:v2.1.0
+          args:
+            - '--config.file=/etc/prometheus-webhook-dingtalk/config.yml'
+          ports:
+            - containerPort: 8060
+              name: http
+          env:
+            - name: DINGTALK_ACCESS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: dingtalk-secret
+                  key: access_token
+            - name: DINGTALK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: dingtalk-secret
+                  key: secret
+          volumeMounts:
+            - name: config
+              mountPath: /etc/prometheus-webhook-dingtalk
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8060
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8060
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      volumes:
+        - name: config
+          configMap:
+            name: dingtalk-webhook-config
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dingtalk-webhook
+  namespace: live-commerce
+spec:
+  selector:
+    app: dingtalk-webhook
+  ports:
+    - port: 8060
+      targetPort: 8060
+      name: http
+  type: ClusterIP

@@ -1,0 +1,219 @@
+<!--packageGoods/pages/detail/index.wxml - 商品详情页-->
+<!--Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6-->
+<view class="container">
+  <!-- 加载状态 -->
+  <view wx:if="{{loading}}" class="loading-container">
+    <van-loading size="48rpx" vertical>加载中...</van-loading>
+  </view>
+
+  <!-- 商品详情 -->
+  <block wx:elif="{{product}}">
+    <scroll-view class="detail-scroll" scroll-y enhanced show-scrollbar="{{false}}">
+      <!-- 商品图片轮播 -->
+      <view class="product-swiper-wrapper">
+        <swiper 
+          class="product-swiper"
+          indicator-dots="{{false}}"
+          autoplay="{{true}}"
+          interval="{{4000}}"
+          duration="{{500}}"
+          circular
+          bindchange="onSwiperChange"
+        >
+          <swiper-item 
+            wx:for="{{product.images}}" 
+            wx:key="*this"
+            data-index="{{index}}"
+            bindtap="previewImage"
+          >
+            <image class="swiper-image" src="{{item}}" mode="aspectFill" binderror="onImageError" data-src="{{item}}" />
+          </swiper-item>
+        </swiper>
+        <view class="swiper-indicator">
+          {{currentSwiper + 1}}/{{product.images.length}}
+        </view>
+      </view>
+
+      <!-- 商品基本信息 -->
+      <view class="product-info-card">
+        <!-- 价格区域 -->
+        <view class="price-section">
+          <view class="current-price">
+            <text class="price-symbol">¥</text>
+            <text class="price-value">{{product.price}}</text>
+          </view>
+          <view wx:if="{{product.original_price > product.price}}" class="original-price">
+            <text>¥{{product.original_price}}</text>
+          </view>
+          <view class="sales-info">
+            <text>已售{{product.formattedSales}}</text>
+          </view>
+        </view>
+
+        <!-- 商品名称 -->
+        <view class="product-name">
+          <text wx:if="{{product.is_new}}" class="product-tag tag-new">新品</text>
+          <text wx:if="{{product.is_hot}}" class="product-tag tag-hot">热卖</text>
+          <text class="name-text">{{product.name}}</text>
+        </view>
+
+        <!-- 商品简介 -->
+        <view wx:if="{{product.brief}}" class="product-brief">
+          <text>{{product.brief}}</text>
+        </view>
+      </view>
+
+      <!-- 规格选择入口 -->
+      <view class="spec-entry" bindtap="showSku" data-mode="both" wx:if="{{product.specs.length > 0}}">
+        <view class="spec-label">规格</view>
+        <view class="spec-value">
+          <text wx:if="{{selectedSkuText}}">{{selectedSkuText}}</text>
+          <text wx:else>请选择规格</text>
+        </view>
+        <van-icon name="arrow" size="28rpx" color="#999" />
+      </view>
+
+      <!-- 库存信息 -->
+      <view class="stock-info" wx:if="{{product.stock !== undefined}}">
+        <text class="stock-label">库存</text>
+        <text class="stock-value {{product.stock <= 10 ? 'low-stock' : ''}}">
+          {{product.stock > 0 ? product.stock + '件' : '已售罄'}}
+        </text>
+      </view>
+
+      <!-- 商品评价 -->
+      <view class="review-section" wx:if="{{reviews.length > 0 || reviewTotal > 0}}">
+        <view class="section-header">
+          <text class="section-title">商品评价({{reviewTotal}})</text>
+          <view class="section-more" bindtap="viewAllReviews">
+            <text>查看全部</text>
+            <van-icon name="arrow" size="24rpx" color="#999" />
+          </view>
+        </view>
+        
+        <view class="review-list">
+          <view wx:for="{{reviews}}" wx:key="id" class="review-item">
+            <view class="review-header">
+              <image class="reviewer-avatar" src="{{item.user_avatar || '/assets/images/default-avatar.png'}}" mode="aspectFill" />
+              <view class="reviewer-info">
+                <text class="reviewer-name">{{item.user_nickname || '匿名用户'}}</text>
+                <view class="review-rating">
+                  <van-rate 
+                    value="{{item.rating}}" 
+                    size="24rpx" 
+                    color="#ff9500" 
+                    void-color="#ddd"
+                    readonly
+                  />
+                </view>
+              </view>
+              <text class="review-time">{{item.created_at}}</text>
+            </view>
+            <view class="review-content">
+              <text>{{item.content}}</text>
+            </view>
+            <view wx:if="{{item.images && item.images.length > 0}}" class="review-images">
+              <image 
+                wx:for="{{item.images}}" 
+                wx:key="*this" 
+                wx:for-item="img"
+                class="review-image" 
+                src="{{img}}" 
+                mode="aspectFill"
+              />
+            </view>
+            <view wx:if="{{item.spec_text}}" class="review-spec">
+              <text>{{item.spec_text}}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 商品详情 -->
+      <view class="detail-section">
+        <view class="section-header">
+          <text class="section-title">商品详情</text>
+        </view>
+        <view class="detail-content">
+          <!-- 富文本内容 -->
+          <rich-text wx:if="{{product.description}}" nodes="{{product.description}}" />
+          <!-- 详情图片 -->
+          <block wx:if="{{product.detail_images && product.detail_images.length > 0}}">
+            <image 
+              wx:for="{{product.detail_images}}" 
+              wx:key="*this"
+              class="detail-image" 
+              src="{{item}}" 
+              mode="widthFix"
+              lazy-load
+            />
+          </block>
+          <view wx:if="{{!product.description && (!product.detail_images || product.detail_images.length === 0)}}" class="no-detail">
+            <text>暂无详情</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 底部占位 -->
+      <view class="bottom-placeholder" style="height: {{120 + safeAreaBottom}}rpx;"></view>
+    </scroll-view>
+
+    <!-- 底部操作栏 -->
+    <view class="bottom-bar" style="padding-bottom: {{safeAreaBottom}}px;">
+      <view class="bottom-actions">
+        <view class="action-item" bindtap="contactService">
+          <van-icon name="service-o" size="44rpx" />
+          <text>客服</text>
+        </view>
+        <view class="action-item" bindtap="toggleFavorite">
+          <van-icon name="{{isFavorite ? 'star' : 'star-o'}}" size="44rpx" color="{{isFavorite ? '#ff9500' : ''}}" />
+          <text>{{isFavorite ? '已收藏' : '收藏'}}</text>
+        </view>
+        <view class="action-item cart-action" bindtap="goToCart">
+          <van-icon name="cart-o" size="44rpx" />
+          <text>购物车</text>
+          <view wx:if="{{cartCount > 0}}" class="cart-badge">{{cartCount > 99 ? '99+' : cartCount}}</view>
+        </view>
+      </view>
+      <view class="bottom-buttons">
+        <view class="btn-cart-wrapper" bindtap="showSkuForCart">
+          <van-button 
+            type="warning" 
+            round 
+            class="btn-cart"
+            disabled="{{product.stock <= 0}}"
+          >
+            加入购物车
+          </van-button>
+        </view>
+        <view class="btn-buy-wrapper" bindtap="showSkuForBuy">
+          <van-button 
+            type="danger" 
+            round 
+            class="btn-buy"
+            disabled="{{product.stock <= 0}}"
+          >
+            {{product.stock <= 0 ? '已售罄' : '立即购买'}}
+          </van-button>
+        </view>
+      </view>
+    </view>
+
+    <!-- SKU选择器 -->
+    <sku-selector 
+      show="{{showSkuSelector}}"
+      product="{{product}}"
+      specs="{{product.specs}}"
+      skus="{{product.skus}}"
+      mode="{{skuMode}}"
+      bind:close="onSkuClose"
+      bind:addCart="onAddCart"
+      bind:buyNow="onBuyNow"
+    />
+  </block>
+
+  <!-- 商品不存在 -->
+  <view wx:else class="empty-container">
+    <custom-empty description="商品不存在或已下架" />
+  </view>
+</view>

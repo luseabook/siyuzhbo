@@ -1,0 +1,39 @@
+<!-- 自定义导航栏组件 -->
+<view class="navbar" style="padding-top: {{statusBarHeight}}px;">
+  <!-- 状态栏占位 -->
+  <view class="navbar-status-bar" style="height: {{statusBarHeight}}px;"></view>
+  
+  <!-- 导航栏内容 -->
+  <view class="navbar-content" style="height: {{navBarHeight}}px;">
+    <!-- 左侧区域 -->
+    <view class="navbar-left" bindtap="onLeftTap">
+      <block wx:if="{{showBack}}">
+        <view class="navbar-back">
+          <van-icon name="arrow-left" size="20px" color="{{textColor}}" />
+        </view>
+      </block>
+      <block wx:elif="{{showHome}}">
+        <view class="navbar-home">
+          <van-icon name="wap-home-o" size="20px" color="{{textColor}}" />
+        </view>
+      </block>
+      <slot name="left"></slot>
+    </view>
+    
+    <!-- 中间标题区域 -->
+    <view class="navbar-center">
+      <block wx:if="{{title}}">
+        <text class="navbar-title" style="color: {{textColor}};">{{title}}</text>
+      </block>
+      <slot name="center"></slot>
+    </view>
+    
+    <!-- 右侧区域 -->
+    <view class="navbar-right">
+      <slot name="right"></slot>
+    </view>
+  </view>
+</view>
+
+<!-- 占位元素，防止内容被导航栏遮挡 -->
+<view wx:if="{{fixed}}" class="navbar-placeholder" style="height: {{statusBarHeight + navBarHeight}}px;"></view>

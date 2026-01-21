@@ -1,0 +1,5 @@
+/* components/diy/diy-blank/diy-blank.wxss */
+
+.diy-blank {
+  width: 100%;
+}

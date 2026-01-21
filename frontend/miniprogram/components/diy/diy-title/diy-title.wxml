@@ -1,0 +1,21 @@
+<!--components/diy/diy-title/diy-title.wxml-->
+<view 
+  class="diy-title" 
+  style="padding: {{config.padding || 24}}rpx; text-align: {{config.textAlign || 'left'}};"
+>
+  <view class="title-content">
+    <text 
+      class="title-text" 
+      style="font-size: {{config.fontSize || 32}}rpx; font-weight: {{config.fontWeight || 'bold'}}; color: {{config.color || '#333333'}};"
+    >{{config.text || '标题文字'}}</text>
+    
+    <view 
+      class="title-more" 
+      wx:if="{{config.showMore && config.moreUrl}}"
+      bindtap="onMoreTap"
+    >
+      <text class="more-text">{{config.moreText || '查看更多'}}</text>
+      <text class="more-arrow">›</text>
+    </view>
+  </view>
+</view>

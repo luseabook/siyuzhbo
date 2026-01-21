@@ -1,0 +1,212 @@
+.layout-container {
+  height: 100vh;
+  
+  .aside {
+    background-color: #304156;
+    overflow-y: auto;
+    overflow-x: hidden;
+    
+    &::-webkit-scrollbar {
+      width: 6px;
+    }
+    
+    &::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 3px;
+    }
+  }
+  
+  .logo {
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #263445;
+    
+    .logo-text {
+      color: #fff;
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: 2px;
+    }
+  }
+  
+  .sidebar-menu {
+    border-right: none;
+    
+    // 一级菜单项样式
+    > .el-menu-item {
+      height: 50px;
+      line-height: 50px;
+      margin: 4px 8px;
+      border-radius: 4px;
+      
+      .el-icon {
+        font-size: 18px;
+        margin-right: 10px;
+        vertical-align: middle;
+      }
+      
+      &:hover {
+        background-color: rgba(64, 158, 255, 0.2) !important;
+      }
+      
+      &.is-active {
+        background-color: #409EFF !important;
+        color: #fff !important;
+      }
+    }
+    
+    // 子菜单样式
+    .el-sub-menu {
+      margin: 4px 8px;
+      
+      // 子菜单标题样式
+      .el-sub-menu__title {
+        height: 50px;
+        line-height: 50px;
+        border-radius: 4px;
+        
+        .el-icon {
+          font-size: 18px;
+          margin-right: 10px;
+          vertical-align: middle;
+          color: #bfcbd9;
+        }
+        
+        span {
+          color: #bfcbd9;
+        }
+        
+        &:hover {
+          background-color: rgba(64, 158, 255, 0.2) !important;
+          
+          .el-icon,
+          span {
+            color: #fff;
+          }
+        }
+        
+        // 展开箭头样式
+        .el-sub-menu__icon-arrow {
+          color: #bfcbd9;
+          font-size: 12px;
+        }
+      }
+      
+      // 展开状态的子菜单标题
+      &.is-opened > .el-sub-menu__title {
+        .el-icon,
+        span {
+          color: #fff;
+        }
+        
+        .el-sub-menu__icon-arrow {
+          color: #fff;
+        }
+      }
+      
+      // 子菜单项样式
+      .el-menu-item {
+        height: 44px;
+        line-height: 44px;
+        min-width: auto;
+        padding-left: 48px !important;
+        margin: 2px 0;
+        border-radius: 4px;
+        background-color: #263445 !important;
+        
+        .el-icon {
+          font-size: 16px;
+          margin-right: 8px;
+          vertical-align: middle;
+        }
+        
+        &:hover {
+          background-color: rgba(64, 158, 255, 0.3) !important;
+          color: #fff !important;
+        }
+        
+        &.is-active {
+          background-color: #409EFF !important;
+          color: #fff !important;
+        }
+      }
+    }
+    
+    // 子菜单弹出层样式（用于折叠模式）
+    .el-menu--popup {
+      background-color: #304156 !important;
+      
+      .el-menu-item {
+        background-color: #304156 !important;
+        
+        &:hover {
+          background-color: rgba(64, 158, 255, 0.2) !important;
+        }
+        
+        &.is-active {
+          background-color: #409EFF !important;
+        }
+      }
+    }
+  }
+  
+  .header {
+    background-color: #fff;
+    border-bottom: 1px solid #e6e6e6;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    box-shadow: 0 1px 4px rgba(0, 21, 41, 0.08);
+    
+    .header-left {
+      .page-title {
+        font-size: 16px;
+        font-weight: 500;
+        color: #303133;
+      }
+    }
+    
+    .header-right {
+      display: flex;
+      align-items: center;
+      
+      .user-dropdown {
+        display: flex;
+        align-items: center;
+        cursor: pointer;
+        padding: 8px 12px;
+        border-radius: 4px;
+        transition: background-color 0.3s;
+        
+        &:hover {
+          background-color: #f5f7fa;
+        }
+        
+        .user-avatar {
+          background-color: #409EFF;
+          margin-right: 8px;
+        }
+        
+        .user-name {
+          color: #606266;
+          font-size: 14px;
+          margin-right: 4px;
+        }
+        
+        .arrow-icon {
+          color: #909399;
+          font-size: 12px;
+        }
+      }
+    }
+  }
+  
+  .main {
+    background-color: #f0f2f5;
+    padding: 20px;
+    overflow-y: auto;
+  }
+}

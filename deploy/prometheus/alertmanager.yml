@@ -1,0 +1,54 @@
+global:
+  resolve_timeout: 5m
+
+# 告警路由配置
+route:
+  # 默认接收器
+  receiver: 'dingtalk-webhook'
+  # 分组等待时间
+  group_wait: 30s
+  # 分组间隔
+  group_interval: 5m
+  # 重复告警间隔
+  repeat_interval: 4h
+  # 分组标签
+  group_by: ['alertname', 'severity']
+  
+  # 子路由
+  routes:
+    # Critical告警立即发送
+    - match:
+        severity: critical
+      receiver: 'dingtalk-webhook'
+      group_wait: 10s
+      repeat_interval: 1h
+    
+    # Warning告警
+    - match:
+        severity: warning
+      receiver: 'dingtalk-webhook'
+      group_wait: 1m
+      repeat_interval: 4h
+
+# 告警抑制规则
+inhibit_rules:
+  # 当critical告警触发时，抑制同名的warning告警
+  - source_match:
+      severity: 'critical'
+    target_match:
+      severity: 'warning'
+    equal: ['alertname']
+
+# 接收器配置
+receivers:
+  # 钉钉Webhook接收器
+  - name: 'dingtalk-webhook'
+    webhook_configs:
+      - url: 'http://dingtalk-webhook:8060/dingtalk/webhook/send'
+        send_resolved: true
+        http_config:
+          follow_redirects: true
+
+# 告警模板
+templates:
+  - '/etc/alertmanager/templates/*.tmpl'

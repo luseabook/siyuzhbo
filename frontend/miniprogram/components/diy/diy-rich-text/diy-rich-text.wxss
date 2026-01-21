@@ -1,0 +1,19 @@
+/* components/diy/diy-rich-text/diy-rich-text.wxss */
+
+.diy-rich-text {
+  margin: 0 24rpx 20rpx;
+}
+
+.diy-rich-text.with-bg {
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.05);
+}
+
+.rich-text-content {
+  font-size: 28rpx;
+  line-height: 1.6;
+  color: #333333;
+  word-break: break-all;
+}
+
+/* 富文本内部样式 - 使用类选择器避免小程序警告 */
+/* 注意：rich-text 组件内部样式由组件自身处理，这里只定义容器样式 */

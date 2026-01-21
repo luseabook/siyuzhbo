@@ -1,0 +1,90 @@
+<!--packageLive/pages/playback-list/index.wxml - 回放列表页-->
+<!--Requirements: 18.1 - 回放列表展示-->
+
+<view class="container">
+  <!-- 功能未开放提示 -->
+  <view wx:if="{{!featureEnabled}}" class="feature-disabled">
+    <van-empty description="该功能暂未开放" />
+  </view>
+
+  <block wx:else>
+    <!-- 加载中 -->
+    <view wx:if="{{loading && playbackList.length === 0}}" class="loading-container">
+      <van-loading size="48rpx" vertical>加载中...</van-loading>
+    </view>
+
+    <!-- 回放列表 -->
+    <scroll-view 
+      wx:else
+      class="playback-list"
+      scroll-y
+      enable-back-to-top
+      refresher-enabled
+      refresher-triggered="{{loading}}"
+      bindrefresherrefresh="onPullDownRefresh"
+      bindscrolltolower="onReachBottom"
+    >
+      <view 
+        wx:for="{{playbackList}}" 
+        wx:key="id"
+        class="playback-card"
+        data-id="{{item.id}}"
+        data-room-id="{{item.room_id}}"
+        bindtap="goToPlayback"
+      >
+        <!-- 封面图 -->
+        <view class="cover-wrapper">
+          <image 
+            class="playback-cover" 
+            src="{{item.cover || item.thumbnail || '/assets/images/default-live-cover.png'}}" 
+            mode="aspectFill" 
+            lazy-load
+          />
+          
+          <!-- 时长标签 -->
+          <view class="duration-tag">
+            <van-icon name="play-circle-o" size="24rpx" />
+            <text>{{item.durationText}}</text>
+          </view>
+          
+          <!-- 播放按钮遮罩 -->
+          <view class="play-overlay">
+            <van-icon name="play-circle" size="80rpx" color="#fff" />
+          </view>
+        </view>
+        
+        <!-- 回放信息 -->
+        <view class="playback-info">
+          <text class="playback-title text-ellipsis">{{item.name || item.title}}</text>
+          <view class="playback-meta">
+            <view class="anchor-info">
+              <image 
+                class="anchor-avatar" 
+                src="{{item.anchor_avatar || '/assets/images/default-avatar.png'}}" 
+              />
+              <text class="anchor-name">{{item.anchor_name || '主播'}}</text>
+            </view>
+            <view class="playback-stats">
+              <view class="stat-item">
+                <van-icon name="eye-o" size="24rpx" />
+                <text>{{item.viewCountText || item.view_count || 0}}</text>
+              </view>
+              <text class="stat-date">{{item.createdAtText}}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 空状态 -->
+      <view wx:if="{{playbackList.length === 0 && !loading}}" class="empty-state">
+        <van-empty image="search" description="暂无回放内容" />
+      </view>
+
+      <!-- 加载更多 -->
+      <view wx:if="{{playbackList.length > 0}}" class="load-more">
+        <van-loading wx:if="{{loading}}" size="24rpx">加载中...</van-loading>
+        <text wx:elif="{{!hasMore}}" class="no-more">没有更多了</text>
+      </view>
+    </scroll-view>
+  </block>
+</view>

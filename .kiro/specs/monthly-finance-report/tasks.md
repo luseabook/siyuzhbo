@@ -1,0 +1,108 @@
+# Implementation Plan: Monthly Finance Report
+
+- [ ] 1. 数据库迁移和模型定义
+  - [ ] 1.1 创建数据库迁移文件
+    - 创建 `monthly_finance_summary` 表
+    - 创建 `daily_finance_detail` 表
+    - 添加索引和约束
+    - _Requirements: 5.1, 5.2, 5.3_
+  - [ ] 1.2 定义 Go 数据模型
+    - 创建 `MonthlySummary` 结构体
+    - 创建 `DailyFinanceDetail` 结构体
+    - 添加 JSON 和 DB 标签
+    - _Requirements: 1.1, 2.2_
+
+- [ ] 2. 后端 Repository 层实现
+  - [ ] 2.1 创建 FinanceRepository 接口和实现
+    - 实现 `GetMonthlySummary` 方法
+    - 实现 `GetDailyDetails` 方法
+    - 实现 `SaveDailyDetail` 方法
+    - 实现 `SaveMonthlySummary` 方法
+    - _Requirements: 1.1, 2.1, 5.2_
+  - [ ] 2.2 编写 Repository 属性测试
+    - **Property 10: Monthly aggregation equals daily sum**
+    - **Validates: Requirements 5.2**
+
+- [ ] 3. 后端 Service 层实现
+  - [ ] 3.1 创建 FinanceReportService
+    - 实现 `GetMonthlyReport` 方法（汇总 + 每日明细 + 环比）
+    - 实现 `GetYearlyReport` 方法（12个月数据 + 年度汇总）
+    - 实现计算逻辑：平均客单价、退款率、环比百分比
+    - _Requirements: 1.1, 1.2, 1.3, 2.1, 2.2, 3.1, 3.2_
+  - [ ] 3.2 编写计算逻辑属性测试
+    - **Property 2: Average order amount calculation correctness**
+    - **Property 3: Refund rate calculation correctness**
+    - **Property 4: Month-over-month comparison calculation**
+    - **Validates: Requirements 1.2, 1.3**
+  - [ ] 3.3 实现 Excel 导出功能
+    - 使用 excelize 库生成 Excel
+    - 支持 summary/detail/all 三种导出类型
+    - 格式化金额和日期
+    - _Requirements: 4.1, 4.2_
+  - [ ] 3.4 编写导出属性测试
+    - **Property 9: Export produces valid file with correct structure**
+    - **Validates: Requirements 4.1, 4.2**
+  - [ ] 3.5 编写数据完整性属性测试
+    - **Property 1: Monthly summary contains all required fields**
+    - **Property 6: Daily detail contains all required fields**
+    - **Property 11: Monetary values have 2 decimal precision**
+    - **Validates: Requirements 1.1, 1.2, 2.2, 5.3**
+
+- [ ] 4. 后端 Handler 层实现
+  - [ ] 4.1 创建 FinanceReportHandler
+    - 实现 `GetMonthlyReport` 接口 (GET /api/v1/operator/finance/reports/monthly)
+    - 实现 `GetYearlyReport` 接口 (GET /api/v1/operator/finance/reports/yearly)
+    - 实现 `ExportMonthlyReport` 接口 (POST /api/v1/operator/finance/reports/monthly/export)
+    - 添加参数验证和错误处理
+    - _Requirements: 1.1, 3.1, 4.1_
+  - [ ] 4.2 注册路由
+    - 在 router 中添加财务报表相关路由
+    - 添加权限中间件
+    - _Requirements: 1.1_
+
+- [ ] 5. Checkpoint - 确保后端测试通过
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 6. 前端 API 层实现
+  - [ ] 6.1 创建财务报表 API 模块
+    - 创建 `frontend/tenant-web/src/api/financeReport.ts`
+    - 实现 `getMonthlyReport` 函数
+    - 实现 `getYearlyReport` 函数
+    - 实现 `exportMonthlyReport` 函数
+    - _Requirements: 1.1, 3.1, 4.1_
+
+- [ ] 7. 前端页面实现
+  - [ ] 7.1 创建月度财务报表页面
+    - 创建 `frontend/tenant-web/src/views/finance/MonthlyReport.vue`
+    - 实现年份/月份选择器
+    - 实现汇总卡片（总收入、总退款、净收入、订单数 + 环比）
+    - _Requirements: 1.1, 1.2, 1.3_
+  - [ ] 7.2 实现趋势图表
+    - 使用 ECharts 实现收入趋势折线图
+    - 支持按日/按月切换
+    - _Requirements: 2.3_
+  - [ ] 7.3 实现每日明细表格
+    - 使用 el-table 展示每日数据
+    - 支持分页和排序
+    - _Requirements: 2.1, 2.2_
+  - [ ] 7.4 实现导出功能
+    - 添加导出按钮
+    - 实现导出类型选择弹窗
+    - 处理文件下载
+    - _Requirements: 4.1, 4.2, 4.3_
+  - [ ] 7.5 添加路由配置
+    - 在 router 中添加财务报表页面路由
+    - 添加菜单入口
+    - _Requirements: 1.1_
+
+- [ ] 8. 属性测试补充
+  - [ ] 8.1 编写年度数据属性测试
+    - **Property 7: Yearly report contains 12 months**
+    - **Property 8: Yearly totals equal sum of monthly values**
+    - **Validates: Requirements 3.1, 3.2**
+  - [ ] 8.2 编写每日明细属性测试
+    - **Property 5: Daily details count matches month days**
+    - **Validates: Requirements 2.1**
+
+- [ ] 9. Final Checkpoint - 确保所有测试通过
+  - Ensure all tests pass, ask the user if questions arise.

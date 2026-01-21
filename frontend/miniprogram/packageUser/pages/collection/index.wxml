@@ -1,0 +1,142 @@
+<!-- packageUser/pages/collection/index.wxml - 我的收藏页面 -->
+<!-- Requirements: 19.4 - 收藏商品展示、取消收藏、跳转商品详情 -->
+<view class="collection-page">
+  <!-- 顶部操作栏 -->
+  <view class="header" wx:if="{{collections.length > 0}}">
+    <view class="header-left">
+      <text class="total-text">共{{total}}件商品</text>
+    </view>
+    <view class="header-right">
+      <text class="edit-btn" bindtap="toggleEditMode">
+        {{editMode ? '完成' : '管理'}}
+      </text>
+    </view>
+  </view>
+  
+  <!-- 收藏列表 -->
+  <view class="collection-list" wx:if="{{!loading}}">
+    <block wx:if="{{collections.length > 0}}">
+      <view 
+        class="collection-item {{editMode ? 'edit-mode' : ''}}" 
+        wx:for="{{collections}}" 
+        wx:key="product_id"
+      >
+        <!-- 选择框（编辑模式） -->
+        <view 
+          class="item-checkbox" 
+          wx:if="{{editMode}}"
+          data-id="{{item.product_id || item.product.id}}"
+          bindtap="onSelectItem"
+        >
+          <van-checkbox 
+            value="{{selectedIds.includes(item.product_id || item.product.id)}}"
+            checked-color="#ff4d4f"
+          />
+        </view>
+        
+        <!-- 商品信息 -->
+        <view 
+          class="item-content"
+          data-item="{{item}}"
+          bindtap="goToProductDetail"
+        >
+          <!-- 商品图片 -->
+          <view class="item-image-wrapper">
+            <image 
+              class="item-image" 
+              src="{{item.product.image}}" 
+              mode="aspectFill"
+              lazy-load
+            />
+            <!-- 下架标识 -->
+            <view class="item-status" wx:if="{{!item.product.is_on_sale}}">
+              <text>已下架</text>
+            </view>
+          </view>
+          
+          <!-- 商品详情 -->
+          <view class="item-info">
+            <view class="item-name">
+              <text class="name-text">{{item.product.name}}</text>
+            </view>
+            
+            <view class="item-price-row">
+              <view class="item-price">
+                <text class="price-symbol">¥</text>
+                <text class="price-value">{{item.product.price}}</text>
+              </view>
+              <view class="item-original-price" wx:if="{{item.product.original_price > item.product.price}}">
+                <text>¥{{item.product.original_price}}</text>
+              </view>
+            </view>
+            
+            <view class="item-meta">
+              <text class="item-sales" wx:if="{{item.product.sales}}">已售{{item.product.sales}}</text>
+            </view>
+          </view>
+        </view>
+        
+        <!-- 删除按钮（非编辑模式） -->
+        <view 
+          class="item-delete" 
+          wx:if="{{!editMode}}"
+          data-item="{{item}}"
+          catchtap="onRemoveItem"
+        >
+          <van-icon name="delete-o" size="40rpx" color="#999" />
+        </view>
+      </view>
+      
+      <!-- 加载更多 -->
+      <view class="load-more" wx:if="{{loadingMore}}">
+        <van-loading size="24px">加载中...</van-loading>
+      </view>
+      <view class="no-more" wx:elif="{{noMore && collections.length > 0}}">
+        <text>没有更多了</text>
+      </view>
+    </block>
+    
+    <!-- 空状态 -->
+    <view class="empty-state" wx:else>
+      <custom-empty 
+        icon="like-o" 
+        description="暂无收藏商品"
+      >
+        <van-button 
+          type="danger" 
+          size="small" 
+          round
+          bindtap="goShopping"
+        >
+          去逛逛
+        </van-button>
+      </custom-empty>
+    </view>
+  </view>
+  
+  <!-- 加载中 -->
+  <view class="loading-state" wx:else>
+    <van-loading size="24px" vertical>加载中...</van-loading>
+  </view>
+  
+  <!-- 底部操作栏（编辑模式） -->
+  <view class="bottom-bar" wx:if="{{editMode && collections.length > 0}}">
+    <view class="bar-left" bindtap="onSelectAll">
+      <van-checkbox 
+        value="{{selectedIds.length === collections.length && collections.length > 0}}"
+        checked-color="#ff4d4f"
+      />
+      <text class="select-all-text">全选</text>
+    </view>
+    <view class="bar-right">
+      <van-button 
+        type="danger" 
+        size="small"
+        disabled="{{selectedIds.length === 0}}"
+        bindtap="onBatchRemove"
+      >
+        取消收藏({{selectedIds.length}})
+      </van-button>
+    </view>
+  </view>
+</view>

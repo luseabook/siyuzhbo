@@ -1,0 +1,78 @@
+<!--components/diy/diy-category-nav/diy-category-nav.wxml-->
+<view 
+  class="diy-category-nav {{config.showBackground !== false ? 'with-bg' : ''}}"
+  wx:if="{{config.list && config.list.length > 0}}"
+>
+  <!-- 网格布局 -->
+  <view 
+    wx:if="{{config.layout !== 'scroll'}}" 
+    class="category-grid columns-{{config.columns || 5}}"
+  >
+    <view 
+      wx:for="{{config.list}}" 
+      wx:key="id"
+      class="category-item"
+      data-item="{{item}}"
+      data-index="{{index}}"
+      bindtap="onCategoryTap"
+    >
+      <view 
+        class="category-icon-wrapper"
+        style="width: {{config.iconSize || 88}}rpx; height: {{config.iconSize || 88}}rpx; border-radius: {{config.iconRadius || 50}}%;"
+      >
+        <image 
+          wx:if="{{item.icon && (item.icon.indexOf('/') === 0 || item.icon.indexOf('http') === 0)}}"
+          class="category-icon" 
+          src="{{item.icon}}" 
+          mode="aspectFill"
+          data-index="{{index}}"
+          binderror="onImageError"
+        />
+        <view wx:else class="category-icon-placeholder">
+          <text class="icon-text">{{item.name ? item.name[0] : ''}}</text>
+        </view>
+      </view>
+      <text class="category-name">{{item.name}}</text>
+      <!-- 角标 -->
+      <view class="category-badge" wx:if="{{item.badge}}">
+        <text>{{item.badge}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 滚动布局 -->
+  <scroll-view 
+    wx:else 
+    class="category-scroll"
+    scroll-x
+    enhanced
+    show-scrollbar="{{false}}"
+  >
+    <view class="scroll-content">
+      <view 
+        wx:for="{{config.list}}" 
+        wx:key="id"
+        class="scroll-category-item"
+        data-item="{{item}}"
+        data-index="{{index}}"
+        bindtap="onCategoryTap"
+      >
+        <view 
+          class="category-icon-wrapper"
+          style="width: {{config.iconSize || 88}}rpx; height: {{config.iconSize || 88}}rpx; border-radius: {{config.iconRadius || 50}}%;"
+        >
+          <image 
+            wx:if="{{item.icon && (item.icon.indexOf('/') === 0 || item.icon.indexOf('http') === 0)}}"
+            class="category-icon" 
+            src="{{item.icon}}" 
+            mode="aspectFill"
+          />
+          <view wx:else class="category-icon-placeholder">
+            <text class="icon-text">{{item.name ? item.name[0] : ''}}</text>
+          </view>
+        </view>
+        <text class="category-name">{{item.name}}</text>
+      </view>
+    </view>
+  </scroll-view>
+</view>

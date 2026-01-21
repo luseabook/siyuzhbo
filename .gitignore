@@ -1,0 +1,59 @@
+# Dependencies
+node_modules/
+vendor/
+
+# Build outputs
+dist/
+build/
+*.exe
+*.dll
+*.so
+*.dylib
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Go
+*.test
+*.out
+coverage.txt
+
+# Vue/Vite
+*.local
+
+# uni-app
+unpackage/
+
+# Temp
+tmp/
+temp/
+.cache/
+
+# Database
+*.sql.bak
+
+# Uploads
+uploads/
+storage/
+
+# Package lock (optional, uncomment if needed)
+# package-lock.json
+# yarn.lock
+# pnpm-lock.yaml

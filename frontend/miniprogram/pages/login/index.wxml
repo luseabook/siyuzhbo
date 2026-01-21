@@ -1,0 +1,69 @@
+<!--pages/login/index.wxml-->
+<view class="container">
+  <view class="login-content">
+    <!-- Logo -->
+    <view class="logo-section">
+      <image class="logo" src="{{shopLogo}}" mode="aspectFit" />
+      <text class="app-name">{{shopName}}</text>
+      <text class="app-desc">{{shopSlogan}}</text>
+    </view>
+
+    <!-- 登录按钮 -->
+    <view class="login-section">
+      <!-- 手机号快捷登录 -->
+      <button 
+        class="login-btn primary"
+        open-type="getPhoneNumber"
+        bindgetphonenumber="getPhoneNumber"
+        loading="{{loading && loginType === 'phone'}}"
+        disabled="{{loading}}"
+      >
+        <van-icon wx:if="{{!(loading && loginType === 'phone')}}" name="phone-o" size="36rpx" color="#fff" />
+        <text>手机号快捷登录</text>
+      </button>
+
+      <!-- 微信登录 -->
+      <button 
+        class="login-btn secondary"
+        bindtap="wxLogin"
+        loading="{{loading && loginType === 'wechat'}}"
+        disabled="{{loading}}"
+      >
+        <van-icon wx:if="{{!(loading && loginType === 'wechat')}}" name="wechat" size="36rpx" color="#07c160" />
+        <text>微信授权登录</text>
+      </button>
+
+      <!-- 跳过登录 -->
+      <view class="skip-login" bindtap="skipLogin">
+        <text>暂不登录，先逛逛</text>
+      </view>
+    </view>
+
+    <!-- 协议勾选 -->
+    <view class="agreement-section">
+      <view class="agreement-checkbox {{showAgreementTip ? 'shake' : ''}}" bindtap="toggleAgreement">
+        <view class="checkbox {{agreed ? 'checked' : ''}}">
+          <van-icon wx:if="{{agreed}}" name="success" size="24rpx" color="#fff" />
+        </view>
+        <view class="agreement-text-wrap">
+          <text class="agreement-text">我已阅读并同意</text>
+          <text class="agreement-link" catchtap="goToAgreement">《用户协议》</text>
+          <text class="agreement-text">和</text>
+          <text class="agreement-link" catchtap="goToPrivacy">《隐私政策》</text>
+        </view>
+      </view>
+      <view wx:if="{{showAgreementTip}}" class="agreement-tip">
+        请先阅读并同意协议
+      </view>
+    </view>
+  </view>
+</view>
+
+<!-- 用户信息补全弹窗 -->
+<user-info-modal 
+  visible="{{showUserInfoModal}}"
+  userInfo="{{pendingUserInfo}}"
+  bind:close="onUserInfoModalClose"
+  bind:complete="onUserInfoComplete"
+  bind:skip="onUserInfoModalClose"
+/>

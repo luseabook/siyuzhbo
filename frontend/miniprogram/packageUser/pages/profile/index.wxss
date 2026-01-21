@@ -1,0 +1,175 @@
+/* packageUser/pages/profile/index.wxss - 个人资料编辑页面样式 */
+
+.profile-page {
+  min-height: 100vh;
+  background-color: #f5f5f5;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* 加载状态 */
+.loading-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 300rpx;
+}
+
+/* 表单容器 */
+.profile-form {
+  background-color: #fff;
+  margin: 20rpx;
+  border-radius: 16rpx;
+  overflow: hidden;
+}
+
+/* 表单项 */
+.form-item {
+  display: flex;
+  align-items: center;
+  padding: 32rpx 24rpx;
+  border-bottom: 1rpx solid #f0f0f0;
+}
+
+.form-item:last-child {
+  border-bottom: none;
+}
+
+/* 头像项特殊样式 */
+.avatar-item {
+  padding: 24rpx;
+}
+
+/* 标签 */
+.item-label {
+  width: 160rpx;
+  font-size: 30rpx;
+  color: #333;
+  flex-shrink: 0;
+}
+
+/* 内容区 */
+.item-content {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+/* 箭头 */
+.item-arrow {
+  margin-left: 16rpx;
+  flex-shrink: 0;
+}
+
+/* 头像按钮 */
+.avatar-btn {
+  position: relative;
+  width: 120rpx;
+  height: 120rpx;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  overflow: visible;
+}
+
+.avatar-btn::after {
+  display: none;
+}
+
+/* 头像图片 */
+.avatar-image {
+  width: 120rpx;
+  height: 120rpx;
+  border-radius: 50%;
+  background-color: #f0f0f0;
+}
+
+/* 头像占位符 */
+.avatar-placeholder {
+  width: 120rpx;
+  height: 120rpx;
+  border-radius: 50%;
+  background-color: #f0f0f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 头像编辑图标 */
+.avatar-edit-icon {
+  position: absolute;
+  right: -4rpx;
+  bottom: -4rpx;
+  width: 40rpx;
+  height: 40rpx;
+  background-color: #ff4d4f;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 4rpx solid #fff;
+}
+
+/* 昵称输入框 */
+.nickname-input {
+  flex: 1;
+  height: 60rpx;
+  font-size: 30rpx;
+  color: #333;
+  text-align: right;
+}
+
+.nickname-input::placeholder {
+  color: #999;
+}
+
+/* 性别选择器 */
+.gender-picker {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.gender-text {
+  font-size: 30rpx;
+  color: #333;
+}
+
+/* 手机号文本 */
+.phone-text {
+  font-size: 30rpx;
+  color: #999;
+}
+
+/* 保存按钮容器 */
+.save-btn-container {
+  padding: 40rpx 40rpx 20rpx;
+}
+
+/* 提示信息 */
+.tips-container {
+  padding: 20rpx 40rpx;
+}
+
+.tips-text {
+  display: flex;
+  align-items: center;
+  font-size: 24rpx;
+  color: #999;
+}
+
+.tips-text text {
+  margin-left: 8rpx;
+}
+
+/* 按钮样式覆盖 */
+.van-button--primary {
+  background-color: #ff4d4f !important;
+  border-color: #ff4d4f !important;
+}
+
+.van-button--disabled {
+  opacity: 0.6;
+}

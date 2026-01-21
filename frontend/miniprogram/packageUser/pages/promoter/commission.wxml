@@ -1,0 +1,103 @@
+<!-- packageUser/pages/promoter/commission.wxml - 佣金明细页面 -->
+<view class="commission-page">
+  <!-- 统计卡片 -->
+  <view class="stats-card">
+    <view class="stat-item">
+      <view class="stat-value">¥{{stats.total}}</view>
+      <view class="stat-label">累计佣金</view>
+    </view>
+    <view class="stat-divider"></view>
+    <view class="stat-item">
+      <view class="stat-value">¥{{stats.pending}}</view>
+      <view class="stat-label">待结算</view>
+    </view>
+    <view class="stat-divider"></view>
+    <view class="stat-item">
+      <view class="stat-value">¥{{stats.settled}}</view>
+      <view class="stat-label">已结算</view>
+    </view>
+  </view>
+  
+  <!-- 状态筛选Tab -->
+  <view class="status-tabs">
+    <view 
+      wx:for="{{statusTabs}}" 
+      wx:key="key"
+      class="status-tab {{currentStatus === item.key ? 'active' : ''}}"
+      data-key="{{item.key}}"
+      bindtap="onStatusChange"
+    >
+      <text>{{item.name}}</text>
+    </view>
+  </view>
+  
+  <!-- 佣金列表 -->
+  <view class="commission-list" wx:if="{{!loading}}">
+    <block wx:if="{{commissionList.length > 0}}">
+      <view 
+        class="commission-item" 
+        wx:for="{{commissionList}}" 
+        wx:key="id"
+        data-commission="{{item}}"
+        bindtap="onCommissionTap"
+      >
+        <view class="commission-header">
+          <view class="commission-info">
+            <text class="product-name">{{item.product_name || '商品订单'}}</text>
+            <text class="order-no">订单号：{{item.order_no}}</text>
+          </view>
+          <view class="commission-amount {{item.status_class}}">
+            <text class="amount">+¥{{item.commission_amount_formatted}}</text>
+            <text class="status">{{item.status_text}}</text>
+          </view>
+        </view>
+        
+        <view class="commission-detail">
+          <view class="detail-row">
+            <text class="detail-label">订单金额</text>
+            <text class="detail-value">¥{{item.order_amount_formatted}}</text>
+          </view>
+          <view class="detail-row">
+            <text class="detail-label">佣金比例</text>
+            <text class="detail-value">{{item.commission_rate || 0}}%</text>
+          </view>
+          <view class="detail-row">
+            <text class="detail-label">来源</text>
+            <text class="detail-value">
+              <text class="from-user">{{item.from_user_name || '用户'}}</text>
+              <text class="level-tag {{item.level === 1 ? 'direct' : 'indirect'}}">{{item.level_text}}</text>
+            </text>
+          </view>
+        </view>
+        
+        <view class="commission-footer">
+          <text class="time">{{item.created_at_formatted}}</text>
+          <van-icon name="arrow" color="#ccc" size="14px" />
+        </view>
+      </view>
+      
+      <!-- 加载更多 -->
+      <view class="load-more" wx:if="{{loadingMore}}">
+        <van-loading size="24px">加载中...</van-loading>
+      </view>
+      <view class="no-more" wx:elif="{{noMore}}">
+        <text>没有更多了</text>
+      </view>
+    </block>
+    
+    <!-- 空状态 -->
+    <view class="empty-state" wx:else>
+      <custom-empty 
+        icon="balance-list-o" 
+        description="暂无佣金记录"
+      >
+        <view class="empty-tip">分享商品赚取佣金</view>
+      </custom-empty>
+    </view>
+  </view>
+  
+  <!-- 加载中 -->
+  <view class="loading-state" wx:else>
+    <van-loading size="24px" vertical>加载中...</van-loading>
+  </view>
+</view>

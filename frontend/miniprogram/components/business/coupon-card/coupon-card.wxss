@@ -1,0 +1,169 @@
+/* 优惠券卡片组件样式 */
+.coupon-card {
+  display: flex;
+  align-items: stretch;
+  background-color: #fff;
+  border-radius: 16rpx;
+  overflow: hidden;
+  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.05);
+  position: relative;
+}
+
+/* 左侧金额区域 */
+.coupon-left {
+  width: 200rpx;
+  padding: 24rpx 16rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #ff4d4f 0%, #ff7875 100%);
+  flex-shrink: 0;
+}
+
+.coupon-amount {
+  display: flex;
+  align-items: baseline;
+  color: #fff;
+}
+
+.amount-symbol {
+  font-size: 28rpx;
+  font-weight: 500;
+}
+
+.amount-value {
+  font-size: 56rpx;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.coupon-condition {
+  font-size: 22rpx;
+  color: rgba(255, 255, 255, 0.9);
+  margin-top: 8rpx;
+}
+
+/* 分割线 */
+.coupon-divider {
+  width: 1rpx;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.divider-circle {
+  width: 20rpx;
+  height: 20rpx;
+  background-color: #f5f5f5;
+  border-radius: 50%;
+  position: absolute;
+}
+
+.divider-circle.top {
+  top: -10rpx;
+}
+
+.divider-circle.bottom {
+  bottom: -10rpx;
+}
+
+.divider-line {
+  flex: 1;
+  width: 1rpx;
+  background: repeating-linear-gradient(
+    to bottom,
+    #e8e8e8 0,
+    #e8e8e8 8rpx,
+    transparent 8rpx,
+    transparent 16rpx
+  );
+  margin: 10rpx 0;
+}
+
+/* 右侧信息区域 */
+.coupon-right {
+  flex: 1;
+  padding: 24rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.coupon-info {
+  flex: 1;
+  overflow: hidden;
+}
+
+.coupon-name {
+  font-size: 28rpx;
+  color: #333;
+  font-weight: 500;
+  margin-bottom: 8rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.coupon-scope {
+  font-size: 24rpx;
+  color: #666;
+  margin-bottom: 8rpx;
+}
+
+.coupon-time {
+  font-size: 22rpx;
+  color: #999;
+}
+
+/* 操作按钮 */
+.coupon-action {
+  margin-left: 16rpx;
+  flex-shrink: 0;
+}
+
+.coupon-status-tag {
+  font-size: 24rpx;
+  padding: 8rpx 16rpx;
+  border-radius: 8rpx;
+}
+
+.coupon-status-tag.used {
+  color: #999;
+  background-color: #f5f5f5;
+}
+
+.coupon-status-tag.expired {
+  color: #999;
+  background-color: #f5f5f5;
+}
+
+/* 选中状态 */
+.coupon-check {
+  position: absolute;
+  right: 24rpx;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+/* 已使用/已过期状态 */
+.coupon-card.used,
+.coupon-card.expired {
+  opacity: 0.6;
+}
+
+.coupon-card.used .coupon-left,
+.coupon-card.expired .coupon-left {
+  background: linear-gradient(135deg, #999 0%, #bbb 100%);
+}
+
+/* 禁用状态 */
+.coupon-card.disabled {
+  opacity: 0.5;
+}
+
+/* 可领取状态 */
+.coupon-card.available .coupon-left {
+  background: linear-gradient(135deg, #ff4d4f 0%, #ff7875 100%);
+}

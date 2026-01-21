@@ -1,0 +1,234 @@
+/* packageUser/pages/promoter/commission.wxss - 佣金明细页面样式 */
+
+.commission-page {
+  min-height: 100vh;
+  background-color: #f5f5f5;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* 统计卡片 */
+.stats-card {
+  display: flex;
+  align-items: center;
+  margin: 24rpx;
+  padding: 32rpx;
+  background: linear-gradient(135deg, #ff4d4f 0%, #ff7875 100%);
+  border-radius: 16rpx;
+  color: #fff;
+}
+
+.stat-item {
+  flex: 1;
+  text-align: center;
+}
+
+.stat-value {
+  font-size: 36rpx;
+  font-weight: 600;
+}
+
+.stat-label {
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  opacity: 0.9;
+}
+
+.stat-divider {
+  width: 1rpx;
+  height: 60rpx;
+  background-color: rgba(255, 255, 255, 0.3);
+}
+
+/* 状态筛选Tab */
+.status-tabs {
+  display: flex;
+  background-color: #fff;
+  padding: 20rpx 32rpx;
+  margin-bottom: 20rpx;
+}
+
+.status-tab {
+  padding: 16rpx 24rpx;
+  margin-right: 16rpx;
+  font-size: 26rpx;
+  color: #666;
+  background-color: #f5f5f5;
+  border-radius: 28rpx;
+  transition: all 0.3s;
+}
+
+.status-tab.active {
+  color: #fff;
+  background-color: #ff4d4f;
+}
+
+/* 佣金列表 */
+.commission-list {
+  padding: 0 24rpx;
+}
+
+.commission-item {
+  margin-bottom: 16rpx;
+  padding: 24rpx;
+  background-color: #fff;
+  border-radius: 12rpx;
+}
+
+.commission-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding-bottom: 20rpx;
+  border-bottom: 1rpx solid #f5f5f5;
+}
+
+.commission-info {
+  flex: 1;
+  overflow: hidden;
+}
+
+.product-name {
+  display: block;
+  font-size: 28rpx;
+  font-weight: 500;
+  color: #333;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.order-no {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  color: #999;
+}
+
+.commission-amount {
+  text-align: right;
+  flex-shrink: 0;
+  margin-left: 20rpx;
+}
+
+.commission-amount .amount {
+  display: block;
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #ff4d4f;
+}
+
+.commission-amount.pending .amount {
+  color: #faad14;
+}
+
+.commission-amount.cancelled .amount {
+  color: #999;
+  text-decoration: line-through;
+}
+
+.commission-amount .status {
+  display: block;
+  margin-top: 4rpx;
+  font-size: 22rpx;
+  color: #999;
+}
+
+/* 佣金详情 */
+.commission-detail {
+  padding: 20rpx 0;
+}
+
+.detail-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12rpx;
+}
+
+.detail-row:last-child {
+  margin-bottom: 0;
+}
+
+.detail-label {
+  font-size: 26rpx;
+  color: #999;
+}
+
+.detail-value {
+  font-size: 26rpx;
+  color: #333;
+  display: flex;
+  align-items: center;
+}
+
+.from-user {
+  max-width: 200rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.level-tag {
+  margin-left: 8rpx;
+  padding: 2rpx 8rpx;
+  font-size: 20rpx;
+  border-radius: 4rpx;
+}
+
+.level-tag.direct {
+  color: #ff4d4f;
+  background-color: rgba(255, 77, 79, 0.1);
+}
+
+.level-tag.indirect {
+  color: #faad14;
+  background-color: rgba(250, 173, 20, 0.1);
+}
+
+/* 佣金底部 */
+.commission-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 16rpx;
+  border-top: 1rpx solid #f5f5f5;
+}
+
+.commission-footer .time {
+  font-size: 24rpx;
+  color: #999;
+}
+
+/* 加载更多 */
+.load-more {
+  display: flex;
+  justify-content: center;
+  padding: 32rpx 0;
+}
+
+.no-more {
+  display: flex;
+  justify-content: center;
+  padding: 32rpx 0;
+  color: #999;
+  font-size: 24rpx;
+}
+
+/* 空状态 */
+.empty-state {
+  padding: 120rpx 0;
+}
+
+.empty-tip {
+  margin-top: 16rpx;
+  font-size: 24rpx;
+  color: #999;
+}
+
+/* 加载状态 */
+.loading-state {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 120rpx 0;
+}

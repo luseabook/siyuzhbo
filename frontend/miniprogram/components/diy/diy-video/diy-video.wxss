@@ -1,0 +1,21 @@
+/* components/diy/diy-video/diy-video.wxss */
+
+.diy-video {
+  margin: 20rpx 24rpx;
+  border-radius: 16rpx;
+  overflow: hidden;
+}
+
+.video-player {
+  width: 100%;
+}
+
+.diy-video-empty {
+  margin: 20rpx 24rpx;
+  padding: 40rpx;
+  text-align: center;
+  color: #999999;
+  font-size: 28rpx;
+  background-color: #f5f5f5;
+  border-radius: 16rpx;
+}

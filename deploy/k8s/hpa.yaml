@@ -1,0 +1,121 @@
+# Horizontal Pod Autoscaler Configuration
+# Requirements: 3.4 - Scale pods based on CPU utilization threshold of 70%
+# Requirements: 15.1 - Scale up when CPU usage exceeds 70% for 3 minutes
+# Requirements: 15.2 - Scale down when CPU usage drops below 30% for 10 minutes
+# Requirements: 15.4 - Maintain minimum 2 pods and maximum 10 pods
+
+---
+# Admin Backend HPA
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: admin-backend-hpa
+  namespace: live-commerce
+  labels:
+    app.kubernetes.io/name: admin-backend
+    app.kubernetes.io/component: hpa
+    app.kubernetes.io/part-of: live-commerce-platform
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: admin-backend
+  # Requirements 15.4: Minimum 2 pods, maximum 10 pods
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    # Requirements 3.4, 15.1: CPU utilization threshold of 70%
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+    # Memory utilization as secondary metric
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 80
+  behavior:
+    # Scale up behavior - Requirements 15.1: Scale up when CPU > 70% for 3 minutes
+    scaleUp:
+      stabilizationWindowSeconds: 60  # Wait 1 minute before scaling up again
+      policies:
+        - type: Pods
+          value: 2  # Add up to 2 pods at a time
+          periodSeconds: 60
+        - type: Percent
+          value: 100  # Can double the pods
+          periodSeconds: 60
+      selectPolicy: Max
+    # Scale down behavior - Requirements 15.2: Scale down when CPU < 30% for 10 minutes
+    scaleDown:
+      stabilizationWindowSeconds: 600  # Wait 10 minutes before scaling down
+      policies:
+        - type: Pods
+          value: 1  # Remove 1 pod at a time
+          periodSeconds: 120
+        - type: Percent
+          value: 25  # Remove up to 25% of pods
+          periodSeconds: 120
+      selectPolicy: Min
+
+---
+# Tenant Backend HPA
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: tenant-backend-hpa
+  namespace: live-commerce
+  labels:
+    app.kubernetes.io/name: tenant-backend
+    app.kubernetes.io/component: hpa
+    app.kubernetes.io/part-of: live-commerce-platform
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: tenant-backend
+  # Requirements 15.4: Minimum 2 pods, maximum 10 pods
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    # Requirements 3.4, 15.1: CPU utilization threshold of 70%
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+    # Memory utilization as secondary metric
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 80
+  behavior:
+    # Scale up behavior - Requirements 15.1: Scale up when CPU > 70% for 3 minutes
+    scaleUp:
+      stabilizationWindowSeconds: 60  # Wait 1 minute before scaling up again
+      policies:
+        - type: Pods
+          value: 2  # Add up to 2 pods at a time
+          periodSeconds: 60
+        - type: Percent
+          value: 100  # Can double the pods
+          periodSeconds: 60
+      selectPolicy: Max
+    # Scale down behavior - Requirements 15.2: Scale down when CPU < 30% for 10 minutes
+    scaleDown:
+      stabilizationWindowSeconds: 600  # Wait 10 minutes before scaling down
+      policies:
+        - type: Pods
+          value: 1  # Remove 1 pod at a time
+          periodSeconds: 120
+        - type: Percent
+          value: 25  # Remove up to 25% of pods
+          periodSeconds: 120
+      selectPolicy: Min

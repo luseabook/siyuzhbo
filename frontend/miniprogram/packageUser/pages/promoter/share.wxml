@@ -1,0 +1,178 @@
+<!-- packageUser/pages/promoter/share.wxml - 分享推广页面 -->
+<view class="share-page">
+  <!-- 加载中 -->
+  <view class="loading-state" wx:if="{{loading}}">
+    <van-loading size="24px" vertical>加载中...</van-loading>
+  </view>
+  
+  <block wx:else>
+    <!-- 分享统计 -->
+    <view class="stats-card" wx:if="{{shareStats}}">
+      <view class="stat-item">
+        <view class="stat-value">{{shareStats.total_shares || 0}}</view>
+        <view class="stat-label">分享次数</view>
+      </view>
+      <view class="stat-divider"></view>
+      <view class="stat-item">
+        <view class="stat-value">{{shareStats.total_clicks || 0}}</view>
+        <view class="stat-label">点击次数</view>
+      </view>
+      <view class="stat-divider"></view>
+      <view class="stat-item">
+        <view class="stat-value">{{shareStats.total_orders || 0}}</view>
+        <view class="stat-label">成交订单</view>
+      </view>
+    </view>
+    
+    <!-- 邀请码 -->
+    <view class="invite-card" wx:if="{{promoterInfo && promoterInfo.invite_code}}">
+      <view class="invite-left">
+        <view class="invite-label">我的邀请码</view>
+        <view class="invite-code">{{promoterInfo.invite_code}}</view>
+      </view>
+      <view class="invite-btn" bindtap="copyInviteCode">复制</view>
+    </view>
+    
+    <!-- 海报类型选择 -->
+    <view class="type-card">
+      <view class="card-title">选择海报类型</view>
+      <view class="type-list">
+        <view 
+          wx:for="{{posterTypes}}" 
+          wx:key="key"
+          class="type-item {{posterType === item.key ? 'active' : ''}}"
+          data-key="{{item.key}}"
+          bindtap="onTypeChange"
+        >
+          <van-icon name="{{item.icon}}" size="24px" />
+          <text>{{item.name}}</text>
+        </view>
+      </view>
+    </view>
+    
+    <!-- 选择目标 -->
+    <view class="select-card" wx:if="{{posterType === 'product' || posterType === 'live'}}">
+      <view class="card-title">
+        {{posterType === 'product' ? '选择商品' : '选择直播间'}}
+      </view>
+      
+      <!-- 已选择的目标 -->
+      <view class="selected-target" wx:if="{{targetInfo}}">
+        <image 
+          class="target-image" 
+          src="{{targetInfo.image || targetInfo.cover}}" 
+          mode="aspectFill" 
+        />
+        <view class="target-info">
+          <view class="target-name">{{targetInfo.name}}</view>
+          <view class="target-price" wx:if="{{posterType === 'product'}}">
+            ¥{{targetInfo.price}}
+          </view>
+          <view class="target-status" wx:if="{{posterType === 'live'}}">
+            {{targetInfo.status === 'live' ? '直播中' : '未开播'}}
+          </view>
+        </view>
+        <view 
+          class="change-btn" 
+          bindtap="{{posterType === 'product' ? 'onSelectProduct' : 'onSelectLive'}}"
+        >
+          更换
+        </view>
+      </view>
+      
+      <!-- 未选择 -->
+      <view 
+        class="select-btn" 
+        wx:else
+        bindtap="{{posterType === 'product' ? 'onSelectProduct' : 'onSelectLive'}}"
+      >
+        <van-icon name="add-o" size="24px" />
+        <text>{{posterType === 'product' ? '选择商品' : '选择直播间'}}</text>
+      </view>
+    </view>
+    
+    <!-- 海报预览 -->
+    <view class="poster-card">
+      <view class="card-title">海报预览</view>
+      
+      <view class="poster-wrap" wx:if="{{posterUrl}}">
+        <image 
+          class="poster-image" 
+          src="{{posterUrl}}" 
+          mode="widthFix"
+          bindtap="onPreviewPoster"
+        />
+        <view class="poster-tip">点击图片可预览大图</view>
+      </view>
+      
+      <view class="poster-empty" wx:elif="{{!generating}}">
+        <van-icon name="photo-o" size="48px" color="#ddd" />
+        <text wx:if="{{posterType === 'default'}}">点击下方按钮生成海报</text>
+        <text wx:else>请先选择{{posterType === 'product' ? '商品' : '直播间'}}</text>
+      </view>
+      
+      <view class="poster-loading" wx:else>
+        <van-loading size="24px">生成中...</van-loading>
+      </view>
+    </view>
+    
+    <!-- 操作按钮 -->
+    <view class="action-bar">
+      <view class="action-row">
+        <van-button 
+          wx:if="{{posterType === 'default' || targetId}}"
+          type="default" 
+          size="small"
+          round
+          loading="{{generating}}"
+          bindtap="generatePoster"
+        >
+          {{posterUrl ? '重新生成' : '生成海报'}}
+        </van-button>
+        
+        <van-button 
+          wx:if="{{posterUrl}}"
+          type="primary" 
+          size="small"
+          round
+          loading="{{saving}}"
+          bindtap="onSavePoster"
+        >
+          保存到相册
+        </van-button>
+      </view>
+      
+      <view class="action-row">
+        <van-button 
+          type="default" 
+          size="small"
+          round
+          open-type="share"
+        >
+          <van-icon name="share-o" />
+          分享给好友
+        </van-button>
+        
+        <van-button 
+          type="default" 
+          size="small"
+          round
+          bindtap="copyShareLink"
+        >
+          <van-icon name="link-o" />
+          复制链接
+        </van-button>
+      </view>
+    </view>
+    
+    <!-- 分享提示 -->
+    <view class="share-tips">
+      <view class="tips-title">分享说明</view>
+      <view class="tips-list">
+        <view class="tip-item">1. 生成海报后可保存到相册，分享给好友</view>
+        <view class="tip-item">2. 好友通过您的分享链接购买商品，您可获得佣金</view>
+        <view class="tip-item">3. 邀请好友成为推广员，可获得团队奖励</view>
+      </view>
+    </view>
+  </block>
+</view>

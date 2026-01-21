@@ -1,0 +1,120 @@
+<!-- packageUser/pages/coupon/index.wxml - 优惠券页面 -->
+<view class="coupon-page">
+  <!-- 主Tab切换 -->
+  <view class="main-tabs">
+    <view 
+      wx:for="{{mainTabs}}" 
+      wx:key="key"
+      class="main-tab {{activeTab === item.key ? 'active' : ''}}"
+      data-key="{{item.key}}"
+      bindtap="onMainTabChange"
+    >
+      <text>{{item.name}}</text>
+      <view class="tab-line" wx:if="{{activeTab === item.key}}"></view>
+    </view>
+  </view>
+  
+  <!-- 我的优惠券 -->
+  <view class="tab-content" wx:if="{{activeTab === 'my'}}">
+    <!-- 状态Tab -->
+    <view class="status-tabs">
+      <view 
+        wx:for="{{statusTabs}}" 
+        wx:key="key"
+        class="status-tab {{myStatus === item.key ? 'active' : ''}}"
+        data-key="{{item.key}}"
+        bindtap="onStatusTabChange"
+      >
+        <text>{{item.name}}</text>
+        <text class="count" wx:if="{{couponStats[item.key] > 0}}">({{couponStats[item.key]}})</text>
+      </view>
+    </view>
+    
+    <!-- 优惠券列表 -->
+    <view class="coupon-list" wx:if="{{!myLoading}}">
+      <block wx:if="{{myCoupons.length > 0}}">
+        <view class="coupon-item" wx:for="{{myCoupons}}" wx:key="id">
+          <coupon-card 
+            coupon="{{item}}" 
+            status="{{item.status}}"
+            show-action="{{item.status === 'unused'}}"
+            bind:use="onUseCoupon"
+            bind:tap="onCouponTap"
+          />
+        </view>
+        
+        <!-- 加载更多 -->
+        <view class="load-more" wx:if="{{myLoadingMore}}">
+          <van-loading size="24px">加载中...</van-loading>
+        </view>
+        <view class="no-more" wx:elif="{{myNoMore}}">
+          <text>没有更多了</text>
+        </view>
+      </block>
+      
+      <!-- 空状态 -->
+      <view class="empty-state" wx:else>
+        <custom-empty 
+          icon="coupon-o" 
+          description="{{myStatus === 'unused' ? '暂无可用优惠券' : myStatus === 'used' ? '暂无已使用优惠券' : '暂无已过期优惠券'}}"
+        >
+          <van-button 
+            wx:if="{{myStatus === 'unused'}}"
+            type="danger" 
+            size="small" 
+            round
+            bindtap="onMainTabChange"
+            data-key="center"
+          >
+            去领券
+          </van-button>
+        </custom-empty>
+      </view>
+    </view>
+    
+    <!-- 加载中 -->
+    <view class="loading-state" wx:else>
+      <van-loading size="24px" vertical>加载中...</van-loading>
+    </view>
+  </view>
+  
+  <!-- 领券中心 -->
+  <view class="tab-content" wx:if="{{activeTab === 'center'}}">
+    <view class="coupon-list" wx:if="{{!centerLoading}}">
+      <block wx:if="{{centerCoupons.length > 0}}">
+        <view class="coupon-item" wx:for="{{centerCoupons}}" wx:key="id">
+          <coupon-card 
+            coupon="{{item}}" 
+            status="available"
+            show-action="{{!item.claimed}}"
+            action-text="{{item.claimed ? '已领取' : '立即领取'}}"
+            disabled="{{item.claimed || claimingIds.includes(item.id)}}"
+            bind:claim="onClaimCoupon"
+            bind:tap="onCouponTap"
+          />
+        </view>
+        
+        <!-- 加载更多 -->
+        <view class="load-more" wx:if="{{centerLoadingMore}}">
+          <van-loading size="24px">加载中...</van-loading>
+        </view>
+        <view class="no-more" wx:elif="{{centerNoMore}}">
+          <text>没有更多了</text>
+        </view>
+      </block>
+      
+      <!-- 空状态 -->
+      <view class="empty-state" wx:else>
+        <custom-empty 
+          icon="coupon-o" 
+          description="暂无可领取的优惠券"
+        />
+      </view>
+    </view>
+    
+    <!-- 加载中 -->
+    <view class="loading-state" wx:else>
+      <van-loading size="24px" vertical>加载中...</van-loading>
+    </view>
+  </view>
+</view>

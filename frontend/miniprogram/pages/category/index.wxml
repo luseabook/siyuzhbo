@@ -1,0 +1,126 @@
+<!--pages/category/index.wxml - 分类页面-->
+<!--Requirements: 4.1, 4.2 - 分类树展示、分类筛选商品-->
+<view class="container">
+  <!-- 搜索栏 -->
+  <view class="search-bar" bindtap="goToSearch">
+    <van-icon name="search" size="32rpx" color="#999" />
+    <text class="search-placeholder">搜索商品</text>
+  </view>
+
+  <!-- 加载状态 -->
+  <view wx:if="{{loading}}" class="loading-container">
+    <van-loading size="48rpx" vertical>加载中...</van-loading>
+  </view>
+
+  <!-- 无分类时显示空状态 -->
+  <view wx:elif="{{categories.length === 0}}" class="empty-container">
+    <custom-empty description="暂无分类" />
+  </view>
+
+  <!-- 分类内容 -->
+  <view wx:else class="category-page">
+    <!-- 左侧一级分类列表 -->
+    <scroll-view class="category-sidebar" scroll-y>
+      <view 
+        wx:for="{{categories}}" 
+        wx:key="id"
+        class="category-item {{currentCategoryId === item.id ? 'active' : ''}}"
+        data-id="{{item.id}}"
+        bindtap="selectCategory"
+      >
+        <!-- 如果是URL则显示图片，否则显示文字/emoji -->
+        <image 
+          wx:if="{{item.icon && (item.icon.indexOf('http') === 0 || item.icon.indexOf('/') === 0)}}" 
+          class="category-icon" 
+          src="{{item.icon}}" 
+          mode="aspectFit"
+        />
+        <text wx:elif="{{item.icon}}" class="category-emoji">{{item.icon}}</text>
+        <text class="category-name">{{item.name}}</text>
+      </view>
+    </scroll-view>
+
+    <!-- 右侧内容区 -->
+    <scroll-view 
+      class="category-content" 
+      scroll-y
+      bindscrolltolower="onReachBottom"
+    >
+      <!-- 二级分类标签 -->
+      <view class="sub-category-wrapper" wx:if="{{subCategories.length > 0}}">
+        <scroll-view class="sub-category-scroll" scroll-x>
+          <view class="sub-category-list">
+            <view 
+              class="sub-category-item {{currentSubCategoryId === '' ? 'active' : ''}}"
+              data-id=""
+              bindtap="selectSubCategory"
+            >
+              全部
+            </view>
+            <view 
+              wx:for="{{subCategories}}" 
+              wx:key="id"
+              class="sub-category-item {{currentSubCategoryId === item.id ? 'active' : ''}}"
+              data-id="{{item.id}}"
+              bindtap="selectSubCategory"
+            >
+              {{item.name}}
+            </view>
+          </view>
+        </scroll-view>
+      </view>
+
+      <!-- 商品列表 -->
+      <view class="product-section">
+        <view class="product-grid">
+          <view 
+            wx:for="{{products}}" 
+            wx:key="id"
+            class="product-item"
+            data-id="{{item.id}}"
+            bindtap="goToProduct"
+          >
+            <view class="product-image-wrapper">
+              <image 
+                class="product-image" 
+                src="{{item.main_image || item.image || item.cover}}" 
+                mode="aspectFill" 
+                lazy-load 
+              />
+              <!-- 售罄标识 -->
+              <view wx:if="{{item.stock <= 0}}" class="soldout-mask">
+                <text>已售罄</text>
+              </view>
+            </view>
+            <view class="product-info">
+              <text class="product-name">{{item.name}}</text>
+              <view class="product-price-row">
+                <view class="product-price">
+                  <text class="price-symbol">¥</text>
+                  <text class="price-value">{{item.price}}</text>
+                </view>
+                <text wx:if="{{item.original_price > item.price}}" class="original-price">¥{{item.original_price}}</text>
+              </view>
+              <text class="product-sales" wx:if="{{item.sales !== undefined}}">已售{{item.sales}}</text>
+            </view>
+          </view>
+        </view>
+
+        <!-- 加载更多 -->
+        <view wx:if="{{loadingMore}}" class="loading-more">
+          <van-loading size="24rpx">加载中...</van-loading>
+        </view>
+
+        <!-- 没有更多 -->
+        <view wx:if="{{!hasMore && products.length > 0}}" class="no-more">
+          <text>没有更多了</text>
+        </view>
+
+        <!-- 空状态 -->
+        <view wx:if="{{products.length === 0 && !loadingMore}}" class="empty-state">
+          <custom-empty description="暂无商品" />
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+</view>

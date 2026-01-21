@@ -1,0 +1,5 @@
+<!--components/diy/diy-blank/diy-blank.wxml-->
+<view 
+  class="diy-blank" 
+  style="height: {{config.height || 20}}rpx; background-color: {{config.backgroundColor || 'transparent'}};"
+></view>

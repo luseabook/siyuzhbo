@@ -1,0 +1,13 @@
+<!--components/diy/diy-search/diy-search.wxml-->
+<view 
+  class="diy-search" 
+  bindtap="onTap"
+>
+  <view 
+    class="search-inner" 
+    style="background-color: {{config.backgroundColor || '#f5f5f5'}}; border-radius: {{config.borderRadius || 36}}rpx; justify-content: {{config.textAlign === 'center' ? 'center' : 'flex-start'}};"
+  >
+    <van-icon name="search" size="32rpx" color="{{config.iconColor || '#999999'}}" custom-style="margin-right: 10rpx;" />
+    <text class="search-placeholder" style="color: {{config.textColor || '#999999'}};">{{config.placeholder || '搜索商品'}}</text>
+  </view>
+</view>

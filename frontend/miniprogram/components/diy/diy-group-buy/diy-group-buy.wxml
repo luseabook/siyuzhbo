@@ -1,0 +1,68 @@
+<!--components/diy/diy-group-buy/diy-group-buy.wxml-->
+<view class="diy-group-buy">
+  <!-- 标题 -->
+  <view class="group-header" wx:if="{{config.showTitle}}">
+    <text class="header-title">{{config.title || '拼团专区'}}</text>
+    <text class="header-tag">多人拼更优惠</text>
+  </view>
+
+  <!-- 加载中 -->
+  <view class="group-loading" wx:if="{{loading}}">
+    <text>加载中...</text>
+  </view>
+
+  <!-- 商品列表 - 列表模式 -->
+  <view class="group-list list" wx:elif="{{activities.length > 0 && config.style !== 'grid'}}">
+    <view 
+      class="group-item" 
+      wx:for="{{activities}}" 
+      wx:key="id"
+      data-item="{{item}}"
+      data-index="{{index}}"
+      bindtap="onItemTap"
+    >
+      <image class="item-image" src="{{item.image || item.product_image}}" mode="aspectFill" />
+      <view class="item-info">
+        <text class="item-name">{{item.name || item.product_name}}</text>
+        <view class="item-group-info">
+          <text class="group-people">{{item.people_num || 2}}人团</text>
+          <text class="group-count">已有{{item.group_count || 0}}人参团</text>
+        </view>
+        <view class="item-price">
+          <view class="price-group">
+            <text class="price-label">拼团价</text>
+            <text class="price-value">¥{{item.group_price || item.price}}</text>
+          </view>
+          <text class="price-original">¥{{item.original_price}}</text>
+        </view>
+        <button class="item-btn">去拼团</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 商品列表 - 网格模式 -->
+  <view class="group-list grid" wx:elif="{{activities.length > 0 && config.style === 'grid'}}">
+    <view 
+      class="group-item" 
+      wx:for="{{activities}}" 
+      wx:key="id"
+      data-item="{{item}}"
+      data-index="{{index}}"
+      bindtap="onItemTap"
+    >
+      <image class="item-image" src="{{item.image || item.product_image}}" mode="aspectFill" />
+      <view class="item-info">
+        <text class="item-name">{{item.name || item.product_name}}</text>
+        <view class="item-price">
+          <text class="price-value">¥{{item.group_price || item.price}}</text>
+          <text class="group-tag">{{item.people_num || 2}}人团</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 空状态 -->
+  <view class="group-empty" wx:else>
+    <text>暂无拼团活动</text>
+  </view>
+</view>

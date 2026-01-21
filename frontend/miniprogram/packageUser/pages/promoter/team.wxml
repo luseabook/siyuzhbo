@@ -1,0 +1,88 @@
+<!-- packageUser/pages/promoter/team.wxml - 团队管理页面 -->
+<view class="team-page">
+  <!-- 统计卡片 -->
+  <view class="stats-card">
+    <view class="stat-item">
+      <view class="stat-value">{{stats.total}}</view>
+      <view class="stat-label">团队总人数</view>
+    </view>
+    <view class="stat-divider"></view>
+    <view class="stat-item">
+      <view class="stat-value">{{stats.direct}}</view>
+      <view class="stat-label">直推人数</view>
+    </view>
+    <view class="stat-divider"></view>
+    <view class="stat-item">
+      <view class="stat-value">{{stats.indirect}}</view>
+      <view class="stat-label">间推人数</view>
+    </view>
+  </view>
+  
+  <!-- 层级筛选Tab -->
+  <view class="level-tabs">
+    <view 
+      wx:for="{{levelTabs}}" 
+      wx:key="key"
+      class="level-tab {{currentLevel === item.key ? 'active' : ''}}"
+      data-key="{{item.key}}"
+      bindtap="onLevelChange"
+    >
+      <text>{{item.name}}</text>
+    </view>
+  </view>
+  
+  <!-- 团队列表 -->
+  <view class="team-list" wx:if="{{!loading}}">
+    <block wx:if="{{teamList.length > 0}}">
+      <view 
+        class="member-item" 
+        wx:for="{{teamList}}" 
+        wx:key="id"
+        data-member="{{item}}"
+        bindtap="onMemberTap"
+      >
+        <image 
+          class="member-avatar" 
+          src="{{item.avatar || '/assets/images/default-avatar.png'}}" 
+          mode="aspectFill" 
+        />
+        <view class="member-info">
+          <view class="member-header">
+            <text class="member-name">{{item.nickname || '用户'}}</text>
+            <text class="member-level {{item.level === 1 ? 'direct' : 'indirect'}}">{{item.level_text}}</text>
+          </view>
+          <view class="member-phone" wx:if="{{item.phone}}">{{item.phone}}</view>
+          <view class="member-stats">
+            <text>订单：{{item.order_count || 0}}笔</text>
+            <text class="divider">|</text>
+            <text>贡献：¥{{item.commission_amount_formatted}}</text>
+          </view>
+        </view>
+        <view class="member-time">{{item.joined_at_formatted}}</view>
+      </view>
+      
+      <!-- 加载更多 -->
+      <view class="load-more" wx:if="{{loadingMore}}">
+        <van-loading size="24px">加载中...</van-loading>
+      </view>
+      <view class="no-more" wx:elif="{{noMore}}">
+        <text>没有更多了</text>
+      </view>
+    </block>
+    
+    <!-- 空状态 -->
+    <view class="empty-state" wx:else>
+      <custom-empty 
+        icon="friends-o" 
+        description="暂无团队成员"
+      >
+        <view class="empty-tip">分享商品邀请好友加入</view>
+      </custom-empty>
+    </view>
+  </view>
+  
+  <!-- 加载中 -->
+  <view class="loading-state" wx:else>
+    <van-loading size="24px" vertical>加载中...</van-loading>
+  </view>
+</view>

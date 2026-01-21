@@ -1,0 +1,132 @@
+// store/featureSwitch.js - 功能开关状态管理
+// **Validates: Requirements 13.1, 13.2, 13.3, 13.4, 14.3, 14.4**
+
+// 简化版功能开关 store，不依赖 mobx
+const featureSwitchStore = {
+  // 状态
+  config: null,
+  loading: false,
+  loaded: false,
+
+  // 计算属性
+  get reviewMode() {
+    return this.config && this.config.review_mode || false
+  },
+
+  get enableLive() {
+    // 配置未加载完成时，默认隐藏直播（审核安全）
+    if (!this.loaded) return false
+    if (this.reviewMode) return false
+    return this.config.enable_live !== false
+  },
+
+  get enableDistribution() {
+    // 配置未加载完成时，默认隐藏分销（审核安全）
+    if (!this.loaded) return false
+    if (this.reviewMode) return false
+    return this.config.enable_distribution !== false
+  },
+
+  get enableCoupon() {
+    // 审核模式下隐藏优惠券
+    if (this.reviewMode) return false
+    return !this.config || this.config.enable_coupon !== false
+  },
+
+  get enableRedPacket() {
+    // 审核模式下隐藏红包
+    if (this.reviewMode) return false
+    return !this.config || this.config.enable_red_packet !== false
+  },
+
+  // 新增：秒杀功能开关
+  // 审核模式下隐藏秒杀
+  get enableSeckill() {
+    if (this.reviewMode) return false
+    return !this.config || this.config.enable_seckill !== false
+  },
+
+  // 新增：拼团功能开关
+  // 审核模式下隐藏拼团
+  get enableCombination() {
+    if (this.reviewMode) return false
+    return !this.config || this.config.enable_combination !== false
+  },
+
+  // 新增：积分功能开关
+  get enableIntegral() {
+    return !this.config || this.config.enable_integral !== false
+  },
+
+  // 新增：抽奖功能开关
+  get enableLottery() {
+    return !this.config || this.config.enable_lottery !== false
+  },
+
+  get enableFeedback() {
+    return !this.config || this.config.enable_feedback !== false
+  },
+
+  get enableCustomerService() {
+    return !this.config || this.config.enable_customer_service !== false
+  },
+
+  // Actions
+  setConfig(config) {
+    this.config = config
+    this.loaded = true
+  },
+
+  setLoading(loading) {
+    this.loading = loading
+  },
+
+  // 检查功能是否可用
+  isEnabled(feature) {
+    if (!this.config) return true
+
+    // 审核模式下隐藏直播、分销、秒杀、拼团、优惠券、红包
+    if (this.reviewMode) {
+      if (feature === 'live' || feature === 'distribution' || 
+          feature === 'seckill' || feature === 'combination' ||
+          feature === 'coupon' || feature === 'red_packet') {
+        return false
+      }
+    }
+
+    const featureKey = 'enable_' + feature
+    return this.config[featureKey] !== false
+  },
+
+  // 加载配置
+  async load() {
+    if (this.loading) return
+    this.loading = true
+
+    try {
+      const { get } = require('../services/request')
+      const res = await get('/public/feature-switch')
+      this.setConfig(res.data || res)
+    } catch (e) {
+      console.error('加载功能开关失败:', e)
+      // 默认配置
+      this.setConfig({
+        review_mode: false,
+        enable_live: true,
+        enable_distribution: true,
+        enable_coupon: true,
+        enable_red_packet: true,
+        enable_seckill: false,
+        enable_combination: false,
+        enable_integral: true,
+        enable_lottery: false,
+        enable_feedback: true,
+        enable_customer_service: true
+      })
+    } finally {
+      this.loading = false
+    }
+  }
+}
+
+module.exports = { featureSwitchStore }

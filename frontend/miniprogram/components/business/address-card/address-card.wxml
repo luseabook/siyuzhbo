@@ -1,0 +1,39 @@
+<!-- 地址卡片组件 -->
+<view class="address-card {{selectable ? 'selectable' : ''}}" bindtap="onTap">
+  <!-- 选择状态 -->
+  <view class="address-check" wx:if="{{selectable}}">
+    <van-icon 
+      name="{{selected ? 'checked' : 'circle'}}" 
+      size="22px" 
+      color="{{selected ? '#ff4d4f' : '#dcdee0'}}"
+    />
+  </view>
+  
+  <!-- 地址信息 -->
+  <view class="address-content">
+    <!-- 收货人信息 -->
+    <view class="address-header">
+      <text class="address-name">{{address.name || address.receiver_name}}</text>
+      <text class="address-phone">{{formatPhone}}</text>
+      <view class="address-tag default" wx:if="{{address.is_default}}">默认</view>
+      <view class="address-tag" wx:for="{{address.tags}}" wx:key="*this">{{item}}</view>
+    </view>
+    
+    <!-- 详细地址 -->
+    <view class="address-detail">
+      <text>{{fullAddress}}</text>
+    </view>
+  </view>
+  
+  <!-- 操作区域 -->
+  <view class="address-action" wx:if="{{showAction}}">
+    <view class="action-btn" catchtap="onEdit">
+      <van-icon name="edit" size="18px" color="#666" />
+    </view>
+  </view>
+  
+  <!-- 右箭头（用于选择模式） -->
+  <view class="address-arrow" wx:if="{{showArrow}}">
+    <van-icon name="arrow" size="16px" color="#999" />
+  </view>
+</view>

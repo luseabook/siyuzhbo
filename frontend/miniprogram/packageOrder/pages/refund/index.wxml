@@ -1,0 +1,171 @@
+<!--packageOrder/pages/refund/index.wxml - 退款申请页面-->
+<view class="container">
+  <!-- 加载中 -->
+  <view wx:if="{{loading}}" class="loading-container">
+    <van-loading size="48rpx" vertical>加载中...</van-loading>
+  </view>
+
+  <block wx:else>
+    <!-- 退款商品信息 -->
+    <view class="goods-section">
+      <view class="section-title">退款商品</view>
+      
+      <!-- 单品退款 -->
+      <view class="goods-item" wx:if="{{orderItem}}">
+        <image 
+          class="goods-image" 
+          src="{{orderItem.product_img || orderItem.product_image || orderItem.image || '/images/default-product.png'}}" 
+          mode="aspectFill"
+          lazy-load
+        />
+        <view class="goods-info">
+          <text class="goods-name text-ellipsis-2">
+            {{orderItem.product_name || orderItem.name}}
+          </text>
+          <text class="goods-spec" wx:if="{{orderItem.sku_spec || orderItem.sku_name || orderItem.spec_text}}">
+            {{orderItem.sku_spec || orderItem.sku_name || orderItem.spec_text}}
+          </text>
+          <view class="goods-bottom">
+            <text class="goods-price">¥{{orderItem.price}}</text>
+            <text class="goods-quantity">x{{orderItem.quantity}}</text>
+          </view>
+        </view>
+      </view>
+      
+      <!-- 整单退款 -->
+      <view wx:else>
+        <view 
+          class="goods-item" 
+          wx:for="{{order.items}}" 
+          wx:key="id"
+        >
+          <image 
+            class="goods-image" 
+            src="{{item.product_img || item.product_image || item.image || '/images/default-product.png'}}" 
+            mode="aspectFill"
+            lazy-load
+          />
+          <view class="goods-info">
+            <text class="goods-name text-ellipsis-2">
+              {{item.product_name || item.name}}
+            </text>
+            <text class="goods-spec" wx:if="{{item.sku_spec || item.sku_name || item.spec_text}}">
+              {{item.sku_spec || item.sku_name || item.spec_text}}
+            </text>
+            <view class="goods-bottom">
+              <text class="goods-price">¥{{item.price}}</text>
+              <text class="goods-quantity">x{{item.quantity}}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 退款金额 -->
+    <view class="amount-section">
+      <text class="amount-label">退款金额</text>
+      <text class="amount-value">¥{{refundAmount}}</text>
+    </view>
+
+    <!-- 退款原因 -->
+    <view class="reason-section" bindtap="showReasonPicker">
+      <text class="section-label">退款原因</text>
+      <view class="reason-value">
+        <text class="{{selectedReason ? '' : 'placeholder'}}">
+          {{selectedReason || '请选择退款原因'}}
+        </text>
+        <van-icon name="arrow" size="28rpx" color="#999" />
+      </view>
+    </view>
+
+    <!-- 退款说明 -->
+    <view class="description-section">
+      <text class="section-label">退款说明</text>
+      <textarea 
+        class="description-input"
+        placeholder="请详细描述您的退款原因（选填）"
+        value="{{description}}"
+        bindinput="onDescriptionInput"
+        maxlength="200"
+      />
+      <text class="description-count">{{description.length}}/200</text>
+    </view>
+
+    <!-- 上传凭证 -->
+    <view class="images-section">
+      <text class="section-label">上传凭证（选填）</text>
+      <view class="images-list">
+        <view 
+          class="image-item" 
+          wx:for="{{images}}" 
+          wx:key="index"
+          data-index="{{index}}"
+          bindtap="previewImage"
+        >
+          <image src="{{item.path || item.url}}" mode="aspectFill" />
+          <view class="uploading-mask" wx:if="{{item.uploading}}">
+            <van-loading size="24rpx" color="#fff" />
+          </view>
+          <van-icon 
+            name="cross" 
+            class="remove-icon"
+            data-index="{{index}}"
+            catchtap="removeImage"
+          />
+        </view>
+        <view 
+          class="image-add" 
+          wx:if="{{images.length < 9}}"
+          bindtap="chooseImages"
+        >
+          <van-icon name="plus" size="48rpx" color="#999" />
+          <text>添加图片</text>
+        </view>
+      </view>
+      <text class="images-tip">最多上传9张图片，支持jpg、png格式</text>
+    </view>
+
+    <!-- 提交按钮 -->
+    <view class="submit-section">
+      <button 
+        class="submit-btn {{submitting ? 'disabled' : ''}}"
+        bindtap="submitRefund"
+        disabled="{{submitting}}"
+      >
+        {{submitting ? '提交中...' : '提交申请'}}
+      </button>
+    </view>
+
+    <!-- 退款原因选择器 -->
+    <van-popup 
+      show="{{showReasonPicker}}" 
+      position="bottom" 
+      round
+      bind:close="closeReasonPicker"
+    >
+      <view class="reason-popup">
+        <view class="popup-header">
+          <text class="popup-title">选择退款原因</text>
+          <van-icon name="cross" size="40rpx" bindtap="closeReasonPicker" />
+        </view>
+        <scroll-view class="reason-list" scroll-y>
+          <view 
+            class="reason-item {{selectedReason === item ? 'selected' : ''}}"
+            wx:for="{{reasons}}"
+            wx:key="index"
+            data-reason="{{item}}"
+            bindtap="selectReason"
+          >
+            <text>{{item}}</text>
+            <van-icon 
+              wx:if="{{selectedReason === item}}" 
+              name="success" 
+              size="40rpx" 
+              color="#ff4d4f" 
+            />
+          </view>
+        </scroll-view>
+      </view>
+    </van-popup>
+  </block>
+</view>

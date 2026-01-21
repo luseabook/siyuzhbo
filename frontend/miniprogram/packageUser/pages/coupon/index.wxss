@@ -1,0 +1,113 @@
+/* packageUser/pages/coupon/index.wxss - 优惠券页面样式 */
+
+.coupon-page {
+  min-height: 100vh;
+  background-color: #f5f5f5;
+}
+
+/* 主Tab */
+.main-tabs {
+  display: flex;
+  background-color: #fff;
+  padding: 0 32rpx;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.main-tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 28rpx 0;
+  font-size: 30rpx;
+  color: #666;
+  position: relative;
+}
+
+.main-tab.active {
+  color: #ff4d4f;
+  font-weight: 500;
+}
+
+.tab-line {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 48rpx;
+  height: 6rpx;
+  background-color: #ff4d4f;
+  border-radius: 3rpx;
+}
+
+/* 状态Tab */
+.status-tabs {
+  display: flex;
+  background-color: #fff;
+  padding: 20rpx 32rpx;
+  margin-bottom: 20rpx;
+  border-top: 1rpx solid #f0f0f0;
+}
+
+.status-tab {
+  padding: 12rpx 24rpx;
+  margin-right: 20rpx;
+  font-size: 26rpx;
+  color: #666;
+  background-color: #f5f5f5;
+  border-radius: 24rpx;
+  transition: all 0.3s;
+}
+
+.status-tab.active {
+  color: #ff4d4f;
+  background-color: rgba(255, 77, 79, 0.1);
+}
+
+.status-tab .count {
+  margin-left: 4rpx;
+}
+
+/* Tab内容区 */
+.tab-content {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* 优惠券列表 */
+.coupon-list {
+  padding: 0 24rpx;
+}
+
+.coupon-item {
+  margin-bottom: 20rpx;
+}
+
+/* 加载更多 */
+.load-more {
+  display: flex;
+  justify-content: center;
+  padding: 32rpx 0;
+}
+
+.no-more {
+  display: flex;
+  justify-content: center;
+  padding: 32rpx 0;
+  color: #999;
+  font-size: 24rpx;
+}
+
+/* 空状态 */
+.empty-state {
+  padding: 120rpx 0;
+}
+
+/* 加载状态 */
+.loading-state {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 120rpx 0;
+}

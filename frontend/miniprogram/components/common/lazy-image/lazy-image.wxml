@@ -1,0 +1,38 @@
+<!-- components/common/lazy-image/lazy-image.wxml -->
+<!-- 懒加载图片组件 -->
+<view class="lazy-image-container {{customClass}}" style="{{imageStyle}}" bindtap="onTap">
+  <!-- 加载中状态 -->
+  <view class="loading-wrapper" wx:if="{{loading && showLoading}}">
+    <view class="loading-placeholder" wx:if="{{placeholder}}">
+      <image class="placeholder-image" src="{{placeholder}}" mode="aspectFill" />
+    </view>
+    <view class="loading-skeleton" wx:else>
+      <view class="skeleton-animation"></view>
+    </view>
+  </view>
+  
+  <!-- 错误状态 -->
+  <view class="error-wrapper" wx:if="{{error}}">
+    <image 
+      wx:if="{{errorImage}}" 
+      class="error-image" 
+      src="{{errorImage}}" 
+      mode="aspectFill" 
+    />
+    <view wx:else class="error-placeholder">
+      <van-icon name="photo-fail" size="48rpx" color="#ddd" />
+    </view>
+  </view>
+  
+  <!-- 实际图片 -->
+  <image 
+    wx:if="{{optimizedSrc && !error}}"
+    class="lazy-image {{loading ? 'loading' : 'loaded'}}"
+    src="{{optimizedSrc}}"
+    mode="{{mode}}"
+    lazy-load="{{lazyLoad}}"
+    style="{{imageStyle}}"
+    bindload="onLoad"
+    binderror="onError"
+  />
+</view>

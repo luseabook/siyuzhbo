@@ -1,0 +1,31 @@
+/* components/diy/diy-image-ad/diy-image-ad.wxss */
+
+.diy-image-ad {
+  margin: 0 24rpx 20rpx;
+}
+
+/* 单图模式 */
+.ad-image {
+  width: 100%;
+  display: block;
+}
+
+/* 横向多图模式 */
+.ad-row {
+  display: flex;
+}
+
+.ad-row-image {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 纵向多图模式 */
+.ad-column {
+  display: flex;
+  flex-direction: column;
+}
+
+.ad-column-image {
+  width: 100%;
+}

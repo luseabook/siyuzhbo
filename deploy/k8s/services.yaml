@@ -1,0 +1,55 @@
+# Kubernetes Services for Live Commerce Platform
+# Requirements: 3.5 - Create ClusterIP Services for internal communication
+
+---
+# Admin Backend Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: admin-backend-svc
+  namespace: live-commerce
+  labels:
+    app.kubernetes.io/name: admin-backend
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/part-of: live-commerce-platform
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: admin-backend
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+      protocol: TCP
+
+---
+# Tenant Backend Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: tenant-backend-svc
+  namespace: live-commerce
+  labels:
+    app.kubernetes.io/name: tenant-backend
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/part-of: live-commerce-platform
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: tenant-backend
+  ports:
+    - name: http
+      port: 8081
+      targetPort: 8081
+      protocol: TCP
+
+---
+# ServiceAccount for the application
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: live-commerce-sa
+  namespace: live-commerce
+  labels:
+    app.kubernetes.io/name: live-commerce
+    app.kubernetes.io/component: serviceaccount

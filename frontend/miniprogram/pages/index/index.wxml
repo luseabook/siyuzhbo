@@ -1,0 +1,158 @@
+<!--pages/index/index.wxml-->
+<!--首页 - DIY装修页面渲染-->
+<!--**Validates: Requirements 3.1, 3.2, 3.3, 3.4, 3.5**-->
+
+<view class="container">
+  <!-- 加载状态 -->
+  <view wx:if="{{loading}}" class="loading-container">
+    <van-loading size="48rpx" vertical>加载中...</van-loading>
+  </view>
+
+  <!-- 首页内容 -->
+  <view wx:else class="home-content">
+    <!-- DIY组件渲染区域 -->
+    <block wx:if="{{components && components.length > 0}}">
+      <block wx:for="{{components}}" wx:key="_id">
+        <!-- 轮播图组件 -->
+        <diy-banner 
+          wx:if="{{item.type === 'banner'}}" 
+          config="{{item.config}}"
+          bind:tap="onBannerTap"
+        />
+
+        <!-- 分类导航组件 -->
+        <diy-category-nav 
+          wx:elif="{{item.type === 'category-nav' || item.type === 'categoryNav'}}" 
+          config="{{item.config}}"
+          bind:tap="onCategoryTap"
+        />
+
+        <!-- 公告栏组件 -->
+        <diy-notice 
+          wx:elif="{{item.type === 'notice'}}" 
+          config="{{item.config}}"
+          bind:tap="onNoticeTap"
+        />
+
+        <!-- 商品列表组件 -->
+        <diy-product-list 
+          wx:elif="{{item.type === 'product-list' || item.type === 'productList'}}" 
+          config="{{item.config}}"
+          bind:producttap="onProductTap"
+          bind:more="onProductListMore"
+        />
+
+        <!-- 图片广告组件 -->
+        <diy-image-ad 
+          wx:elif="{{item.type === 'image-ad' || item.type === 'imageAd'}}" 
+          config="{{item.config}}"
+          bind:tap="onImageAdTap"
+        />
+
+        <!-- 富文本组件 -->
+        <diy-rich-text 
+          wx:elif="{{item.type === 'rich-text' || item.type === 'richText'}}" 
+          config="{{item.config}}"
+        />
+
+        <!-- 搜索框组件 -->
+        <diy-search 
+          wx:elif="{{item.type === 'search'}}" 
+          config="{{item.config}}"
+          bind:tap="goToSearch"
+        />
+
+        <!-- 标题组件 -->
+        <diy-title 
+          wx:elif="{{item.type === 'title'}}" 
+          config="{{item.config}}"
+          bind:more="onTitleMore"
+        />
+
+        <!-- 分割线组件 -->
+        <diy-divider 
+          wx:elif="{{item.type === 'divider'}}" 
+          config="{{item.config}}"
+        />
+
+        <!-- 空白组件 -->
+        <diy-blank 
+          wx:elif="{{item.type === 'blank'}}" 
+          config="{{item.config}}"
+        />
+
+        <!-- 优惠券组件 -->
+        <diy-coupon 
+          wx:elif="{{item.type === 'coupon'}}" 
+          config="{{item.config}}"
+          bind:tap="onCouponTap"
+        />
+
+        <!-- 秒杀组件 -->
+        <diy-seckill 
+          wx:elif="{{item.type === 'seckill'}}" 
+          config="{{item.config}}"
+          bind:tap="onSeckillTap"
+        />
+
+        <!-- 拼团组件 -->
+        <diy-group-buy 
+          wx:elif="{{item.type === 'group-buy' || item.type === 'groupBuy'}}" 
+          config="{{item.config}}"
+          bind:tap="onGroupBuyTap"
+        />
+
+        <!-- 直播入口组件 -->
+        <diy-live-entry 
+          wx:elif="{{item.type === 'live-entry' || item.type === 'liveEntry'}}" 
+          config="{{item.config}}"
+          bind:tap="onLiveEntryTap"
+        />
+
+        <!-- 视频组件 -->
+        <diy-video 
+          wx:elif="{{item.type === 'video'}}" 
+          config="{{item.config}}"
+        />
+
+        <!-- 魔方组件 -->
+        <diy-magic-cube 
+          wx:elif="{{item.type === 'magic-cube' || item.type === 'magicCube'}}" 
+          config="{{item.config}}"
+          bind:tap="onMagicCubeTap"
+        />
+
+        <!-- 导航菜单组件 -->
+        <diy-nav-menu 
+          wx:elif="{{item.type === 'nav-menu' || item.type === 'navMenu'}}" 
+          config="{{item.config}}"
+          bind:tap="onNavMenuTap"
+        />
+      </block>
+    </block>
+
+    <!-- 空状态 -->
+    <view wx:else class="empty-state">
+      <custom-empty 
+        image="/assets/images/empty.png"
+        description="暂无内容"
+      />
+    </view>
+
+    <!-- 加载更多提示 -->
+    <view wx:if="{{loadingMore}}" class="loading-more">
+      <van-loading size="24rpx">加载中...</van-loading>
+    </view>
+    
+    <!-- 没有更多数据提示 -->
+    <view wx:if="{{!hasMore && components.length > 0}}" class="no-more">
+      <text>— 已经到底了 —</text>
+    </view>
+  </view>
+
+  <!-- 直播入口悬浮按钮 - Requirements 28.2, 28.3: 根据功能开关显示/隐藏 -->
+  <view class="live-entry" bindtap="goToLive" wx:if="{{!loading && enableLive}}">
+    <image class="live-icon" src="/assets/icons/live.png" mode="aspectFit" />
+    <text class="live-text">直播</text>
+  </view>
+</view>

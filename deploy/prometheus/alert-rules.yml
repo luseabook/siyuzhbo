@@ -1,0 +1,186 @@
+groups:
+  - name: live-commerce-alerts
+    rules:
+      # 错误率告警 - Requirements 8.1
+      - alert: HighErrorRate
+        expr: |
+          (sum(rate(http_requests_total{status=~"5.."}[5m])) / sum(rate(http_requests_total[5m]))) > 0.01
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "高错误率告警"
+          description: "服务错误率超过1%，当前值: {{ $value | humanizePercentage }}"
+
+      # P99延迟告警 - Requirements 8.2
+      - alert: HighLatencyP99
+        expr: |
+          histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket[5m])) by (le)) > 2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "P99延迟过高告警"
+          description: "P99响应延迟超过2秒，当前值: {{ $value | humanizeDuration }}"
+
+      # 数据库连接池告警 - Requirements 8.3
+      - alert: DatabaseConnectionPoolHigh
+        expr: |
+          (db_pool_active_connections / db_pool_max_connections) > 0.8
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "数据库连接池使用率过高"
+          description: "数据库连接池使用率超过80%，当前值: {{ $value | humanizePercentage }}"
+
+      # Pod重启告警 - Requirements 8.4
+      - alert: PodRestartsTooMany
+        expr: |
+          increase(kube_pod_container_status_restarts_total{namespace="live-commerce"}[10m]) > 3
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Pod频繁重启告警"
+          description: "Pod {{ $labels.pod }} 在10分钟内重启超过3次"
+
+      # 磁盘使用告警 - Requirements 8.5
+      - alert: DiskUsageHigh
+        expr: |
+          (node_filesystem_size_bytes{mountpoint="/"} - node_filesystem_free_bytes{mountpoint="/"}) / node_filesystem_size_bytes{mountpoint="/"} > 0.85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "磁盘使用率过高"
+          description: "磁盘使用率超过85%，当前值: {{ $value | humanizePercentage }}"
+
+  - name: database-alerts
+    rules:
+      # 数据库查询超时
+      - alert: DatabaseQueryTimeout
+        expr: |
+          rate(db_query_timeout_total[5m]) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "数据库查询超时频繁"
+          description: "数据库查询超时率过高，当前值: {{ $value }}/s"
+
+      # 数据库连接失败
+      - alert: DatabaseConnectionFailed
+        expr: |
+          rate(db_connection_errors_total[5m]) > 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "数据库连接失败"
+          description: "数据库连接出现错误，请检查数据库状态"
+
+  - name: redis-alerts
+    rules:
+      # Redis连接池告警
+      - alert: RedisConnectionPoolHigh
+        expr: |
+          (redis_pool_active_connections / redis_pool_max_connections) > 0.8
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Redis连接池使用率过高"
+          description: "Redis连接池使用率超过80%，当前值: {{ $value | humanizePercentage }}"
+
+      # Redis内存告警
+      - alert: RedisMemoryHigh
+        expr: |
+          (redis_memory_used_bytes / redis_memory_max_bytes) > 0.8
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Redis内存使用率过高"
+          description: "Redis内存使用率超过80%，当前值: {{ $value | humanizePercentage }}"
+
+      # Redis缓存命中率低
+      - alert: RedisCacheHitRateLow
+        expr: |
+          (redis_cache_hits_total / (redis_cache_hits_total + redis_cache_misses_total)) < 0.7
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Redis缓存命中率过低"
+          description: "Redis缓存命中率低于70%，当前值: {{ $value | humanizePercentage }}"
+
+  - name: kubernetes-alerts
+    rules:
+      # Pod未就绪
+      - alert: PodNotReady
+        expr: |
+          kube_pod_status_ready{namespace="live-commerce", condition="true"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Pod未就绪"
+          description: "Pod {{ $labels.pod }} 未就绪超过5分钟"
+
+      # Deployment副本不足
+      - alert: DeploymentReplicasMismatch
+        expr: |
+          kube_deployment_status_replicas{namespace="live-commerce"} != kube_deployment_spec_replicas{namespace="live-commerce"}
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Deployment副本数不匹配"
+          description: "Deployment {{ $labels.deployment }} 实际副本数与期望不符"
+
+      # HPA达到最大副本数
+      - alert: HPAMaxedOut
+        expr: |
+          kube_horizontalpodautoscaler_status_current_replicas{namespace="live-commerce"} == kube_horizontalpodautoscaler_spec_max_replicas{namespace="live-commerce"}
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "HPA已达最大副本数"
+          description: "HPA {{ $labels.horizontalpodautoscaler }} 已达到最大副本数限制"
+
+  - name: application-alerts
+    rules:
+      # 服务健康检查失败
+      - alert: ServiceHealthCheckFailed
+        expr: |
+          up{job=~"admin-backend|tenant-backend"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "服务健康检查失败"
+          description: "服务 {{ $labels.job }} 健康检查失败"
+
+      # Go协程数过高
+      - alert: GoRoutinesTooMany
+        expr: |
+          go_goroutines > 1000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Go协程数过高"
+          description: "Go协程数超过1000，当前值: {{ $value }}"
+
+      # 内存使用过高
+      - alert: GoMemoryHigh
+        expr: |
+          go_memstats_alloc_bytes / 1024 / 1024 > 500
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Go内存使用过高"
+          description: "Go内存使用超过500MB，当前值: {{ $value }}MB"

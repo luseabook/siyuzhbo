@@ -1,0 +1,178 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/category/index",
+    "pages/cart/index",
+    "pages/user/index",
+    "pages/login/index"
+  ],
+  "subpackages": [
+    {
+      "root": "packageLive",
+      "name": "live",
+      "pages": [
+        "pages/list/index",
+        "pages/room/index",
+        "pages/playback/index",
+        "pages/playback-list/index"
+      ]
+    },
+    {
+      "root": "packageGoods",
+      "name": "goods",
+      "pages": [
+        "pages/list/index",
+        "pages/detail/index",
+        "pages/search/index"
+      ]
+    },
+    {
+      "root": "packageOrder",
+      "name": "order",
+      "pages": [
+        "pages/confirm/index",
+        "pages/list/index",
+        "pages/detail/index",
+        "pages/refund/index"
+      ]
+    },
+    {
+      "root": "packageUser",
+      "name": "user",
+      "pages": [
+        "pages/address/index",
+        "pages/coupon/index",
+        "pages/collection/index",
+        "pages/promoter/index",
+        "pages/promoter/team",
+        "pages/promoter/commission",
+        "pages/promoter/withdraw",
+        "pages/promoter/share",
+        "pages/profile/index",
+        "pages/help/index",
+        "pages/help/detail",
+        "pages/help/agreement",
+        "pages/help/privacy",
+        "pages/feedback/index",
+        "pages/redpacket/index"
+      ]
+    }
+  ],
+  "preloadRule": {
+    "pages/index/index": {
+      "network": "all",
+      "packages": ["packageGoods", "packageLive"]
+    },
+    "pages/category/index": {
+      "network": "all",
+      "packages": ["packageGoods"]
+    },
+    "pages/cart/index": {
+      "network": "all",
+      "packages": ["packageOrder"]
+    },
+    "pages/user/index": {
+      "network": "all",
+      "packages": ["packageUser", "packageOrder"]
+    },
+    "packageGoods/pages/list/index": {
+      "network": "all",
+      "packages": ["packageOrder"]
+    },
+    "packageLive/pages/list/index": {
+      "network": "wifi",
+      "packages": ["packageOrder"]
+    }
+  },
+  "window": {
+    "backgroundTextStyle": "dark",
+    "navigationBarBackgroundColor": "#ffffff",
+    "navigationBarTitleText": "直播商城",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f5f5f5",
+    "enablePullDownRefresh": false
+  },
+  "tabBar": {
+    "color": "#999999",
+    "selectedColor": "#ff4d4f",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "首页",
+        "iconPath": "assets/icons/home.png",
+        "selectedIconPath": "assets/icons/home-active.png"
+      },
+      {
+        "pagePath": "pages/category/index",
+        "text": "分类",
+        "iconPath": "assets/icons/category.png",
+        "selectedIconPath": "assets/icons/category-active.png"
+      },
+      {
+        "pagePath": "pages/cart/index",
+        "text": "购物车",
+        "iconPath": "assets/icons/cart.png",
+        "selectedIconPath": "assets/icons/cart-active.png"
+      },
+      {
+        "pagePath": "pages/user/index",
+        "text": "我的",
+        "iconPath": "assets/icons/user.png",
+        "selectedIconPath": "assets/icons/user-active.png"
+      }
+    ]
+  },
+  "permission": {
+    "scope.userLocation": {
+      "desc": "用于获取您的位置信息，以便为您推荐附近的商品和服务"
+    }
+  },
+  "requiredPrivateInfos": [
+    "getLocation",
+    "chooseAddress",
+    "chooseLocation"
+  ],
+  "lazyCodeLoading": "requiredComponents",
+  "sitemapLocation": "sitemap.json",
+  "style": "v2",
+  "useExtendedLib": {
+    "weui": true
+  },
+  "usingComponents": {
+    "van-button": "@vant/weapp/button/index",
+    "van-icon": "@vant/weapp/icon/index",
+    "van-loading": "@vant/weapp/loading/index",
+    "van-toast": "@vant/weapp/toast/index",
+    "van-dialog": "@vant/weapp/dialog/index",
+    "van-popup": "@vant/weapp/popup/index",
+    "van-stepper": "@vant/weapp/stepper/index",
+    "custom-navbar": "/components/common/navbar/navbar",
+    "custom-loading": "/components/common/loading/loading",
+    "custom-empty": "/components/common/empty/empty",
+    "custom-skeleton": "/components/common/skeleton/skeleton",
+    "lazy-image": "/components/common/lazy-image/lazy-image",
+    "product-card": "/components/business/product-card/product-card",
+    "sku-selector": "/components/business/sku-selector/sku-selector",
+    "coupon-card": "/components/business/coupon-card/coupon-card",
+    "address-card": "/components/business/address-card/address-card",
+    "diy-banner": "/components/diy/diy-banner/diy-banner",
+    "diy-product-list": "/components/diy/diy-product-list/diy-product-list",
+    "diy-category-nav": "/components/diy/diy-category-nav/diy-category-nav",
+    "diy-image-ad": "/components/diy/diy-image-ad/diy-image-ad",
+    "diy-notice": "/components/diy/diy-notice/diy-notice",
+    "diy-rich-text": "/components/diy/diy-rich-text/diy-rich-text",
+    "diy-search": "/components/diy/diy-search/diy-search",
+    "diy-title": "/components/diy/diy-title/diy-title",
+    "diy-divider": "/components/diy/diy-divider/diy-divider",
+    "diy-blank": "/components/diy/diy-blank/diy-blank",
+    "diy-coupon": "/components/diy/diy-coupon/diy-coupon",
+    "diy-seckill": "/components/diy/diy-seckill/diy-seckill",
+    "diy-group-buy": "/components/diy/diy-group-buy/diy-group-buy",
+    "diy-live-entry": "/components/diy/diy-live-entry/diy-live-entry",
+    "diy-video": "/components/diy/diy-video/diy-video",
+    "diy-magic-cube": "/components/diy/diy-magic-cube/diy-magic-cube",
+    "diy-nav-menu": "/components/diy/diy-nav-menu/diy-nav-menu"
+  }
+}

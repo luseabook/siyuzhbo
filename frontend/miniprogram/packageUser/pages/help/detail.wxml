@@ -1,0 +1,47 @@
+<!-- packageUser/pages/help/detail.wxml - 文章详情页面 -->
+<view class="detail-container">
+  <!-- 加载状态 -->
+  <custom-loading wx:if="{{loading}}" />
+
+  <!-- 文章内容 -->
+  <view wx:elif="{{article}}" class="article-detail">
+    <!-- 文章头部 -->
+    <view class="article-header">
+      <view class="article-title">{{article.title}}</view>
+      <view class="article-meta">
+        <view wx:if="{{article.category_name}}" class="article-category">
+          {{article.category_name}}
+        </view>
+        <view class="article-info">
+          <text wx:if="{{article.view_count !== undefined}}">
+            <van-icon name="eye-o" size="12px" /> {{article.view_count}}次浏览
+          </text>
+          <text wx:if="{{article.created_at}}" class="article-date">
+            {{article.created_at}}
+          </text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 文章正文 -->
+    <view class="article-content">
+      <rich-text nodes="{{article.content}}" />
+    </view>
+
+    <!-- 相关信息 -->
+    <view wx:if="{{article.updated_at}}" class="article-footer">
+      <text>最后更新：{{article.updated_at}}</text>
+    </view>
+  </view>
+
+  <!-- 空状态 -->
+  <custom-empty wx:else icon="info-o" text="文章不存在" />
+</view>
+
+<!-- 底部分享按钮 -->
+<view wx:if="{{article}}" class="share-bar">
+  <button class="share-btn" open-type="share">
+    <van-icon name="share-o" size="18px" />
+    <text>分享给朋友</text>
+  </button>
+</view>

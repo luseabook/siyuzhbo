@@ -1,0 +1,12 @@
+<!--components/diy/diy-rich-text/diy-rich-text.wxml-->
+<view 
+  class="diy-rich-text {{config.showBackground !== false ? 'with-bg' : ''}}"
+  style="{{config.showBackground !== false ? 'background-color: ' + (config.backgroundColor || '#ffffff') + '; padding: ' + (config.padding || 24) + 'rpx; border-radius: ' + (config.borderRadius || 16) + 'rpx;' : ''}}"
+  wx:if="{{nodes && nodes.length > 0}}"
+>
+  <rich-text 
+    class="rich-text-content"
+    nodes="{{nodes}}"
+    space="nbsp"
+  />
+</view>

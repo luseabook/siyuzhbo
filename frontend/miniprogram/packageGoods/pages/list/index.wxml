@@ -1,0 +1,146 @@
+<!--packageGoods/pages/list/index.wxml - 商品列表页-->
+<!--Requirements: 4.3, 4.4, 4.5 - 商品列表展示、排序功能、搜索功能-->
+<view class="container">
+  <!-- 搜索栏 -->
+  <view class="search-bar" bindtap="goToSearch">
+    <van-icon name="search" size="32rpx" color="#999" />
+    <text class="search-text">{{keyword || '搜索商品'}}</text>
+  </view>
+
+  <!-- 排序栏 -->
+  <view class="sort-bar">
+    <view class="sort-options">
+      <view 
+        class="sort-item {{currentSort === 'default' ? 'active' : ''}}"
+        data-key="default"
+        bindtap="onSortChange"
+      >
+        <text>综合</text>
+      </view>
+      <view 
+        class="sort-item {{currentSort === 'sales' ? 'active' : ''}}"
+        data-key="sales"
+        bindtap="onSortChange"
+      >
+        <text>销量</text>
+      </view>
+      <view 
+        class="sort-item price-sort {{priceSort ? 'active' : ''}}"
+        data-key="price"
+        bindtap="onSortChange"
+      >
+        <text>价格</text>
+        <view class="price-arrows">
+          <van-icon name="arrow-up" size="20rpx" color="{{priceSort === 'asc' ? '#ff4d4f' : '#999'}}" />
+          <van-icon name="arrow-down" size="20rpx" color="{{priceSort === 'desc' ? '#ff4d4f' : '#999'}}" />
+        </view>
+      </view>
+      <view 
+        class="sort-item {{currentSort === 'newest' ? 'active' : ''}}"
+        data-key="newest"
+        bindtap="onSortChange"
+      >
+        <text>最新</text>
+      </view>
+    </view>
+    <view class="view-toggle" bindtap="toggleViewMode">
+      <van-icon name="{{viewMode === 'grid' ? 'apps-o' : 'bars'}}" size="36rpx" color="#666" />
+    </view>
+  </view>
+
+  <!-- 加载状态 -->
+  <view wx:if="{{loading}}" class="loading-container">
+    <van-loading size="48rpx" vertical>加载中...</van-loading>
+  </view>
+
+  <!-- 商品列表 -->
+  <scroll-view 
+    wx:else
+    class="product-scroll"
+    scroll-y
+    enhanced
+    show-scrollbar="{{false}}"
+    bindscrolltolower="onReachBottom"
+    refresher-enabled
+    refresher-triggered="{{refreshing}}"
+    bindrefresherrefresh="onPullDownRefresh"
+  >
+    <!-- 网格模式 -->
+    <view wx:if="{{viewMode === 'grid'}}" class="product-grid">
+      <view 
+        wx:for="{{products}}" 
+        wx:key="id"
+        class="product-grid-item"
+        data-id="{{item.id}}"
+        bindtap="goToProduct"
+      >
+        <view class="product-image-wrapper">
+          <image class="product-image" src="{{item.image || item.cover}}" mode="aspectFill" lazy-load />
+          <view wx:if="{{item.stock <= 0}}" class="soldout-mask">
+            <text>已售罄</text>
+          </view>
+          <view wx:if="{{item.is_new}}" class="product-tag tag-new">新品</view>
+          <view wx:elif="{{item.is_hot}}" class="product-tag tag-hot">热卖</view>
+        </view>
+        <view class="product-info">
+          <text class="product-name">{{item.name}}</text>
+          <view class="product-price-row">
+            <view class="product-price">
+              <text class="price-symbol">¥</text>
+              <text class="price-value">{{item.price}}</text>
+            </view>
+            <text wx:if="{{item.original_price > item.price}}" class="original-price">¥{{item.original_price}}</text>
+          </view>
+          <text class="product-sales">已售{{item.sales || 0}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 列表模式 -->
+    <view wx:else class="product-list">
+      <view 
+        wx:for="{{products}}" 
+        wx:key="id"
+        class="product-list-item"
+        data-id="{{item.id}}"
+        bindtap="goToProduct"
+      >
+        <view class="product-image-wrapper list-image">
+          <image class="product-image" src="{{item.image || item.cover}}" mode="aspectFill" lazy-load />
+          <view wx:if="{{item.stock <= 0}}" class="soldout-mask">
+            <text>已售罄</text>
+          </view>
+        </view>
+        <view class="product-info list-info">
+          <text class="product-name list-name">{{item.name}}</text>
+          <text wx:if="{{item.description}}" class="product-desc">{{item.description}}</text>
+          <view class="product-bottom">
+            <view class="product-price-row">
+              <view class="product-price">
+                <text class="price-symbol">¥</text>
+                <text class="price-value">{{item.price}}</text>
+              </view>
+              <text wx:if="{{item.original_price > item.price}}" class="original-price">¥{{item.original_price}}</text>
+            </view>
+            <text class="product-sales">已售{{item.sales || 0}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 加载更多 -->
+    <view wx:if="{{loadingMore}}" class="loading-more">
+      <van-loading size="24rpx">加载中...</van-loading>
+    </view>
+
+    <!-- 没有更多 -->
+    <view wx:if="{{!hasMore && products.length > 0}}" class="no-more">
+      <text>没有更多了</text>
+    </view>
+
+    <!-- 空状态 -->
+    <view wx:if="{{products.length === 0 && !loadingMore}}" class="empty-state">
+      <custom-empty description="暂无商品" />
+    </view>
+  </scroll-view>
+</view>

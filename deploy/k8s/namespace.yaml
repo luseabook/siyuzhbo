@@ -1,0 +1,10 @@
+# Kubernetes Namespace for Live Commerce Platform
+# Requirements: 3.1 - Create live-commerce namespace
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: live-commerce
+  labels:
+    app.kubernetes.io/name: live-commerce
+    app.kubernetes.io/part-of: live-commerce-platform
+    environment: production

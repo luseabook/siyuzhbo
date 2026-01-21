@@ -1,0 +1,27 @@
+<!--components/diy/diy-nav-menu/diy-nav-menu.wxml-->
+<view class="diy-nav-menu" wx:if="{{config.list && config.list.length > 0}}">
+  <view 
+    class="nav-grid" 
+    style="grid-template-columns: repeat({{config.columns || 4}}, 1fr);"
+  >
+    <view 
+      class="nav-item" 
+      wx:for="{{config.list}}" 
+      wx:key="index"
+      data-item="{{item}}"
+      data-index="{{index}}"
+      bindtap="onItemTap"
+    >
+      <image 
+        class="nav-icon" 
+        style="width: {{config.iconSize || 88}}rpx; height: {{config.iconSize || 88}}rpx;"
+        src="{{item.icon}}" 
+        mode="aspectFill"
+      />
+      <text class="nav-text" wx:if="{{config.showText !== false}}">{{item.text}}</text>
+    </view>
+  </view>
+</view>
+<view class="diy-nav-menu-empty" wx:else>
+  <text>请配置导航菜单</text>
+</view>

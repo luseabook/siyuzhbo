@@ -1,0 +1,44 @@
+{{ define "dingtalk.default.title" }}
+{{ if eq .Status "firing" }}🔥 告警触发{{ else }}✅ 告警恢复{{ end }}
+{{ end }}
+
+{{ define "dingtalk.default.content" }}
+{{ if eq .Status "firing" }}
+### 🔥 告警触发
+
+{{ range .Alerts }}
+**告警名称:** {{ .Labels.alertname }}
+
+**告警级别:** {{ .Labels.severity }}
+
+**告警摘要:** {{ .Annotations.summary }}
+
+**告警详情:** {{ .Annotations.description }}
+
+**触发时间:** {{ .StartsAt.Local.Format "2006-01-02 15:04:05" }}
+
+---
+{{ end }}
+
+{{ else }}
+
+### ✅ 告警恢复
+
+{{ range .Alerts }}
+**告警名称:** {{ .Labels.alertname }}
+
+**告警级别:** {{ .Labels.severity }}
+
+**告警摘要:** {{ .Annotations.summary }}
+
+**恢复时间:** {{ .EndsAt.Local.Format "2006-01-02 15:04:05" }}
+
+---
+{{ end }}
+
+{{ end }}
+
+**告警数量:** {{ len .Alerts }}
+
+**告警来源:** Prometheus AlertManager
+{{ end }}

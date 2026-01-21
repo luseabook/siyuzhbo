@@ -1,0 +1,47 @@
+<!--components/diy/diy-banner/diy-banner.wxml-->
+<view class="diy-banner" wx:if="{{config.list && config.list.length > 0}}">
+  <swiper 
+    class="banner-swiper"
+    style="height: {{autoHeight || config.height || 360}}rpx;"
+    indicator-dots="{{config.showDots !== false}}"
+    indicator-color="rgba(255, 255, 255, 0.5)"
+    indicator-active-color="#ffffff"
+    autoplay="{{config.autoplay !== false}}"
+    interval="{{config.interval || 3000}}"
+    duration="{{config.duration || 500}}"
+    circular="{{config.circular !== false}}"
+    current="{{current}}"
+    bindchange="onChange"
+  >
+    <swiper-item 
+      wx:for="{{config.list}}" 
+      wx:key="index"
+      class="banner-item"
+    >
+      <image 
+        class="banner-image" 
+        src="{{item.image}}" 
+        mode="{{config.imageMode || 'aspectFill'}}"
+        lazy-load
+        data-item="{{item}}"
+        data-index="{{index}}"
+        bindtap="onItemTap"
+        bindload="onImageLoad"
+        binderror="onImageError"
+      />
+      <!-- 标题覆盖层 -->
+      <view class="banner-title" wx:if="{{item.title}}">
+        <text>{{item.title}}</text>
+      </view>
+    </swiper-item>
+  </swiper>
+  
+  <!-- 自定义指示器（可选） -->
+  <view class="custom-indicator" wx:if="{{config.customIndicator}}">
+    <view 
+      wx:for="{{config.list}}" 
+      wx:key="index"
+      class="indicator-dot {{current === index ? 'active' : ''}}"
+    ></view>
+  </view>
+</view>

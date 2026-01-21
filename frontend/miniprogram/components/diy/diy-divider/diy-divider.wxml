@@ -1,0 +1,5 @@
+<!--components/diy/diy-divider/diy-divider.wxml-->
+<view 
+  class="diy-divider" 
+  style="margin: {{config.margin || 24}}rpx 24rpx; border-top-style: {{config.style || 'solid'}}; border-top-color: {{config.color || '#eeeeee'}}; border-top-width: {{config.height || 1}}rpx;"
+></view>

@@ -1,0 +1,56 @@
+/* 空状态组件样式 */
+.empty-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60rpx 40rpx;
+  box-sizing: border-box;
+}
+
+.empty-image {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 32rpx;
+}
+
+.empty-img {
+  display: block;
+}
+
+.empty-description {
+  text-align: center;
+  margin-bottom: 32rpx;
+}
+
+.empty-text {
+  font-size: 28rpx;
+  color: #969799;
+  line-height: 1.5;
+}
+
+.empty-action {
+  margin-top: 16rpx;
+}
+
+.empty-slot {
+  margin-top: 24rpx;
+}
+
+/* 预设空状态类型 */
+.empty-cart .empty-text {
+  color: #969799;
+}
+
+.empty-search .empty-text {
+  color: #969799;
+}
+
+.empty-order .empty-text {
+  color: #969799;
+}
+
+.empty-network .empty-text {
+  color: #ee0a24;
+}

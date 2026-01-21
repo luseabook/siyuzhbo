@@ -1,0 +1,132 @@
+<!-- packageUser/pages/redpacket/index.wxml - 我的红包页面 -->
+<view class="redpacket-page">
+  <!-- 红包余额卡片 -->
+  <view class="balance-card">
+    <view class="balance-bg"></view>
+    <view class="balance-content">
+      <view class="balance-label">红包余额（元）</view>
+      <view class="balance-amount">
+        <text class="amount-symbol">¥</text>
+        <text class="amount-value">{{balance}}</text>
+      </view>
+      <view class="balance-tip">下单时可抵扣现金</view>
+    </view>
+    <view class="balance-stats">
+      <view class="stat-item">
+        <text class="stat-value">¥{{totalReceived}}</text>
+        <text class="stat-label">累计领取</text>
+      </view>
+    </view>
+  </view>
+  
+  <!-- Tab切换 -->
+  <view class="tabs">
+    <view 
+      wx:for="{{tabs}}" 
+      wx:key="key"
+      class="tab-item {{activeTab === item.key ? 'active' : ''}}"
+      data-key="{{item.key}}"
+      bindtap="onTabChange"
+    >
+      <text>{{item.name}}</text>
+      <view class="tab-line" wx:if="{{activeTab === item.key}}"></view>
+    </view>
+  </view>
+  
+  <!-- 领取记录 -->
+  <view class="tab-content" wx:if="{{activeTab === 'received'}}">
+    <view class="record-list" wx:if="{{!receivedLoading}}">
+      <block wx:if="{{receivedRecords.length > 0}}">
+        <view class="record-item" wx:for="{{receivedRecords}}" wx:key="id">
+          <view class="record-icon received">
+            <van-icon name="gift-o" size="40rpx" color="#fff" />
+          </view>
+          <view class="record-info">
+            <view class="record-title">{{item.source_text}}</view>
+            <view class="record-time">{{item.created_at}}</view>
+          </view>
+          <view class="record-amount received">+¥{{item.amount}}</view>
+        </view>
+        
+        <!-- 加载更多 -->
+        <view class="load-more" wx:if="{{receivedLoadingMore}}">
+          <van-loading size="24px">加载中...</van-loading>
+        </view>
+        <view class="no-more" wx:elif="{{receivedNoMore}}">
+          <text>没有更多了</text>
+        </view>
+      </block>
+      
+      <!-- 空状态 -->
+      <view class="empty-state" wx:else>
+        <custom-empty 
+          icon="gift-o" 
+          description="暂无领取记录"
+        >
+          <van-button 
+            type="danger" 
+            size="small" 
+            round
+            bindtap="goToLive"
+          >
+            去直播间抢红包
+          </van-button>
+        </custom-empty>
+      </view>
+    </view>
+    
+    <!-- 加载中 -->
+    <view class="loading-state" wx:else>
+      <van-loading size="24px" vertical>加载中...</van-loading>
+    </view>
+  </view>
+  
+  <!-- 使用记录 -->
+  <view class="tab-content" wx:if="{{activeTab === 'used'}}">
+    <view class="record-list" wx:if="{{!usedLoading}}">
+      <block wx:if="{{usedRecords.length > 0}}">
+        <view class="record-item" wx:for="{{usedRecords}}" wx:key="id">
+          <view class="record-icon used">
+            <van-icon name="shopping-cart-o" size="40rpx" color="#fff" />
+          </view>
+          <view class="record-info">
+            <view class="record-title">{{item.source_text}}</view>
+            <view class="record-time">{{item.created_at}}</view>
+          </view>
+          <view class="record-amount used">-¥{{item.amount}}</view>
+        </view>
+        
+        <!-- 加载更多 -->
+        <view class="load-more" wx:if="{{usedLoadingMore}}">
+          <van-loading size="24px">加载中...</van-loading>
+        </view>
+        <view class="no-more" wx:elif="{{usedNoMore}}">
+          <text>没有更多了</text>
+        </view>
+      </block>
+      
+      <!-- 空状态 -->
+      <view class="empty-state" wx:else>
+        <custom-empty 
+          icon="shopping-cart-o" 
+          description="暂无使用记录"
+        >
+          <van-button 
+            type="danger" 
+            size="small" 
+            round
+            plain
+            bindtap="goToLive"
+          >
+            去购物
+          </van-button>
+        </custom-empty>
+      </view>
+    </view>
+    
+    <!-- 加载中 -->
+    <view class="loading-state" wx:else>
+      <van-loading size="24px" vertical>加载中...</van-loading>
+    </view>
+  </view>
+</view>

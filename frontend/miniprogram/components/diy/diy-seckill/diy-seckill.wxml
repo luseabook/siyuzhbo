@@ -1,0 +1,75 @@
+<!--components/diy/diy-seckill/diy-seckill.wxml-->
+<view class="diy-seckill">
+  <!-- 标题栏 -->
+  <view class="seckill-header" wx:if="{{config.showTitle}}">
+    <view class="header-left">
+      <text class="header-title">{{config.title || '限时秒杀'}}</text>
+      <view class="countdown" wx:if="{{config.showCountdown}}">
+        <text class="countdown-item">{{countdown.hours}}</text>
+        <text class="countdown-sep">:</text>
+        <text class="countdown-item">{{countdown.minutes}}</text>
+        <text class="countdown-sep">:</text>
+        <text class="countdown-item">{{countdown.seconds}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 加载中 -->
+  <view class="seckill-loading" wx:if="{{loading}}">
+    <text>加载中...</text>
+  </view>
+
+  <!-- 商品列表 - 滚动模式 -->
+  <scroll-view 
+    class="seckill-list scroll" 
+    scroll-x
+    wx:elif="{{activities.length > 0 && config.style !== 'grid'}}"
+  >
+    <view 
+      class="seckill-item" 
+      wx:for="{{activities}}" 
+      wx:key="id"
+      data-item="{{item}}"
+      data-index="{{index}}"
+      bindtap="onItemTap"
+    >
+      <image class="item-image" src="{{item.image || item.product_image}}" mode="aspectFill" />
+      <view class="item-info">
+        <text class="item-name">{{item.name || item.product_name}}</text>
+        <view class="item-price">
+          <text class="price-current">¥{{item.seckill_price || item.price}}</text>
+          <text class="price-original">¥{{item.original_price}}</text>
+        </view>
+        <view class="item-progress">
+          <view class="progress-bar" style="width: {{(item.sold || 0) / (item.stock + (item.sold || 0)) * 100}}%;"></view>
+        </view>
+        <text class="item-sold">已抢{{item.sold || 0}}件</text>
+      </view>
+    </view>
+  </scroll-view>
+
+  <!-- 商品列表 - 网格模式 -->
+  <view class="seckill-list grid" wx:elif="{{activities.length > 0 && config.style === 'grid'}}">
+    <view 
+      class="seckill-item" 
+      wx:for="{{activities}}" 
+      wx:key="id"
+      data-item="{{item}}"
+      data-index="{{index}}"
+      bindtap="onItemTap"
+    >
+      <image class="item-image" src="{{item.image || item.product_image}}" mode="aspectFill" />
+      <view class="item-info">
+        <text class="item-name">{{item.name || item.product_name}}</text>
+        <view class="item-price">
+          <text class="price-current">¥{{item.seckill_price || item.price}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 空状态 -->
+  <view class="seckill-empty" wx:else>
+    <text>暂无秒杀活动</text>
+  </view>
+</view>

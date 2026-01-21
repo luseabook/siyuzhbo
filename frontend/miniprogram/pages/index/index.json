@@ -1,0 +1,26 @@
+{
+  "navigationBarTitleText": "首页",
+  "enablePullDownRefresh": true,
+  "usingComponents": {
+    "van-icon": "@vant/weapp/icon/index",
+    "van-loading": "@vant/weapp/loading/index",
+    "diy-banner": "/components/diy/diy-banner/diy-banner",
+    "diy-product-list": "/components/diy/diy-product-list/diy-product-list",
+    "diy-category-nav": "/components/diy/diy-category-nav/diy-category-nav",
+    "diy-image-ad": "/components/diy/diy-image-ad/diy-image-ad",
+    "diy-notice": "/components/diy/diy-notice/diy-notice",
+    "diy-rich-text": "/components/diy/diy-rich-text/diy-rich-text",
+    "diy-search": "/components/diy/diy-search/diy-search",
+    "diy-title": "/components/diy/diy-title/diy-title",
+    "diy-divider": "/components/diy/diy-divider/diy-divider",
+    "diy-blank": "/components/diy/diy-blank/diy-blank",
+    "diy-coupon": "/components/diy/diy-coupon/diy-coupon",
+    "diy-seckill": "/components/diy/diy-seckill/diy-seckill",
+    "diy-group-buy": "/components/diy/diy-group-buy/diy-group-buy",
+    "diy-live-entry": "/components/diy/diy-live-entry/diy-live-entry",
+    "diy-video": "/components/diy/diy-video/diy-video",
+    "diy-magic-cube": "/components/diy/diy-magic-cube/diy-magic-cube",
+    "diy-nav-menu": "/components/diy/diy-nav-menu/diy-nav-menu",
+    "custom-empty": "/components/common/empty/empty"
+  }
+}

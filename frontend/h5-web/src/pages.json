@@ -1,0 +1,104 @@
+{
+  "easycom": {
+    "autoscan": true,
+    "custom": {
+      "^diy-banner$": "@/components/diy/DiyBanner.vue",
+      "^diy-product-list$": "@/components/diy/DiyProductList.vue",
+      "^diy-category-nav$": "@/components/diy/DiyCategoryNav.vue",
+      "^diy-image-ad$": "@/components/diy/DiyImageAd.vue",
+      "^diy-notice$": "@/components/diy/DiyNotice.vue",
+      "^diy-rich-text$": "@/components/diy/DiyRichText.vue"
+    }
+  },
+  "pages": [
+    { "path": "pages/index/index", "style": { "navigationStyle": "custom" } },
+    { "path": "pages/category/index", "style": { "navigationBarTitleText": "商品分类" } },
+    { "path": "pages/cart/index", "style": { "navigationBarTitleText": "购物车" } },
+    { "path": "pages/user/index", "style": { "navigationStyle": "custom" } },
+    { "path": "pages/live/list", "style": { "navigationBarTitleText": "直播列表" } },
+    { "path": "pages/live/room", "style": { "navigationStyle": "custom", "navigationBarTitleText": "直播间", "mp-weixin": { "usingComponents": {} } } },
+    { "path": "pages/live/playback", "style": { "navigationBarTitleText": "直播回放" } },
+    { "path": "pages/live/player", "style": { "navigationStyle": "custom" } },
+    { "path": "pages/live/PlaybackList", "style": { "navigationBarTitleText": "回放列表" } },
+    { "path": "pages/live/PlaybackPlayer", "style": { "navigationBarTitleText": "直播回放" } },
+    { "path": "pages/login/index", "style": { "navigationBarTitleText": "登录" } }
+  ],
+  "subPackages": [
+    {
+      "root": "pages/seckill",
+      "pages": [
+        { "path": "index", "style": { "navigationBarTitleText": "限时秒杀", "navigationBarBackgroundColor": "#ff4d4f", "navigationBarTextStyle": "white" } },
+        { "path": "detail", "style": { "navigationBarTitleText": "秒杀详情" } }
+      ]
+    },
+    {
+      "root": "pages/combination",
+      "pages": [
+        { "path": "index", "style": { "navigationBarTitleText": "超值拼团", "navigationBarBackgroundColor": "#52c41a", "navigationBarTextStyle": "white" } },
+        { "path": "detail", "style": { "navigationBarTitleText": "拼团详情" } }
+      ]
+    },
+    {
+      "root": "pages/goods",
+      "pages": [
+        { "path": "list", "style": { "navigationBarTitleText": "商品列表" } },
+        { "path": "detail", "style": { "navigationBarTitleText": "商品详情" } },
+        { "path": "search", "style": { "navigationBarTitleText": "搜索商品" } }
+      ]
+    },
+    {
+      "root": "pages/order",
+      "pages": [
+        { "path": "confirm", "style": { "navigationBarTitleText": "确认订单" } },
+        { "path": "pay", "style": { "navigationBarTitleText": "订单支付" } },
+        { "path": "list", "style": { "navigationBarTitleText": "我的订单" } },
+        { "path": "detail", "style": { "navigationBarTitleText": "订单详情" } },
+        { "path": "pay-result", "style": { "navigationBarTitleText": "支付结果" } },
+        { "path": "refund", "style": { "navigationBarTitleText": "申请退款" } },
+        { "path": "evaluate", "style": { "navigationBarTitleText": "评价订单" } },
+        { "path": "evaluation", "style": { "navigationBarTitleText": "查看评价" } }
+      ]
+    },
+    {
+      "root": "pages/users",
+      "pages": [
+        { "path": "address/list", "style": { "navigationBarTitleText": "收货地址" } },
+        { "path": "address/edit", "style": { "navigationBarTitleText": "编辑地址" } },
+        { "path": "coupon/list", "style": { "navigationBarTitleText": "我的优惠券" } },
+        { "path": "coupon/center", "style": { "navigationBarTitleText": "领券中心" } },
+        { "path": "collection/list", "style": { "navigationBarTitleText": "我的收藏" } },
+        { "path": "promoter/index", "style": { "navigationBarTitleText": "推广中心" } },
+        { "path": "promoter/team", "style": { "navigationBarTitleText": "我的团队" } },
+        { "path": "promoter/commission", "style": { "navigationBarTitleText": "佣金明细" } },
+        { "path": "promoter/withdraw", "style": { "navigationBarTitleText": "提现" } },
+        { "path": "red-packet/list", "style": { "navigationBarTitleText": "我的红包" } },
+        { "path": "help/index", "style": { "navigationBarTitleText": "帮助中心" } },
+        { "path": "help/detail", "style": { "navigationBarTitleText": "文章详情" } },
+        { "path": "help/agreement", "style": { "navigationBarTitleText": "协议" } },
+        { "path": "feedback/submit", "style": { "navigationBarTitleText": "意见反馈" } },
+        { "path": "feedback/list", "style": { "navigationBarTitleText": "我的反馈", "enablePullDownRefresh": true } },
+        { "path": "feedback/detail", "style": { "navigationBarTitleText": "反馈详情" } },
+        { "path": "service/index", "style": { "navigationStyle": "custom" } },
+        { "path": "profile/index", "style": { "navigationStyle": "custom" } }
+      ]
+    }
+  ],
+  "tabBar": {
+    "color": "#999999",
+    "selectedColor": "#FF6B35",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
+    "list": [
+      { "pagePath": "pages/index/index", "text": "首页", "iconPath": "static/tabbar/home.png", "selectedIconPath": "static/tabbar/home-active.png" },
+      { "pagePath": "pages/category/index", "text": "分类", "iconPath": "static/tabbar/category.png", "selectedIconPath": "static/tabbar/category-active.png" },
+      { "pagePath": "pages/cart/index", "text": "购物车", "iconPath": "static/tabbar/cart.png", "selectedIconPath": "static/tabbar/cart-active.png" },
+      { "pagePath": "pages/user/index", "text": "我的", "iconPath": "static/tabbar/user.png", "selectedIconPath": "static/tabbar/user-active.png" }
+    ]
+  },
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "直播商城",
+    "navigationBarBackgroundColor": "#ffffff",
+    "backgroundColor": "#f5f5f5"
+  }
+}

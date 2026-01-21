@@ -1,0 +1,133 @@
+<!-- packageUser/pages/promoter/withdraw.wxml - 提现页面 -->
+<view class="withdraw-page">
+  <!-- 加载中 -->
+  <view class="loading-state" wx:if="{{loading}}">
+    <van-loading size="24px" vertical>加载中...</van-loading>
+  </view>
+  
+  <block wx:else>
+    <!-- 视图切换Tab -->
+    <view class="view-tabs">
+      <view 
+        class="view-tab {{currentView === 'apply' ? 'active' : ''}}"
+        data-view="apply"
+        bindtap="onViewChange"
+      >
+        <text>申请提现</text>
+      </view>
+      <view 
+        class="view-tab {{currentView === 'list' ? 'active' : ''}}"
+        data-view="list"
+        bindtap="onViewChange"
+      >
+        <text>提现记录</text>
+      </view>
+    </view>
+    
+    <!-- 申请提现视图 -->
+    <view class="apply-view" wx:if="{{currentView === 'apply'}}">
+      <!-- 余额卡片 -->
+      <view class="balance-card">
+        <view class="balance-label">可提现金额(元)</view>
+        <view class="balance-value">{{promoterInfo.available_commission || '0.00'}}</view>
+        <view class="balance-tip" wx:if="{{config && config.min_withdraw_amount > 0}}">
+          最低提现金额：¥{{config.min_withdraw_amount}}
+        </view>
+      </view>
+      
+      <!-- 提现表单 -->
+      <view class="withdraw-form">
+        <view class="form-title">提现金额</view>
+        <view class="amount-input-wrap">
+          <text class="currency">¥</text>
+          <input 
+            class="amount-input" 
+            type="digit"
+            placeholder="请输入提现金额"
+            value="{{withdrawForm.amount}}"
+            bindinput="onAmountInput"
+          />
+          <text class="withdraw-all" bindtap="onWithdrawAll">全部提现</text>
+        </view>
+        
+        <view class="form-tips">
+          <view class="tip-item">
+            <van-icon name="info-o" size="14px" color="#999" />
+            <text>提现将在1-3个工作日内到账</text>
+          </view>
+          <view class="tip-item">
+            <van-icon name="info-o" size="14px" color="#999" />
+            <text>提现金额将转入您的微信零钱</text>
+          </view>
+        </view>
+        
+        <van-button 
+          type="danger" 
+          block 
+          round
+          loading="{{withdrawing}}"
+          disabled="{{withdrawing || !withdrawForm.amount}}"
+          bindtap="onSubmitWithdraw"
+        >
+          确认提现
+        </van-button>
+      </view>
+    </view>
+    
+    <!-- 提现记录视图 -->
+    <view class="list-view" wx:if="{{currentView === 'list'}}">
+      <!-- 状态筛选 -->
+      <scroll-view class="status-scroll" scroll-x="true" enhanced="true" show-scrollbar="{{false}}">
+        <view class="status-tabs-inner">
+          <view 
+            wx:for="{{statusTabs}}" 
+            wx:key="key"
+            class="status-tab {{currentStatus === item.key ? 'active' : ''}}"
+            data-key="{{item.key}}"
+            bindtap="onStatusChange"
+          >
+            <text>{{item.name}}</text>
+          </view>
+        </view>
+      </scroll-view>
+      
+      <!-- 提现记录列表 -->
+      <view class="withdraw-list">
+        <block wx:if="{{withdrawList.length > 0}}">
+          <view 
+            class="withdraw-item" 
+            wx:for="{{withdrawList}}" 
+            wx:key="id"
+            data-withdraw="{{item}}"
+            bindtap="onWithdrawTap"
+          >
+            <view class="withdraw-left">
+              <view class="withdraw-title">提现到微信零钱</view>
+              <view class="withdraw-time">{{item.created_at_formatted}}</view>
+            </view>
+            <view class="withdraw-right">
+              <view class="withdraw-amount">-¥{{item.amount_formatted}}</view>
+              <view class="withdraw-status {{item.status_class}}">{{item.status_text}}</view>
+            </view>
+          </view>
+          
+          <!-- 加载更多 -->
+          <view class="load-more" wx:if="{{loadingMore}}">
+            <van-loading size="24px">加载中...</van-loading>
+          </view>
+          <view class="no-more" wx:elif="{{noMore}}">
+            <text>没有更多了</text>
+          </view>
+        </block>
+        
+        <!-- 空状态 -->
+        <view class="empty-state" wx:else>
+          <custom-empty 
+            icon="cash-back-record" 
+            description="暂无提现记录"
+          />
+        </view>
+      </view>
+    </view>
+  </block>
+</view>

@@ -1,0 +1,61 @@
+<!--components/diy/diy-image-ad/diy-image-ad.wxml-->
+<view class="diy-image-ad">
+  <!-- 单图模式 -->
+  <block wx:if="{{config.layout === 'single' || !config.list || config.list.length === 0}}">
+    <image 
+      wx:if="{{config.image}}"
+      class="ad-image" 
+      src="{{config.image}}" 
+      mode="{{config.imageMode || 'aspectFill'}}"
+      style="height: {{config.height || 200}}rpx; border-radius: {{config.borderRadius || 16}}rpx;"
+      lazy-load
+      bindtap="onImageTap"
+      bindload="onImageLoad"
+      binderror="onImageError"
+    />
+  </block>
+
+  <!-- 横向多图模式 -->
+  <view 
+    wx:elif="{{config.layout === 'row'}}" 
+    class="ad-row"
+    style="gap: {{config.gap || 10}}rpx;"
+  >
+    <image 
+      wx:for="{{config.list}}" 
+      wx:key="index"
+      class="ad-row-image" 
+      src="{{item.image}}" 
+      mode="{{config.imageMode || 'aspectFill'}}"
+      style="height: {{config.height || 200}}rpx; border-radius: {{config.borderRadius || 16}}rpx;"
+      lazy-load
+      data-item="{{item}}"
+      data-index="{{index}}"
+      bindtap="onImageTap"
+      bindload="onImageLoad"
+      binderror="onImageError"
+    />
+  </view>
+
+  <!-- 纵向多图模式 -->
+  <view 
+    wx:elif="{{config.layout === 'column'}}" 
+    class="ad-column"
+    style="gap: {{config.gap || 10}}rpx;"
+  >
+    <image 
+      wx:for="{{config.list}}" 
+      wx:key="index"
+      class="ad-column-image" 
+      src="{{item.image}}" 
+      mode="{{config.imageMode || 'aspectFill'}}"
+      style="height: {{config.height || 200}}rpx; border-radius: {{config.borderRadius || 16}}rpx;"
+      lazy-load
+      data-item="{{item}}"
+      data-index="{{index}}"
+      bindtap="onImageTap"
+      bindload="onImageLoad"
+      binderror="onImageError"
+    />
+  </view>
+</view>

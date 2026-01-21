@@ -1,0 +1,21 @@
+<!--components/diy/diy-magic-cube/diy-magic-cube.wxml-->
+<view class="diy-magic-cube layout-{{config.layout || '2x2'}}" style="gap: {{config.gap || 4}}rpx;" wx:if="{{config.list && config.list.length > 0}}">
+  <view 
+    class="cube-item item-{{index}}" 
+    wx:for="{{config.list}}" 
+    wx:key="index"
+    data-item="{{item}}"
+    data-index="{{index}}"
+    bindtap="onItemTap"
+  >
+    <image 
+      class="cube-image" 
+      src="{{item.image}}" 
+      mode="aspectFill"
+      lazy-load
+    />
+  </view>
+</view>
+<view class="diy-magic-cube-empty" wx:else>
+  <text>请配置魔方图片</text>
+</view>

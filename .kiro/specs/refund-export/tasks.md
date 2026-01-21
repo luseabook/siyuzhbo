@@ -1,0 +1,97 @@
+# Implementation Plan: Refund Data Export
+
+- [ ] 1. 后端 Service 层实现
+  - [ ] 1.1 创建 RefundExportService
+    - 创建 `tenant-backend/internal/tenant/service/refund_export_service.go`
+    - 实现 `ExportRefunds` 主方法
+    - 实现 `buildDetailRows` 构建明细数据
+    - 实现 `buildSummary` 构建汇总数据
+    - _Requirements: 2.1, 3.1, 3.2, 3.3_
+  - [ ] 1.2 实现手机号脱敏函数
+    - 实现 `maskPhone` 函数，格式：138****1234
+    - 处理非标准手机号的边界情况
+    - _Requirements: 2.2_
+  - [ ] 1.3 编写手机号脱敏属性测试
+    - **Property 4: Phone number masking format**
+    - **Validates: Requirements 2.2**
+  - [ ] 1.4 实现日期范围验证
+    - 验证 start_date <= end_date
+    - 验证日期格式 YYYY-MM-DD
+    - _Requirements: 1.2_
+  - [ ] 1.5 编写日期验证属性测试
+    - **Property 1: Date range validation**
+    - **Validates: Requirements 1.2**
+
+- [ ] 2. Excel 生成功能实现
+  - [ ] 2.1 实现 Excel 生成器
+    - 使用 excelize 库
+    - 实现 `generateExcel` 方法
+    - 支持 detail/summary/all 三种类型
+    - _Requirements: 4.1, 4.2_
+  - [ ] 2.2 实现明细数据 Sheet
+    - 设置列标题
+    - 格式化日期为 YYYY-MM-DD HH:mm:ss
+    - 格式化金额为 2 位小数
+    - _Requirements: 2.1, 2.3, 2.4_
+  - [ ] 2.3 编写数据格式属性测试
+    - **Property 3: Export row contains all required fields**
+    - **Property 5: Date format consistency**
+    - **Property 6: Monetary value precision**
+    - **Validates: Requirements 2.1, 2.3, 2.4**
+  - [ ] 2.4 实现汇总数据 Sheet
+    - 总计统计
+    - 按操作人分组统计
+    - 按日期分组统计
+    - _Requirements: 3.1, 3.2, 3.3_
+  - [ ] 2.5 编写汇总计算属性测试
+    - **Property 7: Summary totals correctness**
+    - **Property 8: Operator grouping sum equals total**
+    - **Property 9: Date grouping sum equals total**
+    - **Validates: Requirements 3.1, 3.2, 3.3**
+
+- [ ] 3. Checkpoint - 确保 Service 层测试通过
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 4. 后端 Handler 层实现
+  - [ ] 4.1 创建 RefundExportHandler
+    - 创建 `tenant-backend/internal/tenant/handler/refund_export_handler.go`
+    - 实现 `ExportRefunds` 接口 (POST /api/v1/operator/refunds/export)
+    - 设置响应头为 Excel 文件下载
+    - _Requirements: 4.1_
+  - [ ] 4.2 注册路由
+    - 在现有退款路由组中添加导出路由
+    - _Requirements: 4.1_
+  - [ ] 4.3 编写状态筛选属性测试
+    - **Property 2: Status filter correctness**
+    - **Validates: Requirements 1.3**
+
+- [ ] 5. 前端 API 层实现
+  - [ ] 5.1 添加退款导出 API
+    - 在 `frontend/tenant-web/src/api/refund.ts` 中添加 `exportRefunds` 函数
+    - 处理 Blob 响应类型
+    - _Requirements: 4.1_
+
+- [ ] 6. 前端组件实现
+  - [ ] 6.1 创建 RefundExportDialog 组件
+    - 创建 `frontend/tenant-web/src/components/refund/RefundExportDialog.vue`
+    - 实现日期范围选择器
+    - 实现状态多选
+    - 实现操作人选择
+    - 实现导出类型单选
+    - _Requirements: 1.1, 1.3_
+  - [ ] 6.2 实现导出逻辑
+    - 调用导出 API
+    - 处理文件下载
+    - 显示加载状态
+    - 错误处理
+    - _Requirements: 4.3, 5.2, 5.3_
+  - [ ] 6.3 集成到退款列表页面
+    - 在 `frontend/tenant-web/src/views/refund/list.vue` 中添加导出按钮
+    - 引入 RefundExportDialog 组件
+    - _Requirements: 1.1_
+  - [ ] 6.4 编写 Excel 结构属性测试
+    - **Property 10: Export type produces correct structure**
+    - **Validates: Requirements 4.1, 4.2**
+
+- [ ] 7. Final Checkpoint - 确保所有测试通过
+  - Ensure all tests pass, ask the user if questions arise.

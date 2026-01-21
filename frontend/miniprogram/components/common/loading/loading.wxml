@@ -1,0 +1,19 @@
+<!-- 加载状态组件 -->
+<view class="loading-container" wx:if="{{show}}">
+  <!-- 全屏加载 -->
+  <view wx:if="{{fullscreen}}" class="loading-fullscreen">
+    <view class="loading-mask" wx:if="{{showMask}}"></view>
+    <view class="loading-content">
+      <van-loading type="{{type}}" color="{{color}}" size="{{size}}" vertical="{{vertical}}">
+        <text wx:if="{{text}}" class="loading-text">{{text}}</text>
+      </van-loading>
+    </view>
+  </view>
+  
+  <!-- 内联加载 -->
+  <view wx:else class="loading-inline">
+    <van-loading type="{{type}}" color="{{color}}" size="{{size}}" vertical="{{vertical}}">
+      <text wx:if="{{text}}" class="loading-text">{{text}}</text>
+    </van-loading>
+  </view>
+</view>

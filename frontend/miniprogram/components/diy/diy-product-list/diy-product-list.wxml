@@ -1,0 +1,131 @@
+<!--components/diy/diy-product-list/diy-product-list.wxml-->
+<view class="diy-product-list">
+  <!-- 标题栏 -->
+  <view class="section-header" wx:if="{{config.title}}">
+    <text class="section-title">{{config.title}}</text>
+    <view class="section-more" wx:if="{{config.showMore !== false}}" bindtap="onMoreTap">
+      <text>更多</text>
+      <van-icon name="arrow" size="24rpx" />
+    </view>
+  </view>
+
+  <!-- 加载状态 -->
+  <view wx:if="{{loading}}" class="loading-state">
+    <van-loading size="24rpx">加载中...</van-loading>
+  </view>
+
+  <!-- 商品列表 -->
+  <block wx:elif="{{formattedProducts.length > 0}}">
+  <view 
+    wx:if="{{config.layout !== 'scroll' && config.layout !== 'list'}}" 
+    class="product-grid columns-{{config.columns || 2}}"
+  >
+    <view 
+      wx:for="{{formattedProducts}}" 
+      wx:key="id"
+      class="product-card"
+      data-product="{{item}}"
+      data-index="{{index}}"
+      bindtap="onProductTap"
+    >
+      <view class="product-image-wrapper">
+        <image 
+          class="product-image" 
+          src="{{item.image}}" 
+          mode="aspectFill" 
+          lazy-load
+          bindload="onImageLoad"
+        />
+        <!-- 标签 -->
+        <view class="product-tags" wx:if="{{item.tags && item.tags.length > 0}}">
+          <text wx:for="{{item.tags}}" wx:for-item="tag" wx:key="*this" class="product-tag">{{tag}}</text>
+        </view>
+        <!-- 售罄遮罩 -->
+        <view class="sold-out-mask" wx:if="{{item.stock <= 0}}">
+          <text>已售罄</text>
+        </view>
+      </view>
+      <view class="product-info">
+        <text class="product-name text-ellipsis-2">{{item.name}}</text>
+        <view class="product-price-row">
+          <view class="price" wx:if="{{config.showPrice !== false}}">
+            <text class="price-symbol">¥</text>
+            <text class="price-integer">{{item.priceInfo.integer}}</text>
+            <text class="price-decimal">.{{item.priceInfo.decimal}}</text>
+          </view>
+          <text 
+            class="original-price" 
+            wx:if="{{config.showOriginalPrice && item.original_price}}"
+          >¥{{item.original_price}}</text>
+        </view>
+        <text class="product-sales" wx:if="{{config.showSales !== false}}">已售{{item.sales || 0}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 横向滚动布局 -->
+  <scroll-view 
+    wx:elif="{{config.layout === 'scroll'}}" 
+    class="product-scroll"
+    scroll-x
+    enhanced
+    show-scrollbar="{{false}}"
+  >
+    <view class="scroll-content">
+      <view 
+        wx:for="{{formattedProducts}}" 
+        wx:key="id"
+        class="scroll-product-card"
+        data-product="{{item}}"
+        data-index="{{index}}"
+        bindtap="onProductTap"
+      >
+        <image 
+          class="scroll-product-image" 
+          src="{{item.image}}" 
+          mode="aspectFill" 
+          lazy-load
+        />
+        <view class="scroll-product-info">
+          <text class="product-name text-ellipsis">{{item.name}}</text>
+          <view class="price" wx:if="{{config.showPrice !== false}}">
+            <text class="price-symbol">¥</text>
+            <text class="price-integer">{{item.priceInfo.integer}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </scroll-view>
+
+  <!-- 列表布局 -->
+  <view wx:elif="{{config.layout === 'list'}}" class="product-list">
+    <view 
+      wx:for="{{formattedProducts}}" 
+      wx:key="id"
+      class="list-product-card"
+      data-product="{{item}}"
+      data-index="{{index}}"
+      bindtap="onProductTap"
+    >
+      <image 
+        class="list-product-image" 
+        src="{{item.image}}" 
+        mode="aspectFill" 
+        lazy-load
+      />
+      <view class="list-product-info">
+        <text class="product-name text-ellipsis-2">{{item.name}}</text>
+        <text class="product-desc text-ellipsis" wx:if="{{item.description}}">{{item.description}}</text>
+        <view class="product-bottom">
+          <view class="price" wx:if="{{config.showPrice !== false}}">
+            <text class="price-symbol">¥</text>
+            <text class="price-integer">{{item.priceInfo.integer}}</text>
+            <text class="price-decimal">.{{item.priceInfo.decimal}}</text>
+          </view>
+          <text class="product-sales" wx:if="{{config.showSales !== false}}">已售{{item.sales || 0}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+  </block>
+</view>

@@ -1,0 +1,160 @@
+<!--pages/user/index.wxml - 用户中心页面-->
+<view class="container">
+  <!-- 用户信息区域 -->
+  <view class="user-header">
+    <view class="user-info" bindtap="{{isLoggedIn ? 'goToProfile' : 'goToLogin'}}">
+      <image 
+        class="avatar" 
+        src="{{userInfo.avatar || '/assets/images/default-avatar.png'}}" 
+        mode="aspectFill"
+      />
+      <view class="info-content">
+        <view class="nickname-row">
+          <text class="nickname">{{isLoggedIn ? (userInfo.nickname || '用户') : '点击登录'}}</text>
+          <view wx:if="{{isLoggedIn && userInfo.is_promoter}}" class="promoter-tag">
+            <van-icon name="medal-o" size="24rpx" />
+            <text>推广员</text>
+          </view>
+        </view>
+        <view wx:if="{{isLoggedIn}}" class="user-meta">
+          <view wx:if="{{userInfo.level !== undefined}}" class="level-tag">
+            <text>{{userInfo.level_name || ('Lv.' + userInfo.level)}}</text>
+          </view>
+          <text wx:if="{{userInfo.phone}}" class="phone">{{userInfo.phone}}</text>
+        </view>
+        <text wx:if="{{!isLoggedIn}}" class="login-tip">登录后享受更多权益</text>
+      </view>
+      <van-icon name="arrow" size="32rpx" color="rgba(255,255,255,0.8)" />
+    </view>
+    
+    <!-- 用户统计 -->
+    <view wx:if="{{isLoggedIn}}" class="user-stats">
+      <view class="stat-item">
+        <text class="stat-value">{{userInfo.balance || '0.00'}}</text>
+        <text class="stat-label">余额</text>
+      </view>
+      <view class="stat-divider"></view>
+      <view class="stat-item">
+        <text class="stat-value">{{userInfo.points || 0}}</text>
+        <text class="stat-label">积分</text>
+      </view>
+      <view class="stat-divider"></view>
+      <view class="stat-item">
+        <text class="stat-value">{{userInfo.coupon_count || 0}}</text>
+        <text class="stat-label">优惠券</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 订单区域 -->
+  <view class="order-section">
+    <view class="section-header" bindtap="goToOrders">
+      <text class="section-title">我的订单</text>
+      <view class="section-more">
+        <text>全部订单</text>
+        <van-icon name="arrow" size="24rpx" color="#999" />
+      </view>
+    </view>
+    
+    <view class="order-tabs">
+      <view 
+        wx:for="{{orderTabs}}" 
+        wx:key="status"
+        class="order-tab" 
+        data-status="{{item.status}}" 
+        bindtap="goToOrders"
+      >
+        <view class="tab-icon-wrap">
+          <van-icon name="{{item.icon}}" size="48rpx" color="#666" />
+          <view 
+            wx:if="{{orderCounts[item.countKey] > 0}}" 
+            class="badge"
+          >
+            {{orderCounts[item.countKey] > 99 ? '99+' : orderCounts[item.countKey]}}
+          </view>
+        </view>
+        <text class="tab-text">{{item.text}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 功能菜单 -->
+  <view class="menu-section">
+    <view class="section-header-simple">
+      <text class="section-title">常用功能</text>
+    </view>
+    
+    <view class="menu-grid">
+      <view 
+        wx:for="{{menuList}}" 
+        wx:key="title"
+        class="menu-grid-item"
+        data-item="{{item}}"
+        bindtap="onMenuTap"
+      >
+        <view class="menu-icon-wrap">
+          <van-icon name="{{item.icon}}" size="44rpx" color="#ff4d4f" />
+        </view>
+        <text class="menu-grid-title">{{item.title}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 更多服务 -->
+  <view class="service-section">
+    <view class="section-header-simple">
+      <text class="section-title">更多服务</text>
+    </view>
+    
+    <view class="service-list">
+      <view 
+        wx:if="{{enableDistribution}}"
+        class="service-item" 
+        bindtap="goToPromoter"
+      >
+        <van-icon name="gold-coin-o" size="36rpx" color="#666" />
+        <text class="service-title">推广中心</text>
+        <van-icon name="arrow" size="24rpx" color="#ccc" />
+      </view>
+      
+      <view 
+        class="service-item" 
+        bindtap="goToHelp"
+      >
+        <van-icon name="question-o" size="36rpx" color="#666" />
+        <text class="service-title">帮助中心</text>
+        <van-icon name="arrow" size="24rpx" color="#ccc" />
+      </view>
+      
+      <view 
+        wx:if="{{enableFeedback}}"
+        class="service-item" 
+        bindtap="goToFeedback"
+      >
+        <van-icon name="comment-o" size="36rpx" color="#666" />
+        <text class="service-title">投诉反馈</text>
+        <van-icon name="arrow" size="24rpx" color="#ccc" />
+      </view>
+      
+      <view 
+        wx:if="{{enableCustomerService}}"
+        class="service-item" 
+        bindtap="openCustomerService"
+      >
+        <van-icon name="service-o" size="36rpx" color="#666" />
+        <text class="service-title">在线客服</text>
+        <van-icon name="arrow" size="24rpx" color="#ccc" />
+      </view>
+    </view>
+  </view>
+
+  <!-- 退出登录 -->
+  <view wx:if="{{isLoggedIn}}" class="logout-section">
+    <button class="logout-btn" bindtap="logout">退出登录</button>
+  </view>
+  
+  <!-- 版本信息 -->
+  <view class="version-info">
+    <text>版本 1.0.0</text>
+  </view>
+</view>

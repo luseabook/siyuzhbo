@@ -1,0 +1,78 @@
+<!-- 优惠券卡片组件 -->
+<view class="coupon-card {{status}} {{disabled ? 'disabled' : ''}}" bindtap="onTap">
+  <!-- 左侧金额区域 -->
+  <view class="coupon-left">
+    <view class="coupon-amount">
+      <text class="amount-symbol">¥</text>
+      <text class="amount-value">{{coupon.amount || coupon.discount_amount}}</text>
+    </view>
+    <view class="coupon-condition">
+      <text wx:if="{{coupon.min_amount > 0}}">满{{coupon.min_amount}}可用</text>
+      <text wx:else>无门槛</text>
+    </view>
+  </view>
+  
+  <!-- 分割线 -->
+  <view class="coupon-divider">
+    <view class="divider-circle top"></view>
+    <view class="divider-line"></view>
+    <view class="divider-circle bottom"></view>
+  </view>
+  
+  <!-- 右侧信息区域 -->
+  <view class="coupon-right">
+    <view class="coupon-info">
+      <view class="coupon-name">{{coupon.name}}</view>
+      <view class="coupon-scope">
+        <text wx:if="{{coupon.scope === 'all'}}">全场通用</text>
+        <text wx:elif="{{coupon.scope === 'category'}}">指定分类可用</text>
+        <text wx:elif="{{coupon.scope === 'product'}}">指定商品可用</text>
+        <text wx:else>{{coupon.scope_text || '全场通用'}}</text>
+      </view>
+      <view class="coupon-time">
+        <text>{{coupon.start_time}} - {{coupon.end_time}}</text>
+      </view>
+    </view>
+    
+    <!-- 操作按钮 -->
+    <view class="coupon-action" wx:if="{{showAction}}">
+      <block wx:if="{{status === 'available'}}">
+        <van-button 
+          type="danger" 
+          size="mini" 
+          round
+          disabled="{{disabled}}"
+          catchtap="onActionTap"
+        >
+          {{actionText || '立即领取'}}
+        </van-button>
+      </block>
+      <block wx:elif="{{status === 'unused'}}">
+        <van-button 
+          type="danger" 
+          size="mini" 
+          round
+          plain
+          catchtap="onActionTap"
+        >
+          去使用
+        </van-button>
+      </block>
+      <block wx:elif="{{status === 'used'}}">
+        <view class="coupon-status-tag used">已使用</view>
+      </block>
+      <block wx:elif="{{status === 'expired'}}">
+        <view class="coupon-status-tag expired">已过期</view>
+      </block>
+    </view>
+  </view>
+  
+  <!-- 选中状态（用于订单页选择优惠券） -->
+  <view class="coupon-check" wx:if="{{selectable}}">
+    <van-icon 
+      name="{{selected ? 'checked' : 'circle'}}" 
+      size="22px" 
+      color="{{selected ? '#ff4d4f' : '#dcdee0'}}"
+    />
+  </view>
+</view>
