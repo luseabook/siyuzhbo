@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"live-commerce-tenant/api/models"
+	"live-commerce-tenant/internal/config"
 	"live-commerce-tenant/internal/tenant/repository"
 	"live-commerce-tenant/pkg/database"
 	"live-commerce-tenant/pkg/logger"
@@ -13,20 +14,20 @@ import (
 
 // AfterSaleService handles after-sale management operations
 type AfterSaleService struct {
-	db             *database.PostgresPool
-	repo           *repository.AfterSaleRepository
-	orderRepo      *repository.OrderRepository
-	refundService  *RefundService
-	log            *logger.Logger
+	db            *database.PostgresPool
+	repo          *repository.AfterSaleRepository
+	orderRepo     *repository.OrderRepository
+	refundService *RefundService
+	log           *logger.Logger
 }
 
 // NewAfterSaleService creates a new AfterSaleService
-func NewAfterSaleService(db *database.PostgresPool, log *logger.Logger) *AfterSaleService {
+func NewAfterSaleService(db *database.PostgresPool, log *logger.Logger, cfg *config.Config) *AfterSaleService {
 	return &AfterSaleService{
 		db:            db,
 		repo:          repository.NewAfterSaleRepository(db),
 		orderRepo:     repository.NewOrderRepository(db),
-		refundService: NewRefundService(db, log),
+		refundService: NewRefundService(db, log, cfg),
 		log:           log,
 	}
 }
@@ -53,9 +54,9 @@ func (s *AfterSaleService) Create(ctx context.Context, tenantID, memberID string
 	}
 
 	// Check order status - can apply after-sale for paid, shipped, or completed orders
-	if order.Status != models.OrderStatusPaid && 
-	   order.Status != models.OrderStatusShipped && 
-	   order.Status != models.OrderStatusCompleted {
+	if order.Status != models.OrderStatusPaid &&
+		order.Status != models.OrderStatusShipped &&
+		order.Status != models.OrderStatusCompleted {
 		return nil, errors.New("order cannot apply for after-sale in current status")
 	}
 
@@ -177,7 +178,7 @@ func (s *AfterSaleService) Process(ctx context.Context, tenantID, afterSaleID, o
 			// Refund only - execute refund directly
 			// Requirements 45.3: Approve refund
 			newStatus = models.AfterSaleStatusCompleted
-			
+
 			// Execute refund
 			if err := s.executeRefund(ctx, tenantID, afterSale, operator); err != nil {
 				s.log.Error("Failed to execute refund", "error", err)

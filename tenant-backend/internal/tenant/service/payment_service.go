@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"live-commerce-tenant/api/models"
+	"live-commerce-tenant/internal/config"
 	tenantModels "live-commerce-tenant/internal/tenant/models"
 	"live-commerce-tenant/internal/tenant/repository"
 	"live-commerce-tenant/pkg/database"
@@ -42,22 +43,22 @@ type PaymentService struct {
 	paymentConfigService *PaymentConfigService
 	log                  *logger.Logger
 	// Multi-merchant services
-	merchantService      *MerchantAccountService
-	routerService        *PaymentRouterService
-	randomAmountService  *RandomAmountService
-	riskControlService   *RiskControlService
-	monitorService       *MerchantMonitorService
+	merchantService     *MerchantAccountService
+	routerService       *PaymentRouterService
+	randomAmountService *RandomAmountService
+	riskControlService  *RiskControlService
+	monitorService      *MerchantMonitorService
 	// Callback for sales update push (Requirements 2.2: Real-time sales data push)
 	onPaymentSuccess func(tenantID, roomID string, salesAmount float64, orderCount int)
 }
 
 // NewPaymentService creates a new PaymentService
-func NewPaymentService(db *database.PostgresPool, log *logger.Logger) *PaymentService {
+func NewPaymentService(db *database.PostgresPool, log *logger.Logger, cfg *config.Config) *PaymentService {
 	return &PaymentService{
 		db:                   db,
 		orderRepo:            repository.NewOrderRepository(db),
 		paymentRepo:          repository.NewPaymentRepository(db),
-		paymentConfigService: NewPaymentConfigService(db, log),
+		paymentConfigService: NewPaymentConfigService(db, log, cfg),
 		log:                  log,
 	}
 }
@@ -86,12 +87,12 @@ func (s *PaymentService) SetPaymentSuccessCallback(callback func(tenantID, roomI
 
 // Common errors
 var (
-	ErrPaymentNotFound     = errors.New("payment not found")
-	ErrOrderAlreadyPaid    = errors.New("order already paid")
-	ErrPaymentFailed       = errors.New("payment failed")
-	ErrRefundFailed        = errors.New("refund failed")
-	ErrInvalidPaymentState = errors.New("invalid payment state")
-	ErrPaymentNotEnabled   = errors.New("payment not enabled")
+	ErrPaymentNotFound      = errors.New("payment not found")
+	ErrOrderAlreadyPaid     = errors.New("order already paid")
+	ErrPaymentFailed        = errors.New("payment failed")
+	ErrRefundFailed         = errors.New("refund failed")
+	ErrInvalidPaymentState  = errors.New("invalid payment state")
+	ErrPaymentNotEnabled    = errors.New("payment not enabled")
 	ErrPaymentNotConfigured = errors.New("payment not configured")
 )
 
@@ -115,30 +116,30 @@ func (s *PaymentService) getWechatConfig(ctx context.Context, tenantID string) (
 func (s *PaymentService) getHuifuConfig(ctx context.Context, tenantID string) (*HuifuPayConfig, error) {
 	tenantSchema := "tenant_" + tenantID
 	s.log.Info("getHuifuConfig called", "tenant_id", tenantID, "tenant_schema", tenantSchema)
-	
+
 	config, err := s.paymentConfigService.GetConfig(ctx, tenantSchema)
 	if err != nil {
 		s.log.Error("GetConfig failed", "error", err, "tenant_schema", tenantSchema)
 		return nil, err
 	}
-	
+
 	s.log.Info("GetConfig result", "huifu_nil", config.Huifu == nil, "tenant_schema", tenantSchema)
-	
+
 	if config.Huifu == nil {
 		s.log.Warn("Huifu config is nil", "tenant_schema", tenantSchema)
 		return nil, ErrPaymentNotEnabled
 	}
-	
+
 	if !config.Huifu.Enabled {
 		s.log.Warn("Huifu config is disabled", "tenant_schema", tenantSchema)
 		return nil, ErrPaymentNotEnabled
 	}
-	
+
 	if config.Huifu.SysID == "" || config.Huifu.HuifuID == "" || config.Huifu.PrivateKey == "" {
 		s.log.Warn("Huifu config incomplete", "sys_id_empty", config.Huifu.SysID == "", "huifu_id_empty", config.Huifu.HuifuID == "", "private_key_empty", config.Huifu.PrivateKey == "")
 		return nil, ErrPaymentNotConfigured
 	}
-	
+
 	s.log.Info("Huifu config valid", "sys_id", config.Huifu.SysID, "huifu_id", config.Huifu.HuifuID, "sub_appid", config.Huifu.SubAppID)
 	return config.Huifu, nil
 }
@@ -147,7 +148,7 @@ func (s *PaymentService) getHuifuConfig(ctx context.Context, tenantID string) (*
 // Requirements 32.4: Initiate WeChat JSAPI payment
 func (s *PaymentService) CreatePayment(ctx context.Context, tenantID string, req *models.CreatePaymentRequest) (*models.WechatJSAPIPaymentResponse, error) {
 	s.log.Info("CreatePayment called", "tenant_id", tenantID, "order_id", req.OrderID, "open_id", req.OpenID)
-	
+
 	// 优先使用汇付天下支付
 	huifuConfig, huifuErr := s.getHuifuConfig(ctx, tenantID)
 	if huifuErr == nil && huifuConfig != nil {
@@ -362,11 +363,11 @@ func (s *PaymentService) getOrderProductName(order *models.Order) string {
 
 // PaymentRetryResult represents the result of a payment retry attempt
 type PaymentRetryResult struct {
-	Success       bool                            `json:"success"`
+	Success       bool                               `json:"success"`
 	JSAPIParams   *models.WechatJSAPIPaymentResponse `json:"jsapi_params,omitempty"`
-	MerchantID    string                          `json:"merchant_id"`
-	AttemptNumber int                             `json:"attempt_number"`
-	Error         string                          `json:"error,omitempty"`
+	MerchantID    string                             `json:"merchant_id"`
+	AttemptNumber int                                `json:"attempt_number"`
+	Error         string                             `json:"error,omitempty"`
 }
 
 // CreatePaymentWithRetry creates a payment with automatic retry on failure
@@ -496,7 +497,7 @@ func (s *PaymentService) CreatePaymentWithRetry(ctx context.Context, tenantID st
 		jsapiParams, err := s.createPaymentWithMerchant(ctx, tenantID, order, paymentRecord, merchant, actualAmount, req.OpenID)
 		if err != nil {
 			s.log.Warn("Payment attempt failed", "attempt", attempt, "merchant_id", merchant.ID, "error", err)
-			
+
 			// Record failure
 			if s.monitorService != nil {
 				s.monitorService.RecordPaymentResult(ctx, tenantID, merchant.ID, false, err.Error(), actualAmount)
@@ -606,7 +607,7 @@ func (s *PaymentService) GetMaxRetryCount(ctx context.Context, tenantID string) 
 // createHuifuPayment 使用汇付天下创建支付
 func (s *PaymentService) createHuifuPayment(ctx context.Context, tenantID string, req *models.CreatePaymentRequest, huifuConfig *HuifuPayConfig) (*models.WechatJSAPIPaymentResponse, error) {
 	s.log.Info("createHuifuPayment started", "tenant_id", tenantID, "order_id", req.OrderID, "open_id", req.OpenID)
-	
+
 	// Get order
 	order, err := s.orderRepo.GetByID(ctx, tenantID, req.OrderID)
 	if err != nil {
@@ -671,7 +672,7 @@ func (s *PaymentService) createHuifuPayment(ctx context.Context, tenantID string
 	// 构建请求 - 使用 actualAmount（含随机零头）作为 trans_amt
 	wxData := payment.BuildWxData(huifuConfig.SubAppID, req.OpenID)
 	s.log.Info("Building JsPay request", "wx_data", wxData, "trans_amt", fmt.Sprintf("%.2f", actualAmount), "goods_desc", goodsDesc, "notify_url", huifuConfig.NotifyURL)
-	
+
 	jsPayReq := &payment.JsPayRequest{
 		ReqDate:   payment.GetReqDate(),
 		ReqSeqID:  payment.GenerateReqSeqID(),
@@ -1032,7 +1033,7 @@ func (s *PaymentService) HandleHuifuNotifyPublic(ctx context.Context, tenantID s
 	var respCode, transStat, remark, reqSeqID, hfSeqID, payAmt string
 
 	bodyStr := string(body)
-	
+
 	// 检查是否是 form-urlencoded 格式 (包含 & 和 =)
 	if strings.Contains(bodyStr, "&") && strings.Contains(bodyStr, "=") {
 		s.log.Info("Parsing as form-urlencoded")
@@ -1042,9 +1043,9 @@ func (s *PaymentService) HandleHuifuNotifyPublic(ctx context.Context, tenantID s
 			s.log.Error("Failed to parse form data", "error", err)
 			return fmt.Errorf("parse form data failed: %w", err)
 		}
-		
+
 		respCode = values.Get("resp_code")
-		
+
 		// resp_data 是 JSON 字符串
 		respDataStr := values.Get("resp_data")
 		if respDataStr != "" {
@@ -1394,13 +1395,13 @@ func (s *PaymentService) uploadOrderToWechat(ctx context.Context, tenantID strin
 func (s *PaymentService) GetUserOpenID(ctx context.Context, tenantID, userID string) (string, error) {
 	tenantSchema := "tenant_" + tenantID
 	query := fmt.Sprintf(`SELECT COALESCE(openid, '') FROM %s.members WHERE id = $1`, tenantSchema)
-	
+
 	var openID string
 	err := s.db.Pool().QueryRow(ctx, query, userID).Scan(&openID)
 	if err != nil {
 		s.log.Warn("Failed to get user openid", "error", err, "user_id", userID)
 		return "", err
 	}
-	
+
 	return openID, nil
 }

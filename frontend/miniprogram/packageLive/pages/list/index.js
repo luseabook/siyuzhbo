@@ -29,7 +29,7 @@ Page({
       this.setData({ featureEnabled: false })
       return
     }
-    
+
     this.loadSubscribedRooms()
     this.loadLiveRooms()
   },
@@ -57,16 +57,21 @@ Page({
   checkFeatureEnabled() {
     const enabled = featureSwitchStore.enableLive
     this.setData({ featureEnabled: enabled })
-    
+
     if (!enabled) {
-      wx.showModal({
-        title: '提示',
-        content: '该功能暂未开放',
-        showCancel: false,
-        success: () => {
-          wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/index/index' }) })
-        }
-      })
+      // 审核模式下静默跳转，不显示任何提示
+      if (featureSwitchStore.reviewMode) {
+        wx.reLaunch({ url: '/pages/index/index' })
+      } else {
+        wx.showModal({
+          title: '提示',
+          content: '该功能暂未开放',
+          showCancel: false,
+          success: () => {
+            wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/index/index' }) })
+          }
+        })
+      }
     }
   },
 
@@ -84,13 +89,13 @@ Page({
   onTabChange(e) {
     const { key } = e.currentTarget.dataset
     if (key === this.data.activeTab) return
-    
+
     // 如果是回放Tab，跳转到回放列表页
     if (key === 'playback') {
       wx.navigateTo({ url: '/packageLive/pages/playback-list/index' })
       return
     }
-    
+
     this.setData({
       activeTab: key,
       page: 1,
@@ -106,33 +111,33 @@ Page({
    */
   async loadLiveRooms() {
     if (!this.data.featureEnabled) return
-    
+
     this.setData({ loading: true })
-    
+
     try {
       const params = {
         page: this.data.page,
         per_page: this.data.perPage
       }
-      
+
       // 根据Tab筛选状态
       if (this.data.activeTab !== 'all') {
         params.status = this.data.activeTab
       }
-      
+
       const result = await liveService.getLiveRooms(params)
       const newRooms = result.data || []
-      
+
       // 格式化数据
       const formattedRooms = newRooms.map(room => ({
         ...room,
         statusText: liveService.formatStatus(room.status),
         viewCountText: liveService.formatViewCount(room.view_count),
-        scheduleTimeText: room.status === 'pending' ? 
+        scheduleTimeText: room.status === 'pending' ?
           liveService.formatScheduleTime(room.start_time) : '',
         isSubscribed: !!this.data.subscribedRooms[room.id]
       }))
-      
+
       this.setData({
         liveRooms: this.data.page === 1 ? formattedRooms : [...this.data.liveRooms, ...formattedRooms],
         page: this.data.page + 1,
@@ -151,7 +156,7 @@ Page({
    */
   async goToRoom(e) {
     const { id, status } = e.currentTarget.dataset
-    
+
     // 检查登录状态
     if (!userStore.isLoggedIn) {
       wx.showModal({
@@ -166,25 +171,25 @@ Page({
       })
       return
     }
-    
+
     // 预告状态的直播间不能进入
     if (status === 'pending') {
       wx.showToast({ title: '直播尚未开始', icon: 'none' })
       return
     }
-    
+
     // 已结束的直播间跳转到回放
     if (status === 'ended') {
       wx.navigateTo({ url: `/packageLive/pages/playback/index?id=${id}` })
       return
     }
-    
+
     wx.showLoading({ title: '进入直播间...', mask: true })
-    
+
     try {
       // 检查用户状态（禁言/拉黑）
       const userStatus = await liveService.checkUserStatus(id)
-      
+
       if (userStatus.is_banned) {
         wx.hideLoading()
         wx.showModal({
@@ -194,12 +199,12 @@ Page({
         })
         return
       }
-      
+
       // 调用进入直播间API
       await liveService.enterRoom(id)
-      
+
       wx.hideLoading()
-      
+
       // 跳转到直播间页面，传递禁言状态
       wx.navigateTo({
         url: `/packageLive/pages/room/index?id=${id}&muted=${userStatus.is_muted ? 1 : 0}`
@@ -207,7 +212,7 @@ Page({
     } catch (e) {
       wx.hideLoading()
       console.error('进入直播间失败:', e)
-      
+
       // 处理特定错误
       if (e.statusCode === 403 || (e.message && e.message.includes('banned')) || (e.message && e.message.includes('拉黑'))) {
         wx.showModal({
@@ -226,10 +231,10 @@ Page({
    */
   async toggleSubscribe(e) {
     const { id, subscribed } = e.currentTarget.dataset
-    
+
     // 阻止事件冒泡
     e.stopPropagation && e.stopPropagation()
-    
+
     // 检查登录状态
     if (!userStore.isLoggedIn) {
       wx.showModal({
@@ -244,31 +249,31 @@ Page({
       })
       return
     }
-    
+
     try {
       if (subscribed) {
         // 取消预约
         await liveService.unsubscribeReminder(id)
-        
+
         // 更新本地存储
         const subscribedRooms = { ...this.data.subscribedRooms }
         delete subscribedRooms[id]
         wx.setStorageSync('subscribed_rooms', subscribedRooms)
-        
+
         // 更新状态
         this.updateRoomSubscribeStatus(id, false)
         wx.showToast({ title: '已取消预约', icon: 'success' })
       } else {
         // 请求订阅消息权限
         await this.requestSubscribeMessage()
-        
+
         // 预约
         await liveService.subscribeReminder(id)
-        
+
         // 更新本地存储
         const subscribedRooms = { ...this.data.subscribedRooms, [id]: true }
         wx.setStorageSync('subscribed_rooms', subscribedRooms)
-        
+
         // 更新状态
         this.updateRoomSubscribeStatus(id, true)
         wx.showToast({ title: '预约成功', icon: 'success' })
@@ -289,14 +294,14 @@ Page({
       }
       return room
     })
-    
+
     const subscribedRooms = { ...this.data.subscribedRooms }
     if (isSubscribed) {
       subscribedRooms[roomId] = true
     } else {
       delete subscribedRooms[roomId]
     }
-    
+
     this.setData({ liveRooms, subscribedRooms })
   },
 
@@ -307,7 +312,7 @@ Page({
     return new Promise((resolve, reject) => {
       // 获取订阅消息模板ID（需要在微信公众平台配置）
       const tmplIds = ['your_template_id'] // 替换为实际的模板ID
-      
+
       wx.requestSubscribeMessage({
         tmplIds,
         success: (res) => {

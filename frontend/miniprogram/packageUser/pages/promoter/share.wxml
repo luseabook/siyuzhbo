@@ -50,13 +50,11 @@
       </view>
     </view>
     
-    <!-- 选择目标 -->
-    <view class="select-card" wx:if="{{posterType === 'product' || posterType === 'live'}}">
-      <view class="card-title">
-        {{posterType === 'product' ? '选择商品' : '选择直播间'}}
-      </view>
+    <!-- 选择目标（商品） -->
+    <view class="select-card" wx:if="{{posterType === 'product'}}">
+      <view class="card-title">选择商品</view>
       
-      <!-- 已选择的目标 -->
+      <!-- 已选择的商品 -->
       <view class="selected-target" wx:if="{{targetInfo}}">
         <image 
           class="target-image" 
@@ -65,29 +63,40 @@
         />
         <view class="target-info">
           <view class="target-name">{{targetInfo.name}}</view>
-          <view class="target-price" wx:if="{{posterType === 'product'}}">
-            ¥{{targetInfo.price}}
-          </view>
-          <view class="target-status" wx:if="{{posterType === 'live'}}">
-            {{targetInfo.status === 'live' ? '直播中' : '未开播'}}
-          </view>
+          <view class="target-price">¥{{targetInfo.price}}</view>
         </view>
-        <view 
-          class="change-btn" 
-          bindtap="{{posterType === 'product' ? 'onSelectProduct' : 'onSelectLive'}}"
-        >
-          更换
-        </view>
+        <view class="change-btn" bindtap="onSelectProduct">更换</view>
       </view>
       
       <!-- 未选择 -->
-      <view 
-        class="select-btn" 
-        wx:else
-        bindtap="{{posterType === 'product' ? 'onSelectProduct' : 'onSelectLive'}}"
-      >
+      <view class="select-btn" wx:else bindtap="onSelectProduct">
         <van-icon name="add-o" size="24px" />
-        <text>{{posterType === 'product' ? '选择商品' : '选择直播间'}}</text>
+        <text>选择商品</text>
+      </view>
+    </view>
+    
+    <!-- 选择目标（直播间）- 只有当直播功能开启时才显示 -->
+    <view class="select-card" wx:if="{{posterType === 'live' && enableLive}}">
+      <view class="card-title">选择直播间</view>
+      
+      <!-- 已选择的直播间 -->
+      <view class="selected-target" wx:if="{{targetInfo}}">
+        <image 
+          class="target-image" 
+          src="{{targetInfo.image || targetInfo.cover}}" 
+          mode="aspectFill" 
+        />
+        <view class="target-info">
+          <view class="target-name">{{targetInfo.name}}</view>
+          <view class="target-status">{{targetInfo.status === 'live' ? '直播中' : '未开播'}}</view>
+        </view>
+        <view class="change-btn" bindtap="onSelectLive">更换</view>
+      </view>
+      
+      <!-- 未选择 -->
+      <view class="select-btn" wx:else bindtap="onSelectLive">
+        <van-icon name="add-o" size="24px" />
+        <text>选择直播间</text>
       </view>
     </view>
     
@@ -108,7 +117,7 @@
       <view class="poster-empty" wx:elif="{{!generating}}">
         <van-icon name="photo-o" size="48px" color="#ddd" />
         <text wx:if="{{posterType === 'default'}}">点击下方按钮生成海报</text>
-        <text wx:else>请先选择{{posterType === 'product' ? '商品' : '直播间'}}</text>
+        <text wx:else>请先选择商品</text>
       </view>
       
       <view class="poster-loading" wx:else>

@@ -15,10 +15,10 @@ type Config struct {
 	Log           LogConfig      `mapstructure:"log"`
 	JWT           JWTConfig      `mapstructure:"jwt"`
 	OSS           OSSConfig      `mapstructure:"oss"`
-	Admin         AdminConfig    `mapstructure:"admin"`              // 管理端配置
-	EncryptionKey string         `mapstructure:"encryption_key"`     // Key for encrypting sensitive data
-	TenantID      string         `mapstructure:"tenant_id"`          // 租户ID（独立部署时配置）
-	SecretKey     string         `mapstructure:"secret_key"`         // 租户密钥
+	Admin         AdminConfig    `mapstructure:"admin"`          // 管理端配置
+	EncryptionKey string         `mapstructure:"encryption_key"` // Key for encrypting sensitive data
+	TenantID      string         `mapstructure:"tenant_id"`      // 租户ID（独立部署时配置）
+	SecretKey     string         `mapstructure:"secret_key"`     // 租户密钥
 }
 
 // AdminConfig holds admin system configuration
@@ -34,6 +34,7 @@ type ServerConfig struct {
 	Mode          string `mapstructure:"mode"`           // debug, release
 	EnableCluster bool   `mapstructure:"enable_cluster"` // 启用集群模式（多实例部署）
 	InstanceID    string `mapstructure:"instance_id"`    // 实例ID（集群模式下用于区分实例）
+	BaseURL       string `mapstructure:"base_url"`       // API服务器完整域名（例如 https://api.example.com）
 }
 
 // DatabaseConfig holds database configuration
@@ -52,28 +53,28 @@ type DatabaseConfig struct {
 // RedisConfig holds Redis configuration
 type RedisConfig struct {
 	// Standalone mode configuration
-	Host            string `mapstructure:"host"`
-	Port            int    `mapstructure:"port"`
-	Password        string `mapstructure:"password"`
-	DB              int    `mapstructure:"db"`
-	
+	Host     string `mapstructure:"host"`
+	Port     int    `mapstructure:"port"`
+	Password string `mapstructure:"password"`
+	DB       int    `mapstructure:"db"`
+
 	// Connection pool configuration (max 50 connections per Requirements 5.1)
-	PoolSize        int    `mapstructure:"pool_size"`         // Maximum number of connections, default 50
-	MinIdleConns    int    `mapstructure:"min_idle_conns"`    // Minimum idle connections
-	DialTimeout     int    `mapstructure:"dial_timeout"`      // seconds
-	ReadTimeout     int    `mapstructure:"read_timeout"`      // seconds
-	WriteTimeout    int    `mapstructure:"write_timeout"`     // seconds
-	PoolTimeout     int    `mapstructure:"pool_timeout"`      // seconds
-	IdleTimeout     int    `mapstructure:"idle_timeout"`      // seconds
-	MaxRetries      int    `mapstructure:"max_retries"`
-	MinRetryBackoff int    `mapstructure:"min_retry_backoff"` // milliseconds
-	MaxRetryBackoff int    `mapstructure:"max_retry_backoff"` // milliseconds
-	
+	PoolSize        int `mapstructure:"pool_size"`      // Maximum number of connections, default 50
+	MinIdleConns    int `mapstructure:"min_idle_conns"` // Minimum idle connections
+	DialTimeout     int `mapstructure:"dial_timeout"`   // seconds
+	ReadTimeout     int `mapstructure:"read_timeout"`   // seconds
+	WriteTimeout    int `mapstructure:"write_timeout"`  // seconds
+	PoolTimeout     int `mapstructure:"pool_timeout"`   // seconds
+	IdleTimeout     int `mapstructure:"idle_timeout"`   // seconds
+	MaxRetries      int `mapstructure:"max_retries"`
+	MinRetryBackoff int `mapstructure:"min_retry_backoff"` // milliseconds
+	MaxRetryBackoff int `mapstructure:"max_retry_backoff"` // milliseconds
+
 	// Sentinel mode configuration (for high availability per Requirements 5.2)
-	UseSentinel     bool     `mapstructure:"use_sentinel"`     // Enable Sentinel mode
-	MasterName      string   `mapstructure:"master_name"`      // Sentinel master name
-	SentinelAddrs   []string `mapstructure:"sentinel_addrs"`   // Sentinel addresses
-	SentinelPassword string  `mapstructure:"sentinel_password"` // Sentinel password (if different from Redis password)
+	UseSentinel      bool     `mapstructure:"use_sentinel"`      // Enable Sentinel mode
+	MasterName       string   `mapstructure:"master_name"`       // Sentinel master name
+	SentinelAddrs    []string `mapstructure:"sentinel_addrs"`    // Sentinel addresses
+	SentinelPassword string   `mapstructure:"sentinel_password"` // Sentinel password (if different from Redis password)
 }
 
 // LogConfig holds logging configuration

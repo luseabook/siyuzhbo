@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"live-commerce-tenant/api/models"
+	"live-commerce-tenant/internal/config"
 	tenantModels "live-commerce-tenant/internal/tenant/models"
 	"live-commerce-tenant/internal/tenant/repository"
 	"live-commerce-tenant/pkg/database"
@@ -20,54 +21,54 @@ import (
 
 // RefundService handles refund management operations
 type RefundService struct {
-	db                     *database.PostgresPool
-	repo                   *repository.RefundRepository
-	orderRepo              *repository.OrderRepository
-	commissionRepo         *repository.CommissionRepository
-	merchantAccountRepo    *repository.MerchantAccountRepository
-	log                    *logger.Logger
-	wechatPayConfig        *WechatPayConfig
-	paymentConfigService   *PaymentConfigService
+	db                   *database.PostgresPool
+	repo                 *repository.RefundRepository
+	orderRepo            *repository.OrderRepository
+	commissionRepo       *repository.CommissionRepository
+	merchantAccountRepo  *repository.MerchantAccountRepository
+	log                  *logger.Logger
+	wechatPayConfig      *WechatPayConfig
+	paymentConfigService *PaymentConfigService
 }
 
 // NewRefundService creates a new RefundService
-func NewRefundService(db *database.PostgresPool, log *logger.Logger) *RefundService {
+func NewRefundService(db *database.PostgresPool, log *logger.Logger, cfg *config.Config) *RefundService {
 	return &RefundService{
-		db:                     db,
-		repo:                   repository.NewRefundRepository(db),
-		orderRepo:              repository.NewOrderRepository(db),
-		commissionRepo:         repository.NewCommissionRepository(db),
-		merchantAccountRepo:    nil, // Will be set via SetMerchantAccountRepo if needed
-		log:                    log,
-		paymentConfigService:   NewPaymentConfigService(db, log),
+		db:                   db,
+		repo:                 repository.NewRefundRepository(db),
+		orderRepo:            repository.NewOrderRepository(db),
+		commissionRepo:       repository.NewCommissionRepository(db),
+		merchantAccountRepo:  nil, // Will be set via SetMerchantAccountRepo if needed
+		log:                  log,
+		paymentConfigService: NewPaymentConfigService(db, log, cfg),
 	}
 }
 
 // NewRefundServiceWithWechatPay creates a new RefundService with WeChat Pay config
-func NewRefundServiceWithWechatPay(db *database.PostgresPool, log *logger.Logger, wechatConfig *WechatPayConfig) *RefundService {
+func NewRefundServiceWithWechatPay(db *database.PostgresPool, log *logger.Logger, cfg *config.Config, wechatConfig *WechatPayConfig) *RefundService {
 	return &RefundService{
-		db:                     db,
-		repo:                   repository.NewRefundRepository(db),
-		orderRepo:              repository.NewOrderRepository(db),
-		commissionRepo:         repository.NewCommissionRepository(db),
-		merchantAccountRepo:    nil, // Will be set via SetMerchantAccountRepo if needed
-		log:                    log,
-		wechatPayConfig:        wechatConfig,
-		paymentConfigService:   NewPaymentConfigService(db, log),
+		db:                   db,
+		repo:                 repository.NewRefundRepository(db),
+		orderRepo:            repository.NewOrderRepository(db),
+		commissionRepo:       repository.NewCommissionRepository(db),
+		merchantAccountRepo:  nil, // Will be set via SetMerchantAccountRepo if needed
+		log:                  log,
+		wechatPayConfig:      wechatConfig,
+		paymentConfigService: NewPaymentConfigService(db, log, cfg),
 	}
 }
 
 // NewRefundServiceWithMerchantRepo creates a new RefundService with merchant account repository
 // Requirements 5.1, 5.2: Support multi-merchant refund processing
-func NewRefundServiceWithMerchantRepo(db *database.PostgresPool, log *logger.Logger, merchantRepo *repository.MerchantAccountRepository) *RefundService {
+func NewRefundServiceWithMerchantRepo(db *database.PostgresPool, log *logger.Logger, cfg *config.Config, merchantRepo *repository.MerchantAccountRepository) *RefundService {
 	return &RefundService{
-		db:                     db,
-		repo:                   repository.NewRefundRepository(db),
-		orderRepo:              repository.NewOrderRepository(db),
-		commissionRepo:         repository.NewCommissionRepository(db),
-		merchantAccountRepo:    merchantRepo,
-		log:                    log,
-		paymentConfigService:   NewPaymentConfigService(db, log),
+		db:                   db,
+		repo:                 repository.NewRefundRepository(db),
+		orderRepo:            repository.NewOrderRepository(db),
+		commissionRepo:       repository.NewCommissionRepository(db),
+		merchantAccountRepo:  merchantRepo,
+		log:                  log,
+		paymentConfigService: NewPaymentConfigService(db, log, cfg),
 	}
 }
 
@@ -103,9 +104,9 @@ func (s *RefundService) Create(ctx context.Context, tenantID, memberID string, r
 	}
 
 	// Check order status - can refund paid, shipped, or completed orders
-	if order.Status != models.OrderStatusPaid && 
-	   order.Status != models.OrderStatusShipped && 
-	   order.Status != models.OrderStatusCompleted {
+	if order.Status != models.OrderStatusPaid &&
+		order.Status != models.OrderStatusShipped &&
+		order.Status != models.OrderStatusCompleted {
 		return nil, ErrOrderCannotRefund
 	}
 
@@ -335,8 +336,8 @@ func (s *RefundService) executeRefund(ctx context.Context, tenantID string, refu
 	if merchantAccountID != "" && s.merchantAccountRepo != nil {
 		merchantAccount, err = s.merchantAccountRepo.GetByID(ctx, tenantID, merchantAccountID)
 		if err != nil {
-			s.log.Warn("Failed to get merchant account for refund", 
-				"error", err, 
+			s.log.Warn("Failed to get merchant account for refund",
+				"error", err,
 				"merchant_account_id", merchantAccountID,
 				"order_id", refund.OrderID)
 			// Requirements 5.3: If original merchant account is deleted, return error
@@ -382,8 +383,8 @@ func (s *RefundService) executeRefund(ctx context.Context, tenantID string, refu
 				return fmt.Errorf("退款失败: %w", err)
 			}
 			transactionID = wechatRefundResult.RefundID
-			s.log.Info("WeChat refund successful", 
-				"refund_id", refund.ID, 
+			s.log.Info("WeChat refund successful",
+				"refund_id", refund.ID,
 				"wechat_refund_id", transactionID,
 				"merchant_account_id", merchantAccountID)
 		}
@@ -519,8 +520,8 @@ func (s *RefundService) executeHuifuRefund(ctx context.Context, tenantID string,
 		ReqDate:    payment.GetReqDate(),
 		ReqSeqID:   outRefundNo,
 		HuifuID:    config.Huifu.HuifuID,
-		OrgReqDate: orgReqDate,                    // 原交易请求日期
-		OrgHfSeqID: paymentRecord.TransactionID,   // 原交易汇付流水号（用于定位原交易）
+		OrgReqDate: orgReqDate,                  // 原交易请求日期
+		OrgHfSeqID: paymentRecord.TransactionID, // 原交易汇付流水号（用于定位原交易）
 		OrdAmt:     fmt.Sprintf("%.2f", refundAmount),
 		NotifyURL:  config.Huifu.NotifyURL,
 		Remark:     fmt.Sprintf("退款-%s", refund.ID),
@@ -612,12 +613,12 @@ func (s *RefundService) executeWechatRefund(ctx context.Context, tenantID string
 		if err != nil {
 			return nil, err
 		}
-		
+
 		// 记录退款日志
 		if logErr := s.logRefundTransaction(ctx, tenantID, refund, result); logErr != nil {
 			s.log.Error("Failed to log refund transaction", "error", logErr)
 		}
-		
+
 		return result, nil
 	}
 

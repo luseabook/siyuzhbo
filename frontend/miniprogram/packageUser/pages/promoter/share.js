@@ -9,36 +9,44 @@ Page({
   data: {
     // 功能是否启用
     featureEnabled: true,
-    
+
+    // 直播功能是否启用（审核模式下隐藏直播相关入口）
+    enableLive: false,
+
     // 加载状态
     loading: true,
-    
+
     // 推广员信息
     promoterInfo: null,
-    
+
     // 海报类型: default | product | live
     posterType: 'default',
-    
+
     // 目标ID（商品ID或直播间ID）
     targetId: '',
-    
+
     // 目标信息
     targetInfo: null,
-    
+
     // 海报URL
     posterUrl: '',
-    
+
     // 生成中
     generating: false,
-    
+
     // 保存中
     saving: false,
-    
+
     // 分享统计
     shareStats: null,
-    
-    // 海报类型选项
+
+    // 海报类型选项（动态过滤，审核模式下不显示直播海报）
     posterTypes: [
+      { key: 'default', name: '通用海报', icon: 'qr' },
+      { key: 'product', name: '商品海报', icon: 'goods-collect-o' }
+    ],
+    // 完整的海报类型选项（包含直播）
+    allPosterTypes: [
       { key: 'default', name: '通用海报', icon: 'qr' },
       { key: 'product', name: '商品海报', icon: 'goods-collect-o' },
       { key: 'live', name: '直播海报', icon: 'video-o' }
@@ -51,7 +59,7 @@ Page({
       this.setData({ featureEnabled: false, loading: false })
       return
     }
-    
+
     // 支持从外部指定海报类型和目标
     if (options.type) {
       this.setData({ posterType: options.type })
@@ -59,31 +67,33 @@ Page({
     if (options.target_id) {
       this.setData({ targetId: options.target_id })
     }
-    
+
     this.loadData()
   },
 
   onShow() {
     // 刷新分享统计
     this.loadShareStats()
+    // 更新功能开关状态
+    this.updateFeatureSwitchState()
   },
 
   // 加载数据
   async loadData() {
     this.setData({ loading: true })
-    
+
     try {
       const info = await promoterService.getPromoterInfo()
       this.setData({ promoterInfo: info })
-      
+
       // 保存推广员ID到全局
       if (info && info.id) {
         app.globalData.promoterId = info.id
       }
-      
+
       // 加载分享统计
       await this.loadShareStats()
-      
+
       // 如果有目标ID，生成对应海报
       if (this.data.targetId) {
         await this.generatePoster()
@@ -106,11 +116,29 @@ Page({
     }
   },
 
+  // 更新功能开关状态
+  updateFeatureSwitchState() {
+    const { featureSwitchStore } = require('../../../store/featureSwitch')
+    const enableLive = featureSwitchStore.enableLive
+
+    // 根据直播功能开关动态更新海报类型选项
+    const posterTypes = enableLive
+      ? this.data.allPosterTypes
+      : this.data.allPosterTypes.filter(t => t.key !== 'live')
+
+    // 如果当前选中的是直播海报但直播功能已关闭，则重置为默认
+    const posterType = (!enableLive && this.data.posterType === 'live')
+      ? 'default'
+      : this.data.posterType
+
+    this.setData({ enableLive, posterTypes, posterType })
+  },
+
   // 切换海报类型
   onTypeChange(e) {
     const { key } = e.currentTarget.dataset
     if (key === this.data.posterType) return
-    
+
     this.setData({
       posterType: key,
       posterUrl: '',
@@ -156,25 +184,25 @@ Page({
   // 生成海报
   async generatePoster() {
     const { posterType, targetId, generating } = this.data
-    
+
     if (generating) return
-    
+
     // 商品和直播海报需要目标ID
     if ((posterType === 'product' || posterType === 'live') && !targetId) {
       return
     }
-    
+
     this.setData({ generating: true })
     wx.showLoading({ title: '生成中...' })
-    
+
     try {
       const params = { type: posterType }
       if (targetId) {
         params.target_id = targetId
       }
-      
+
       const result = await promoterService.generatePoster(params)
-      
+
       if (result.url) {
         this.setData({ posterUrl: result.url })
       }
@@ -191,7 +219,7 @@ Page({
   onPreviewPoster() {
     const { posterUrl } = this.data
     if (!posterUrl) return
-    
+
     wx.previewImage({
       urls: [posterUrl],
       current: posterUrl
@@ -201,9 +229,9 @@ Page({
   // 保存海报到相册
   async onSavePoster() {
     const { posterUrl, saving } = this.data
-    
+
     if (!posterUrl || saving) return
-    
+
     // 检查权限
     try {
       const setting = await wx.getSetting()
@@ -224,22 +252,22 @@ Page({
       })
       return
     }
-    
+
     this.setData({ saving: true })
     wx.showLoading({ title: '保存中...' })
-    
+
     try {
       // 下载图片
       const downloadResult = await wx.downloadFile({ url: posterUrl })
-      
+
       if (downloadResult.statusCode === 200) {
         // 保存到相册
         await wx.saveImageToPhotosAlbum({
           filePath: downloadResult.tempFilePath
         })
-        
+
         wx.showToast({ title: '已保存到相册', icon: 'success' })
-        
+
         // 记录分享
         shareUtils.recordShare(this.data.posterType, this.data.targetId || 'poster', 'qrcode')
       } else {
@@ -271,7 +299,7 @@ Page({
   copyInviteCode() {
     const { promoterInfo } = this.data
     if (!promoterInfo || !promoterInfo.invite_code) return
-    
+
     wx.setClipboardData({
       data: promoterInfo.invite_code,
       success: () => {
@@ -283,21 +311,21 @@ Page({
   // 复制分享链接
   copyShareLink() {
     const { posterType, targetId, promoterInfo } = this.data
-    
+
     if (!promoterInfo) return
-    
+
     let path = '/pages/index/index'
     if (posterType === 'product' && targetId) {
       path = `/packageGoods/pages/detail/index?id=${targetId}`
     } else if (posterType === 'live' && targetId) {
       path = `/packageLive/pages/room/index?id=${targetId}`
     }
-    
+
     const { path: fullPath } = shareUtils.getShareParams(path)
-    
+
     // 小程序链接格式
     const link = `小程序链接：${fullPath}`
-    
+
     wx.setClipboardData({
       data: link,
       success: () => {
@@ -309,11 +337,11 @@ Page({
   // 分享给好友
   onShareAppMessage() {
     const { posterType, targetId, targetInfo, promoterInfo } = this.data
-    
+
     let title = '加入我们，一起赚钱'
     let path = '/pages/index/index'
     let imageUrl = ''
-    
+
     if (posterType === 'product' && targetInfo) {
       title = targetInfo.name
       path = `/packageGoods/pages/detail/index?id=${targetId}`
@@ -323,12 +351,12 @@ Page({
       path = `/packageLive/pages/room/index?id=${targetId}`
       imageUrl = targetInfo.cover
     }
-    
+
     const { path: fullPath } = shareUtils.getShareParams(path)
-    
+
     // 记录分享
     shareUtils.recordShare(posterType, targetId || 'share', 'friend')
-    
+
     return {
       title,
       path: fullPath,
@@ -339,10 +367,10 @@ Page({
   // 分享到朋友圈
   onShareTimeline() {
     const { posterType, targetId, targetInfo } = this.data
-    
+
     let title = '加入我们，一起赚钱'
     let path = '/pages/index/index'
-    
+
     if (posterType === 'product' && targetInfo) {
       title = targetInfo.name
       path = `/packageGoods/pages/detail/index?id=${targetId}`
@@ -350,12 +378,12 @@ Page({
       title = `${targetInfo.anchor_name}正在直播：${targetInfo.name}`
       path = `/packageLive/pages/room/index?id=${targetId}`
     }
-    
+
     const { query } = shareUtils.getShareParams(path)
-    
+
     // 记录分享
     shareUtils.recordShare(posterType, targetId || 'share', 'timeline')
-    
+
     return {
       title,
       query

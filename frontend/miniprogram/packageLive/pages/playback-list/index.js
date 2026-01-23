@@ -22,7 +22,7 @@ Page({
       this.setData({ featureEnabled: false })
       return
     }
-    
+
     this.loadPlaybackList()
   },
 
@@ -48,16 +48,21 @@ Page({
   checkFeatureEnabled() {
     const enabled = featureSwitchStore.enableLive
     this.setData({ featureEnabled: enabled })
-    
+
     if (!enabled) {
-      wx.showModal({
-        title: '提示',
-        content: '该功能暂未开放',
-        showCancel: false,
-        success: () => {
-          wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/index/index' }) })
-        }
-      })
+      // 审核模式下静默跳转，不显示任何提示
+      if (featureSwitchStore.reviewMode) {
+        wx.reLaunch({ url: '/pages/index/index' })
+      } else {
+        wx.showModal({
+          title: '提示',
+          content: '该功能暂未开放',
+          showCancel: false,
+          success: () => {
+            wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/index/index' }) })
+          }
+        })
+      }
     }
   },
 
@@ -66,18 +71,18 @@ Page({
    */
   async loadPlaybackList() {
     if (!this.data.featureEnabled) return
-    
+
     this.setData({ loading: true })
-    
+
     try {
       const params = {
         page: this.data.page,
         per_page: this.data.perPage
       }
-      
+
       const result = await liveService.getPlaybackList(params)
       const newPlaybacks = result.data || []
-      
+
       // 格式化数据
       const formattedPlaybacks = newPlaybacks.map(item => ({
         ...item,
@@ -85,7 +90,7 @@ Page({
         viewCountText: liveService.formatViewCount(item.view_count),
         createdAtText: this.formatDate(item.created_at || item.end_time)
       }))
-      
+
       this.setData({
         playbackList: this.data.page === 1 ? formattedPlaybacks : [...this.data.playbackList, ...formattedPlaybacks],
         page: this.data.page + 1,
@@ -106,11 +111,11 @@ Page({
    */
   formatDuration(seconds) {
     if (!seconds || seconds <= 0) return '00:00'
-    
+
     const hours = Math.floor(seconds / 3600)
     const minutes = Math.floor((seconds % 3600) / 60)
     const secs = Math.floor(seconds % 60)
-    
+
     if (hours > 0) {
       return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
     }
@@ -124,12 +129,12 @@ Page({
    */
   formatDate(dateStr) {
     if (!dateStr) return ''
-    
+
     const date = new Date(dateStr)
     const now = new Date()
     const diff = now.getTime() - date.getTime()
     const days = Math.floor(diff / (24 * 60 * 60 * 1000))
-    
+
     if (days === 0) {
       return '今天'
     } else if (days === 1) {
@@ -149,7 +154,7 @@ Page({
   goToPlayback(e) {
     const { id, roomId } = e.currentTarget.dataset
     const playbackId = id || roomId
-    
+
     wx.navigateTo({
       url: `/packageLive/pages/playback/index?id=${playbackId}`
     })

@@ -57,11 +57,16 @@ func (h *MerchantHandler) List(c echo.Context) error {
 	for _, account := range accounts {
 		resp := account.ToResponse()
 		item := map[string]interface{}{
-			"id":              resp.ID,
-			"name":            resp.Name,
-			"app_id":          resp.AppID,
-			"mch_id":          resp.MchID,
-			"masked_api_key":  resp.MaskedAPIKey,
+			"id":             resp.ID,
+			"name":           resp.Name,
+			"app_id":         resp.AppID,
+			"mch_id":         resp.MchID,
+			"masked_api_key": resp.MaskedAPIKey,
+			// Expose sensitive data for editing
+			"api_key":         account.APIKey,
+			"api_key_v3":      account.APIKeyV3,
+			"private_key":     account.PrivateKey,
+			"certificate":     account.Certificate,
 			"serial_no":       resp.SerialNo,
 			"has_certificate": resp.HasCertificate,
 			"notify_url":      resp.NotifyURL,
@@ -180,11 +185,16 @@ func (h *MerchantHandler) GetByID(c echo.Context) error {
 
 	resp := account.ToResponse()
 	item := map[string]interface{}{
-		"id":              resp.ID,
-		"name":            resp.Name,
-		"app_id":          resp.AppID,
-		"mch_id":          resp.MchID,
-		"masked_api_key":  resp.MaskedAPIKey,
+		"id":             resp.ID,
+		"name":           resp.Name,
+		"app_id":         resp.AppID,
+		"mch_id":         resp.MchID,
+		"masked_api_key": resp.MaskedAPIKey,
+		// Expose sensitive data for editing
+		"api_key":         account.APIKey,
+		"api_key_v3":      account.APIKeyV3,
+		"private_key":     account.PrivateKey,
+		"certificate":     account.Certificate,
 		"serial_no":       resp.SerialNo,
 		"has_certificate": resp.HasCertificate,
 		"notify_url":      resp.NotifyURL,
@@ -481,25 +491,25 @@ func (h *MerchantHandler) GetRouterConfig(c echo.Context) error {
 	return c.JSON(http.StatusOK, map[string]interface{}{
 		"code": 0,
 		"data": map[string]interface{}{
-			"selection_strategy":      config.SelectionStrategy,
-			"random_amount_enabled":   config.RandomAmountEnabled,
-			"random_amount_min":       config.RandomAmountMin,
-			"random_amount_max":       config.RandomAmountMax,
-			"random_amount_mode":      config.RandomAmountMode,
-			"auto_disable_enabled":    config.AutoDisableEnabled,
-			"auto_disable_threshold":  config.AutoDisableThreshold,
-			"cooldown_enabled":        config.CooldownEnabled,
-			"cooldown_seconds":        config.CooldownSeconds,
-			"daily_limit_per_user":    config.DailyLimitPerUser,
-			"new_merchant_protection": config.NewMerchantProtection,
-			"new_merchant_days":       config.NewMerchantDays,
-			"new_merchant_max_amount": config.NewMerchantMaxAmount,
+			"selection_strategy":       config.SelectionStrategy,
+			"random_amount_enabled":    config.RandomAmountEnabled,
+			"random_amount_min":        config.RandomAmountMin,
+			"random_amount_max":        config.RandomAmountMax,
+			"random_amount_mode":       config.RandomAmountMode,
+			"auto_disable_enabled":     config.AutoDisableEnabled,
+			"auto_disable_threshold":   config.AutoDisableThreshold,
+			"cooldown_enabled":         config.CooldownEnabled,
+			"cooldown_seconds":         config.CooldownSeconds,
+			"daily_limit_per_user":     config.DailyLimitPerUser,
+			"new_merchant_protection":  config.NewMerchantProtection,
+			"new_merchant_days":        config.NewMerchantDays,
+			"new_merchant_max_amount":  config.NewMerchantMaxAmount,
 			"new_merchant_daily_limit": config.NewMerchantDailyLimit,
-			"night_mode_enabled":      config.NightModeEnabled,
-			"night_mode_start":        config.NightModeStart,
-			"night_mode_end":          config.NightModeEnd,
-			"night_mode_max_amount":   config.NightModeMaxAmount,
-			"max_retry_count":         config.MaxRetryCount,
+			"night_mode_enabled":       config.NightModeEnabled,
+			"night_mode_start":         config.NightModeStart,
+			"night_mode_end":           config.NightModeEnd,
+			"night_mode_max_amount":    config.NightModeMaxAmount,
+			"max_retry_count":          config.MaxRetryCount,
 		},
 	})
 }
@@ -542,25 +552,25 @@ func (h *MerchantHandler) UpdateRouterConfig(c echo.Context) error {
 		"code":    0,
 		"message": "更新成功",
 		"data": map[string]interface{}{
-			"selection_strategy":      config.SelectionStrategy,
-			"random_amount_enabled":   config.RandomAmountEnabled,
-			"random_amount_min":       config.RandomAmountMin,
-			"random_amount_max":       config.RandomAmountMax,
-			"random_amount_mode":      config.RandomAmountMode,
-			"auto_disable_enabled":    config.AutoDisableEnabled,
-			"auto_disable_threshold":  config.AutoDisableThreshold,
-			"cooldown_enabled":        config.CooldownEnabled,
-			"cooldown_seconds":        config.CooldownSeconds,
-			"daily_limit_per_user":    config.DailyLimitPerUser,
-			"new_merchant_protection": config.NewMerchantProtection,
-			"new_merchant_days":       config.NewMerchantDays,
-			"new_merchant_max_amount": config.NewMerchantMaxAmount,
+			"selection_strategy":       config.SelectionStrategy,
+			"random_amount_enabled":    config.RandomAmountEnabled,
+			"random_amount_min":        config.RandomAmountMin,
+			"random_amount_max":        config.RandomAmountMax,
+			"random_amount_mode":       config.RandomAmountMode,
+			"auto_disable_enabled":     config.AutoDisableEnabled,
+			"auto_disable_threshold":   config.AutoDisableThreshold,
+			"cooldown_enabled":         config.CooldownEnabled,
+			"cooldown_seconds":         config.CooldownSeconds,
+			"daily_limit_per_user":     config.DailyLimitPerUser,
+			"new_merchant_protection":  config.NewMerchantProtection,
+			"new_merchant_days":        config.NewMerchantDays,
+			"new_merchant_max_amount":  config.NewMerchantMaxAmount,
 			"new_merchant_daily_limit": config.NewMerchantDailyLimit,
-			"night_mode_enabled":      config.NightModeEnabled,
-			"night_mode_start":        config.NightModeStart,
-			"night_mode_end":          config.NightModeEnd,
-			"night_mode_max_amount":   config.NightModeMaxAmount,
-			"max_retry_count":         config.MaxRetryCount,
+			"night_mode_enabled":       config.NightModeEnabled,
+			"night_mode_start":         config.NightModeStart,
+			"night_mode_end":           config.NightModeEnd,
+			"night_mode_max_amount":    config.NightModeMaxAmount,
+			"max_retry_count":          config.MaxRetryCount,
 		},
 	})
 }
@@ -635,7 +645,7 @@ func (h *MerchantHandler) GetStatsSummary(c echo.Context) error {
 	}
 
 	tenantSchema := "tenant_" + tenantID
-	
+
 	// Get merchant count
 	totalCount, _ := h.merchantService.Count(c.Request().Context(), tenantSchema)
 	enabledCount, _ := h.merchantService.CountEnabled(c.Request().Context(), tenantSchema)

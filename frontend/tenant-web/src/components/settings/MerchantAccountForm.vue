@@ -62,10 +62,8 @@
       <el-form-item label="API密钥" prop="api_key">
         <el-input
           v-model="form.api_key"
-          type="password"
           placeholder="请输入API密钥（V2）"
           maxlength="100"
-          show-password
         />
         <div class="form-tip">微信支付商户平台设置的API密钥（32位）</div>
       </el-form-item>
@@ -73,10 +71,8 @@
       <el-form-item label="API V3密钥">
         <el-input
           v-model="form.api_key_v3"
-          type="password"
           placeholder="请输入API V3密钥（可选）"
           maxlength="100"
-          show-password
         />
         <div class="form-tip">用于新版接口（如商家转账），可选配置</div>
       </el-form-item>
@@ -233,11 +229,11 @@ watch(() => props.merchant, (merchant) => {
     form.name = merchant.name
     form.app_id = merchant.app_id
     form.mch_id = merchant.mch_id
-    form.api_key = '' // Don't show existing key
-    form.api_key_v3 = ''
+    form.api_key = merchant.api_key || ''
+    form.api_key_v3 = merchant.api_key_v3 || ''
     form.serial_no = merchant.serial_no || ''
-    form.private_key = ''
-    form.certificate = ''
+    form.private_key = merchant.private_key || ''
+    form.certificate = merchant.certificate || ''
     form.notify_url = merchant.notify_url || ''
     form.weight = merchant.weight
     form.enabled = merchant.enabled

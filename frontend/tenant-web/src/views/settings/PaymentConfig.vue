@@ -159,6 +159,19 @@
             </template>
           </el-form>
         </el-tab-pane>
+
+        <!-- 汇付天下（多商户） Tab -->
+        <el-tab-pane label="汇付天下（多商户）" name="huifu-multi">
+          <HuifuMerchantList
+            :merchants="huifuMerchants"
+            :loading="huifuMerchantsLoading"
+            @add="handleAddHuifuMerchant"
+            @edit="handleEditHuifuMerchant"
+            @delete="handleDeleteHuifuMerchant"
+            @toggle-enabled="handleToggleHuifuMerchantEnabled"
+            @test="handleTestHuifuMerchant"
+          />
+        </el-tab-pane>
       </el-tabs>
     </el-card>
 
@@ -167,6 +180,13 @@
       v-model:visible="merchantFormVisible"
       :merchant="editingMerchant"
       @submit="handleMerchantFormSubmit"
+    />
+
+    <!-- 汇付商户号表单弹窗 -->
+    <HuifuMerchantForm
+      v-model:visible="huifuMerchantFormVisible"
+      :merchant="editingHuifuMerchant"
+      @submit="handleHuifuMerchantFormSubmit"
     />
 
     <!-- 商户统计弹窗 -->
@@ -190,6 +210,8 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import MerchantAccountList from '@/components/settings/MerchantAccountList.vue'
 import MerchantAccountForm from '@/components/settings/MerchantAccountForm.vue'
+import HuifuMerchantList from '@/components/settings/HuifuMerchantList.vue'
+import HuifuMerchantForm from '@/components/settings/HuifuMerchantForm.vue'
 import PaymentRouterConfig from '@/components/settings/PaymentRouterConfig.vue'
 import RandomAmountConfig from '@/components/settings/RandomAmountConfig.vue'
 import RiskControlConfig from '@/components/settings/RiskControlConfig.vue'
@@ -213,7 +235,16 @@ import {
   getRouterConfig,
   updateRouterConfig,
   getMerchantStats,
+  getHuifuMerchantAccounts,
+  createHuifuMerchantAccount,
+  updateHuifuMerchantAccount,
+  deleteHuifuMerchantAccount,
+  setHuifuMerchantEnabled,
+  testHuifuMerchantConnection,
   type MerchantAccount,
+  type HuifuMerchantAccount,
+  type CreateHuifuMerchantRequest,
+  type UpdateHuifuMerchantRequest,
   type PaymentRouterConfig as RouterConfigType,
   type MerchantPaymentStats,
   type CreateMerchantAccountRequest,
@@ -245,6 +276,12 @@ const viewingMerchantStats = ref<{ merchant: MerchantAccount | null; stats: Merc
   merchant: null,
   stats: null
 })
+
+// 汇付多商户状态
+const huifuMerchants = ref<HuifuMerchantAccount[]>([])
+const huifuMerchantsLoading = ref(false)
+const huifuMerchantFormVisible = ref(false)
+const editingHuifuMerchant = ref<HuifuMerchantAccount | null>(null)
 
 // 带统计的商户列表
 const merchantsWithStats = computed<MerchantWithStats[]>(() => {
@@ -315,12 +352,25 @@ async function loadMerchants() {
   merchantsLoading.value = true
   try {
     const res = await getMerchantAccounts()
-    merchants.value = res.merchants || []
+    merchants.value = res.data || []
   } catch (error) {
     console.error('Failed to load merchants:', error)
     merchants.value = []
   } finally {
     merchantsLoading.value = false
+  }
+}
+
+async function loadHuifuMerchants() {
+  huifuMerchantsLoading.value = true
+  try {
+    const res = await getHuifuMerchantAccounts()
+    huifuMerchants.value = res.data || []
+  } catch (error) {
+    console.error('Failed to load huifu merchants:', error)
+    huifuMerchants.value = []
+  } finally {
+    huifuMerchantsLoading.value = false
   }
 }
 
@@ -413,6 +463,70 @@ async function handleMerchantWeightUpdate(merchantId: string, weight: number) {
     await updateMerchantAccount(merchantId, { weight })
   } catch (error) {
     console.error('Failed to update weight:', error)
+  }
+}
+
+// ============ 汇付商户号操作 ============
+function handleAddHuifuMerchant() {
+  editingHuifuMerchant.value = null
+  huifuMerchantFormVisible.value = true
+}
+
+function handleEditHuifuMerchant(merchant: HuifuMerchantAccount) {
+  editingHuifuMerchant.value = merchant
+  huifuMerchantFormVisible.value = true
+}
+
+async function handleDeleteHuifuMerchant(merchant: HuifuMerchantAccount) {
+  try {
+    await deleteHuifuMerchantAccount(merchant.id)
+    ElMessage.success('删除成功')
+    await loadHuifuMerchants()
+  } catch (error) {
+    console.error('Failed to delete huifu merchant:', error)
+    ElMessage.error('删除失败')
+  }
+}
+
+async function handleToggleHuifuMerchantEnabled(merchant: HuifuMerchantAccount, enabled: boolean) {
+  try {
+    await setHuifuMerchantEnabled(merchant.id, enabled)
+    ElMessage.success(enabled ? '已启用' : '已禁用')
+  } catch (error) {
+    console.error('Failed to toggle huifu merchant:', error)
+    ElMessage.error('操作失败')
+    await loadHuifuMerchants() // Reload to reset switch state on error
+  }
+}
+
+async function handleTestHuifuMerchant(merchant: HuifuMerchantAccount) {
+  try {
+    const res = await testHuifuMerchantConnection(merchant.id)
+    if (res.success) {
+      ElMessage.success('连接测试成功')
+    } else {
+      ElMessage.error(res.message || '连接测试失败')
+    }
+  } catch (error) {
+    console.error('Failed to test huifu merchant:', error)
+    ElMessage.error('连接测试失败')
+  }
+}
+
+async function handleHuifuMerchantFormSubmit(data: CreateHuifuMerchantRequest | UpdateHuifuMerchantRequest, isEdit: boolean) {
+  try {
+    if (isEdit && editingHuifuMerchant.value) {
+      await updateHuifuMerchantAccount(editingHuifuMerchant.value.id, data as UpdateHuifuMerchantRequest)
+      ElMessage.success('更新成功')
+    } else {
+      await createHuifuMerchantAccount(data as CreateHuifuMerchantRequest)
+      ElMessage.success('添加成功')
+    }
+    huifuMerchantFormVisible.value = false
+    await loadHuifuMerchants()
+  } catch (error) {
+    console.error('Failed to save huifu merchant:', error)
+    ElMessage.error('保存失败')
   }
 }
 
@@ -543,6 +657,7 @@ function formatAmount(amount?: number): string {
 onMounted(() => {
   loadConfig()
   loadMerchants()
+  loadHuifuMerchants()
   loadRouterConfig()
 })
 </script>

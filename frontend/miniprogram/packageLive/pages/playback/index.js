@@ -15,14 +15,14 @@ Page({
     playbackInfo: null,
     loading: true,
     error: null,
-    
+
     // 播放状态 - Requirements 18.2
     playUrl: '',
     isPlaying: false,
     isMuted: false,
     isFullscreen: false,
     showControls: true,
-    
+
     // 进度相关 - Requirements 18.2
     currentTime: 0,        // 当前播放时间（秒）
     duration: 0,           // 总时长（秒）
@@ -30,16 +30,16 @@ Page({
     buffered: 0,           // 缓冲进度（0-100）
     currentTimeText: '00:00',
     durationText: '00:00',
-    
+
     // 商品相关 - Requirements 18.3, 18.4
     productList: [],
     productTimeline: [],   // 商品时间轴 [{time: 秒, product_id: '', action: 'explain_start/explain_end'}]
     currentProduct: null,  // 当前时间点对应的商品
     showProductList: false,
-    
+
     // 功能开关
     featureEnabled: true,
-    
+
     // 播放速度
     playbackRate: 1.0,
     playbackRates: [0.5, 0.75, 1.0, 1.25, 1.5, 2.0],
@@ -48,32 +48,32 @@ Page({
 
   // 视频上下文
   videoContext: null,
-  
+
   // 控制栏隐藏定时器
   controlsTimer: null,
-  
+
   // 商品时间轴检查定时器
   timelineCheckTimer: null,
 
   onLoad(options) {
     const playbackId = options.id || options.room_id || options.playback_id
-    
+
     if (!playbackId) {
-      this.setData({ 
-        loading: false, 
-        error: '回放ID无效' 
+      this.setData({
+        loading: false,
+        error: '回放ID无效'
       })
       return
     }
-    
+
     this.setData({ playbackId })
-    
+
     // 使用功能守卫检查页面访问权限
     if (!guardPage('/packageLive/pages/playback/index')) {
       this.setData({ featureEnabled: false })
       return
     }
-    
+
     this.initPlayback()
   },
 
@@ -106,16 +106,21 @@ Page({
   checkFeatureEnabled() {
     const enabled = featureSwitchStore.enableLive
     this.setData({ featureEnabled: enabled })
-    
+
     if (!enabled) {
-      wx.showModal({
-        title: '提示',
-        content: '该功能暂未开放',
-        showCancel: false,
-        success: () => {
-          wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/index/index' }) })
-        }
-      })
+      // 审核模式下静默跳转，不显示任何提示
+      if (featureSwitchStore.reviewMode) {
+        wx.reLaunch({ url: '/pages/index/index' })
+      } else {
+        wx.showModal({
+          title: '提示',
+          content: '该功能暂未开放',
+          showCancel: false,
+          success: () => {
+            wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/index/index' }) })
+          }
+        })
+      }
     }
   },
 
@@ -124,11 +129,11 @@ Page({
    */
   async initPlayback() {
     if (!this.data.featureEnabled) return
-    
+
     try {
       // 获取回放详情
       const playbackInfo = await liveService.getPlaybackDetail(this.data.playbackId)
-      
+
       if (!playbackInfo || !playbackInfo.play_url) {
         this.setData({
           loading: false,
@@ -136,22 +141,22 @@ Page({
         })
         return
       }
-      
+
       // 获取商品列表和时间轴
       let productList = []
       let productTimeline = []
-      
+
       try {
         // 尝试获取回放关联的商品
         const roomId = playbackInfo.room_id || this.data.playbackId
         productList = await liveService.getRoomProducts(roomId).catch(() => [])
-        
+
         // 获取商品时间轴（如果API支持）
         productTimeline = playbackInfo.product_timeline || playbackInfo.timeline || []
       } catch (e) {
         console.warn('获取商品信息失败:', e)
       }
-      
+
       this.setData({
         playbackInfo,
         playUrl: playbackInfo.play_url || playbackInfo.playback_url,
@@ -161,13 +166,13 @@ Page({
         durationText: this.formatTime(playbackInfo.duration || 0),
         loading: false
       })
-      
+
       // 设置导航栏标题
       wx.setNavigationBarTitle({ title: playbackInfo.name || playbackInfo.title || '直播回放' })
-      
+
       // 启动控制栏自动隐藏
       this.startControlsTimer()
-      
+
     } catch (e) {
       console.error('初始化回放失败:', e)
       this.setData({
@@ -184,7 +189,7 @@ Page({
    */
   normalizeTimeline(timeline) {
     if (!Array.isArray(timeline)) return []
-    
+
     return timeline.map(item => ({
       time: item.time || item.timestamp || 0,
       productId: item.product_id || item.productId,
@@ -215,7 +220,7 @@ Page({
    * 视频播放结束
    */
   onVideoEnded() {
-    this.setData({ 
+    this.setData({
       isPlaying: false,
       currentTime: this.data.duration,
       progress: 100
@@ -237,7 +242,7 @@ Page({
   onVideoTimeUpdate(e) {
     const { currentTime, duration } = e.detail
     const progress = duration > 0 ? (currentTime / duration) * 100 : 0
-    
+
     this.setData({
       currentTime,
       duration: duration || this.data.duration,
@@ -245,7 +250,7 @@ Page({
       currentTimeText: this.formatTime(currentTime),
       durationText: this.formatTime(duration || this.data.duration)
     })
-    
+
     // 检查商品时间轴 - Requirements 18.3
     this.checkProductTimeline(currentTime)
   },
@@ -315,16 +320,16 @@ Page({
   onProgressChange(e) {
     const progress = e.detail
     const seekTime = (progress / 100) * this.data.duration
-    
+
     this.setData({
       progress,
       currentTime: seekTime,
       currentTimeText: this.formatTime(seekTime)
     })
-    
+
     // 跳转到指定位置
     this.videoContext && this.videoContext.seek(seekTime)
-    
+
     // 检查商品时间轴 - Requirements 18.4
     this.checkProductTimeline(seekTime)
   },
@@ -335,7 +340,7 @@ Page({
   onProgressDrag(e) {
     const progress = e.detail
     const seekTime = (progress / 100) * this.data.duration
-    
+
     this.setData({
       currentTimeText: this.formatTime(seekTime)
     })
@@ -369,7 +374,7 @@ Page({
    */
   selectPlaybackRate(e) {
     const rate = parseFloat(e.currentTarget.dataset.rate)
-    this.setData({ 
+    this.setData({
       playbackRate: rate,
       showRateSelector: false
     })
@@ -381,7 +386,7 @@ Page({
    */
   onVideoTap() {
     this.setData({ showControls: !this.data.showControls })
-    
+
     if (this.data.showControls) {
       this.startControlsTimer()
     } else {
@@ -418,7 +423,7 @@ Page({
    */
   startTimelineCheck() {
     this.clearTimelineCheckTimer()
-    
+
     // 每秒检查一次
     this.timelineCheckTimer = setInterval(() => {
       this.checkProductTimeline(this.data.currentTime)
@@ -441,12 +446,12 @@ Page({
    */
   checkProductTimeline(currentTime) {
     const { productTimeline, productList } = this.data
-    
+
     if (!productTimeline.length || !productList.length) return
-    
+
     // 找到当前时间点应该显示的商品
     let currentProductId = null
-    
+
     for (let i = productTimeline.length - 1; i >= 0; i--) {
       const item = productTimeline[i]
       if (item.time <= currentTime) {
@@ -458,7 +463,7 @@ Page({
         break
       }
     }
-    
+
     // 更新当前商品
     if (currentProductId) {
       const product = productList.find(p => p.id === currentProductId)
@@ -476,12 +481,12 @@ Page({
   seekToProduct(e) {
     const productId = e.currentTarget.dataset.id
     const { productTimeline } = this.data
-    
+
     // 找到该商品的讲解开始时间
     const timelineItem = productTimeline.find(
       item => item.productId === productId && item.action === 'explain_start'
     )
-    
+
     if (timelineItem) {
       this.videoContext && this.videoContext.seek(timelineItem.time)
       this.setData({ showProductList: false })
@@ -544,12 +549,12 @@ Page({
    */
   formatTime(seconds) {
     if (!seconds || seconds <= 0) return '00:00'
-    
+
     seconds = Math.floor(seconds)
     const hours = Math.floor(seconds / 3600)
     const minutes = Math.floor((seconds % 3600) / 60)
     const secs = seconds % 60
-    
+
     if (hours > 0) {
       return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
     }
@@ -581,7 +586,7 @@ Page({
   onShareAppMessage() {
     const { playbackInfo, playbackId } = this.data
     const promoterId = userStore.promoterId || ''
-    
+
     return {
       title: (playbackInfo && playbackInfo.name) || (playbackInfo && playbackInfo.title) || '精彩直播回放',
       path: '/packageLive/pages/playback/index?id=' + playbackId + (promoterId ? '&spread_id=' + promoterId : ''),

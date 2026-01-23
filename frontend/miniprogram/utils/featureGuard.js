@@ -84,16 +84,24 @@ function isFeatureEnabled(feature) {
  * 在页面 onLoad 中调用，如果功能被禁用则自动返回
  * @param {string} pagePath - 当前页面路径
  * @param {Object} options - 配置选项
- * @param {boolean} options.showModal - 是否显示弹窗提示，默认 true
+ * @param {boolean} options.showModal - 是否显示弹窗提示，默认 true（审核模式下始终为 false）
+ * @param {boolean} options.silentRedirect - 审核模式下是否静默重定向，默认 true
  * @param {Function} options.onBlocked - 被阻止时的回调
  * @returns {boolean} - 是否允许访问
  */
 function guardPage(pagePath, options = {}) {
-  const { showModal = true, onBlocked } = options
+  const { showModal = true, silentRedirect = true, onBlocked } = options
   const result = checkPageAccess(pagePath)
   
   if (!result.allowed) {
-    if (showModal) {
+    // 审核模式下：静默重定向到首页，不显示任何提示
+    // 这样审核员不会看到任何与直播/分销相关的内容
+    const inReviewMode = featureSwitchStore.reviewMode
+    
+    if (inReviewMode && silentRedirect) {
+      // 直接重定向到首页，不显示任何弹窗或提示
+      wx.reLaunch({ url: '/pages/index/index' })
+    } else if (showModal) {
       wx.showModal({
         title: '提示',
         content: result.message || '该功能暂未开放',

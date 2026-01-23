@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"live-commerce-tenant/internal/config"
 	"live-commerce-tenant/pkg/database"
 	"live-commerce-tenant/pkg/logger"
 )
@@ -23,13 +24,13 @@ type WechatPayConfig struct {
 
 // AlipayConfig represents Alipay configuration
 type AlipayConfig struct {
-	AppID         string `json:"app_id" db:"app_id"`
-	PrivateKey    string `json:"private_key" db:"private_key"`
-	PublicKey     string `json:"public_key" db:"public_key"`
+	AppID           string `json:"app_id" db:"app_id"`
+	PrivateKey      string `json:"private_key" db:"private_key"`
+	PublicKey       string `json:"public_key" db:"public_key"`
 	AlipayPublicKey string `json:"alipay_public_key" db:"alipay_public_key"`
-	NotifyURL     string `json:"notify_url" db:"notify_url"`
-	ReturnURL     string `json:"return_url" db:"return_url"`
-	Enabled       bool   `json:"enabled" db:"enabled"`
+	NotifyURL       string `json:"notify_url" db:"notify_url"`
+	ReturnURL       string `json:"return_url" db:"return_url"`
+	Enabled         bool   `json:"enabled" db:"enabled"`
 }
 
 // HuifuPayConfig represents Huifu Pay configuration
@@ -55,11 +56,12 @@ type PaymentConfig struct {
 type PaymentConfigService struct {
 	db  *database.PostgresPool
 	log *logger.Logger
+	cfg *config.Config
 }
 
 // NewPaymentConfigService creates a new payment config service
-func NewPaymentConfigService(db *database.PostgresPool, log *logger.Logger) *PaymentConfigService {
-	return &PaymentConfigService{db: db, log: log}
+func NewPaymentConfigService(db *database.PostgresPool, log *logger.Logger, cfg *config.Config) *PaymentConfigService {
+	return &PaymentConfigService{db: db, log: log, cfg: cfg}
 }
 
 // GetConfig returns all payment configurations
@@ -81,6 +83,12 @@ func (s *PaymentConfigService) GetConfig(ctx context.Context, tenantSchema strin
 		&wechat.NotifyURL, &wechat.Enabled,
 	)
 	if err == nil {
+		// 自动生成默认 NotifyURL
+		if wechat.NotifyURL == "" && s.cfg != nil && s.cfg.Server.BaseURL != "" {
+			wechat.NotifyURL = fmt.Sprintf("%s/api/v1/payment/notify", s.cfg.Server.BaseURL)
+			s.log.Info("Using generated WeChat NotifyURL", "url", wechat.NotifyURL)
+		}
+
 		config.Wechat = &wechat
 		s.log.Info("WeChat config loaded", "enabled", wechat.Enabled, "app_id", wechat.AppID)
 	} else {
@@ -100,6 +108,11 @@ func (s *PaymentConfigService) GetConfig(ctx context.Context, tenantSchema strin
 		&alipay.AlipayPublicKey, &alipay.NotifyURL, &alipay.ReturnURL, &alipay.Enabled,
 	)
 	if err == nil {
+		// 自动生成默认 NotifyURL
+		if alipay.NotifyURL == "" && s.cfg != nil && s.cfg.Server.BaseURL != "" {
+			alipay.NotifyURL = fmt.Sprintf("%s/api/v1/alipay/notify", s.cfg.Server.BaseURL)
+		}
+
 		config.Alipay = &alipay
 		s.log.Info("Alipay config loaded", "enabled", alipay.Enabled)
 	} else {
@@ -120,6 +133,11 @@ func (s *PaymentConfigService) GetConfig(ctx context.Context, tenantSchema strin
 		&huifu.PublicKey, &huifu.NotifyURL, &huifu.SubAppID, &huifu.Enabled,
 	)
 	if err == nil {
+		// 自动生成默认 NotifyURL
+		if huifu.NotifyURL == "" && s.cfg != nil && s.cfg.Server.BaseURL != "" {
+			huifu.NotifyURL = fmt.Sprintf("%s/api/v1/huifu/notify", s.cfg.Server.BaseURL)
+		}
+
 		config.Huifu = &huifu
 		s.log.Info("Huifu config loaded", "enabled", huifu.Enabled, "sys_id", huifu.SysID, "huifu_id", huifu.HuifuID, "sub_appid", huifu.SubAppID)
 	} else {
@@ -217,7 +235,6 @@ func (s *PaymentConfigService) UpdateAlipayConfig(ctx context.Context, tenantSch
 
 	return nil
 }
-
 
 // UpdateHuifuConfig updates Huifu Pay configuration
 func (s *PaymentConfigService) UpdateHuifuConfig(ctx context.Context, tenantSchema string, cfg HuifuPayConfig) error {

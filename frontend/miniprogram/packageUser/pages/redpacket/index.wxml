@@ -63,13 +63,25 @@
           icon="gift-o" 
           description="暂无领取记录"
         >
+                  <!-- 直播功能开启时显示“去直播间抢红包”按钮 -->
           <van-button 
+            wx:if="{{enableLive}}"
             type="danger" 
             size="small" 
             round
             bindtap="goToLive"
           >
             去直播间抢红包
+          </van-button>
+          <!-- 直播功能关闭时显示“去购物”按钮 -->
+          <van-button 
+            wx:else
+            type="danger" 
+            size="small" 
+            round
+            bindtap="goToShop"
+          >
+            去购物
           </van-button>
         </custom-empty>
       </view>

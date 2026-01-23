@@ -28,6 +28,30 @@ export interface MerchantAccount {
 }
 
 /**
+ * 汇付天下商户号账户
+ */
+export interface HuifuMerchantAccount {
+  id: string
+  name: string
+  sys_id: string
+  product_id: string
+  huifu_id: string
+  sub_appid: string
+  notify_url?: string
+  weight: number
+  enabled: boolean
+  is_deleted: boolean
+  created_at: string
+  updated_at: string
+  // Expose sensitive data for editing
+  private_key?: string
+  public_key?: string
+  // Flags for UI
+  has_private_key?: boolean
+  has_public_key?: boolean
+}
+
+/**
  * 商户支付统计
  */
 export interface MerchantPaymentStats {
@@ -148,10 +172,35 @@ export interface UpdateRouterConfigRequest {
   max_retry_count?: number
 }
 
+export interface CreateHuifuMerchantRequest {
+  name: string
+  sys_id: string
+  product_id: string
+  huifu_id: string
+  sub_appid: string
+  private_key: string
+  public_key: string
+  notify_url?: string
+  weight?: number
+  enabled?: boolean
+}
+
+export interface UpdateHuifuMerchantRequest {
+  name?: string
+  sys_id?: string
+  product_id?: string
+  huifu_id?: string
+  sub_appid?: string
+  private_key?: string
+  public_key?: string
+  notify_url?: string
+  weight?: number
+}
+
 // ============ Response Types ============
 
 export interface MerchantListResponse {
-  merchants: MerchantAccount[]
+  data: MerchantAccount[]
   total: number
 }
 
@@ -174,6 +223,14 @@ export interface MerchantStatsSummaryResponse {
 export interface TestConnectionResponse {
   success: boolean
   message: string
+}
+
+export interface HuifuMerchantListResponse {
+  data: HuifuMerchantAccount[]
+}
+
+export interface HuifuMerchantResponse {
+  data: HuifuMerchantAccount
 }
 
 // ============ API Functions ============
@@ -263,3 +320,56 @@ export function getMerchantStatsSummary(id: string, days?: number): Promise<Merc
 export function getAllMerchantsStatsSummary(): Promise<{ summaries: MerchantStatsSummary[] }> {
   return request.get('/operator/payment/stats/summary')
 }
+
+// ============ Huifu API Functions ============
+
+/**
+ * 获取汇付商户号列表
+ */
+export function getHuifuMerchantAccounts(): Promise<HuifuMerchantListResponse> {
+  return request.get('/operator/payment/huifu_merchants')
+}
+
+/**
+ * 获取汇付商户号详情
+ */
+export function getHuifuMerchantAccount(id: string): Promise<HuifuMerchantResponse> {
+  return request.get(`/operator/payment/huifu_merchants/${id}`)
+}
+
+/**
+ * 创建汇付商户号
+ */
+export function createHuifuMerchantAccount(data: CreateHuifuMerchantRequest): Promise<HuifuMerchantResponse> {
+  return request.post('/operator/payment/huifu_merchants', data)
+}
+
+/**
+ * 更新汇付商户号
+ */
+export function updateHuifuMerchantAccount(id: string, data: UpdateHuifuMerchantRequest): Promise<HuifuMerchantResponse> {
+  return request.put(`/operator/payment/huifu_merchants/${id}`, data)
+}
+
+/**
+ * 删除汇付商户号
+ */
+export function deleteHuifuMerchantAccount(id: string): Promise<{ code: number; message: string }> {
+  return request.delete(`/operator/payment/huifu_merchants/${id}`)
+}
+
+/**
+ * 启用/禁用汇付商户号
+ */
+export function setHuifuMerchantEnabled(id: string, enabled: boolean): Promise<{ code: number; message: string }> {
+  return request.put(`/operator/payment/huifu_merchants/${id}/enable`, { enabled })
+}
+
+/**
+ * 测试汇付连接
+ */
+export function testHuifuMerchantConnection(id: string): Promise<TestConnectionResponse> {
+  return request.post(`/operator/payment/huifu_merchants/${id}/test`)
+}
+
+
