@@ -117,7 +117,6 @@ func (s *RiskControlService) CheckDailyLimit(ctx context.Context, tenantID, user
 	return false, 0, nil
 }
 
-
 // CheckNightMode checks if the payment is restricted during night hours
 // Requirements 3.1: Implement night mode time control
 // Returns: (allowed bool, reason string, error)
@@ -142,7 +141,7 @@ func (s *RiskControlService) CheckNightMode(ctx context.Context, tenantID string
 
 	// Check if amount exceeds night mode limit
 	if amount > config.NightModeMaxAmount {
-		reason := fmt.Sprintf("夜间时段（%s-%s）单笔支付限额为 %.2f 元", 
+		reason := fmt.Sprintf("夜间时段（%s-%s）单笔支付限额为 %.2f 元",
 			config.NightModeStart, config.NightModeEnd, config.NightModeMaxAmount)
 		s.log.Info("Night mode restriction", "amount", amount, "max_amount", config.NightModeMaxAmount)
 		return false, reason, nil
@@ -177,13 +176,11 @@ func (s *RiskControlService) parseTimeToMinutes(timeStr string) int {
 }
 
 // CheckNewMerchantProtection checks if the merchant is in protection period and amount is within limits
-// Requirements 6.3: Implement new merchant protection
-// Returns: (allowed bool, reason string, error)
-func (s *RiskControlService) CheckNewMerchantProtection(ctx context.Context, tenantID string, merchant *models.WechatMerchantAccount, amount float64) (bool, string, error) {
+// Requirements 6.3: Implement new merchant protection (Universal for Wechat and Huifu)
+func (s *RiskControlService) CheckNewMerchantProtection(ctx context.Context, tenantID string, merchant models.MerchantCommonInfo, amount float64) (bool, string, error) {
 	// Get router configuration
 	config, err := s.configRepo.Get(ctx, tenantID)
 	if err != nil {
-		// If config not found, allow payment (no protection configured)
 		s.log.Debug("Router config not found, skipping new merchant protection check", "tenant_id", tenantID)
 		return true, "", nil
 	}
@@ -200,22 +197,22 @@ func (s *RiskControlService) CheckNewMerchantProtection(ctx context.Context, ten
 
 	// Check single transaction limit
 	if amount > config.NewMerchantMaxAmount {
-		reason := fmt.Sprintf("新商户号养护期（%d天）内单笔限额为 %.2f 元", 
-			config.NewMerchantDays, config.NewMerchantMaxAmount)
-		s.log.Info("New merchant single amount limit exceeded", 
-			"merchant_id", merchant.ID, "amount", amount, "max_amount", config.NewMerchantMaxAmount)
+		reason := fmt.Sprintf("新号（%s）养护期（%d天）内单笔限额 %.2f 元",
+			merchant.GetType(), config.NewMerchantDays, config.NewMerchantMaxAmount)
+		s.log.Info("New merchant single amount limit exceeded",
+			"merchant_id", merchant.GetID(), "channel", merchant.GetType(), "amount", amount, "max_amount", config.NewMerchantMaxAmount)
 		return false, reason, nil
 	}
 
 	// Check daily limit for new merchant
 	today := time.Now().Format("2006-01-02")
-	stats, err := s.statsRepo.GetByMerchantAndDate(ctx, merchant.ID, today)
+	stats, err := s.statsRepo.GetByMerchantAndDate(ctx, merchant.GetID(), today)
 	if err == nil && stats != nil {
 		if stats.SuccessAmount+amount > config.NewMerchantDailyLimit {
-			reason := fmt.Sprintf("新商户号养护期（%d天）内日限额为 %.2f 元，今日已使用 %.2f 元", 
-				config.NewMerchantDays, config.NewMerchantDailyLimit, stats.SuccessAmount)
-			s.log.Info("New merchant daily limit exceeded", 
-				"merchant_id", merchant.ID, "daily_amount", stats.SuccessAmount, "daily_limit", config.NewMerchantDailyLimit)
+			reason := fmt.Sprintf("新号养护期内日限额 %.2f 元，今日已使用 %.2f 元",
+				config.NewMerchantDailyLimit, stats.SuccessAmount)
+			s.log.Info("New merchant daily limit exceeded",
+				"merchant_id", merchant.GetID(), "daily_amount", stats.SuccessAmount, "daily_limit", config.NewMerchantDailyLimit)
 			return false, reason, nil
 		}
 	}
@@ -224,11 +221,11 @@ func (s *RiskControlService) CheckNewMerchantProtection(ctx context.Context, ten
 }
 
 // isNewMerchant checks if a merchant is in the protection period
-func (s *RiskControlService) isNewMerchant(merchant *models.WechatMerchantAccount, protectionDays int) bool {
+func (s *RiskControlService) isNewMerchant(merchant models.MerchantCommonInfo, protectionDays int) bool {
 	if protectionDays <= 0 {
 		return false
 	}
-	return time.Since(merchant.CreatedAt).Hours() < float64(protectionDays*24)
+	return time.Since(merchant.GetCreatedAt()).Hours() < float64(protectionDays*24)
 }
 
 // RecordUserBehavior records user payment behavior

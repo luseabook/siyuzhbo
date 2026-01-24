@@ -59,7 +59,11 @@ func (h *PaymentHandler) CreatePayment(c echo.Context) error {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "OpenID is required, please re-login"})
 	}
 
-	result, err := h.service.CreatePayment(c.Request().Context(), tenantID, req)
+	// 获取客户端 IP
+	clientIP := c.RealIP()
+
+	// 使用具备多商户轮换和自动重试能力的下单链路
+	result, err := h.service.CreatePaymentWithRetry(c.Request().Context(), tenantID, req, clientIP)
 	if err != nil {
 		if err == service.ErrOrderNotFound {
 			return c.JSON(http.StatusNotFound, map[string]string{"error": "Order not found"})
@@ -145,7 +149,7 @@ func (h *PaymentHandler) PaymentNotify(c echo.Context) error {
 // parseXMLToMap parses XML body to a map for signature verification
 func parseXMLToMap(body []byte) map[string]string {
 	result := make(map[string]string)
-	
+
 	// Simple XML parsing for WeChat callback format
 	// WeChat callbacks use a simple <xml><key>value</key></xml> format
 	type xmlItem struct {

@@ -43,7 +43,7 @@ type PaymentRouterConfig struct {
 
 	// 频率控制配置
 	CooldownEnabled   bool `json:"cooldown_enabled" gorm:"default:false"`
-	CooldownSeconds   int  `json:"cooldown_seconds" gorm:"default:60"`    // 同一用户支付冷却时间
+	CooldownSeconds   int  `json:"cooldown_seconds" gorm:"default:60"`     // 同一用户支付冷却时间
 	DailyLimitPerUser int  `json:"daily_limit_per_user" gorm:"default:10"` // 单用户每日支付次数限制
 
 	// 新号养护配置
@@ -52,11 +52,15 @@ type PaymentRouterConfig struct {
 	NewMerchantMaxAmount  float64 `json:"new_merchant_max_amount" gorm:"type:decimal(12,2);default:500"`   // 养护期单笔限额
 	NewMerchantDailyLimit float64 `json:"new_merchant_daily_limit" gorm:"type:decimal(12,2);default:5000"` // 养护期日限额
 
-	// 时间控制配置
+	// 通道启用开关
+	HuifuMultiEnabled  bool `json:"huifu_multi_enabled" gorm:"default:false"`  // 汇付多商户开关
+	WechatMultiEnabled bool `json:"wechat_multi_enabled" gorm:"default:false"` // 微信多商户开关
+
+	// 夜间模式配置
 	NightModeEnabled   bool    `json:"night_mode_enabled" gorm:"default:false"`
-	NightModeStart     string  `json:"night_mode_start" gorm:"type:varchar(5);default:'01:00'"`         // 夜间模式开始时间
-	NightModeEnd       string  `json:"night_mode_end" gorm:"type:varchar(5);default:'05:00'"`           // 夜间模式结束时间
-	NightModeMaxAmount float64 `json:"night_mode_max_amount" gorm:"type:decimal(12,2);default:200"`     // 夜间单笔限额
+	NightModeStart     string  `json:"night_mode_start" gorm:"type:varchar(5);default:'01:00'"`
+	NightModeEnd       string  `json:"night_mode_end" gorm:"type:varchar(5);default:'05:00'"`
+	NightModeMaxAmount float64 `json:"night_mode_max_amount" gorm:"type:decimal(12,2);default:200"`
 
 	MaxRetryCount   int `json:"max_retry_count" gorm:"default:3"`   // 最大重试次数
 	RoundRobinIndex int `json:"round_robin_index" gorm:"default:0"` // 轮询索引
@@ -122,6 +126,9 @@ type UpdateRouterConfigRequest struct {
 	NightModeStart     *string  `json:"night_mode_start,omitempty"`
 	NightModeEnd       *string  `json:"night_mode_end,omitempty"`
 	NightModeMaxAmount *float64 `json:"night_mode_max_amount,omitempty" binding:"omitempty,min=0"`
+
+	HuifuMultiEnabled  *bool `json:"huifu_multi_enabled,omitempty"`
+	WechatMultiEnabled *bool `json:"wechat_multi_enabled,omitempty"`
 
 	MaxRetryCount *int `json:"max_retry_count,omitempty" binding:"omitempty,min=1,max=10"`
 }

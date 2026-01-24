@@ -445,26 +445,36 @@ func (s *PaymentService) CreatePaymentWithRetry(ctx context.Context, tenantID st
 	for attempt := 1; attempt <= maxRetries; attempt++ {
 		s.log.Info("Payment attempt", "attempt", attempt, "max_retries", maxRetries, "excluded_merchants", len(excludedMerchantIDs))
 
-		// Select merchant excluding previously failed ones
-		var merchant *tenantModels.WechatMerchantAccount
-		if len(excludedMerchantIDs) == 0 {
-			merchant, err = s.routerService.SelectMerchant(ctx, tenantID)
-		} else {
-			merchant, err = s.routerService.SelectMerchantExcluding(ctx, tenantID, excludedMerchantIDs)
-		}
-
+		// Select best merchant across all enabled channels (Priority: Huifu > Wechat)
+		merchantInfo, err := s.routerService.SelectBestMerchant(ctx, tenantID, excludedMerchantIDs)
 		if err != nil {
-			s.log.Warn("Failed to select merchant", "attempt", attempt, "error", err)
+			s.log.Warn("Failed to select any available merchant", "attempt", attempt, "error", err)
 			lastError = err
 			retryResults = append(retryResults, PaymentRetryResult{
 				Success:       false,
 				AttemptNumber: attempt,
 				Error:         err.Error(),
 			})
-			break // No more merchants available
+			break // No more merchants available in any pool
 		}
 
-		s.log.Info("Merchant selected for attempt", "attempt", attempt, "merchant_id", merchant.ID, "mch_id", merchant.MchID)
+		// Channel type and specific account
+		channelType := merchantInfo.Type
+		var merchantID string
+		var merchantMchID string
+		var merchantAppID string
+
+		if channelType == "huifu" {
+			merchantID = merchantInfo.HuifuAccount.ID
+			merchantMchID = merchantInfo.HuifuAccount.HuifuID
+			merchantAppID = merchantInfo.HuifuAccount.SubAppID
+		} else {
+			merchantID = merchantInfo.WechatAccount.ID
+			merchantMchID = merchantInfo.WechatAccount.MchID
+			merchantAppID = merchantInfo.WechatAccount.AppID
+		}
+
+		s.log.Info("Merchant selected for attempt", "attempt", attempt, "channel", channelType, "merchant_id", merchantID, "mch_id", merchantMchID, "app_id", merchantAppID)
 
 		// Create payment record
 		paymentRecord := &models.PaymentRecord{
@@ -475,7 +485,7 @@ func (s *PaymentService) CreatePaymentWithRetry(ctx context.Context, tenantID st
 			OriginalAmount: originalAmount,
 			ActualAmount:   actualAmount,
 			RandomCents:    randomCents,
-			PaymentMethod:  models.PaymentMethodWechat,
+			PaymentMethod:  models.PaymentMethodWechat, // Both Huifu and Wechat-Multi show as Wechat in MiniApp
 			Status:         models.PaymentStatusPending,
 			OpenID:         req.OpenID,
 			CreatedAt:      time.Now(),
@@ -488,31 +498,47 @@ func (s *PaymentService) CreatePaymentWithRetry(ctx context.Context, tenantID st
 			continue
 		}
 
-		// Update payment record with merchant account ID
-		if err := s.paymentRepo.UpdateMerchantAccountID(ctx, tenantID, paymentRecord.ID, merchant.ID); err != nil {
+		// Update payment record with merchant account ID and channel
+		if err := s.paymentRepo.UpdateMerchantAccountID(ctx, tenantID, paymentRecord.ID, merchantID); err != nil {
 			s.log.Warn("Failed to update merchant account ID", "error", err)
 		}
 
 		// Attempt payment with selected merchant
-		jsapiParams, err := s.createPaymentWithMerchant(ctx, tenantID, order, paymentRecord, merchant, actualAmount, req.OpenID)
+		var jsapiParams *models.WechatJSAPIPaymentResponse
+		if channelType == "huifu" {
+			// Convert HuifuMerchantAccount to HuifuPayConfig for existing method
+			hConfig := &HuifuPayConfig{
+				SysID:      merchantInfo.HuifuAccount.SysID,
+				ProductID:  merchantInfo.HuifuAccount.ProductID,
+				HuifuID:    merchantInfo.HuifuAccount.HuifuID,
+				PrivateKey: merchantInfo.HuifuAccount.PrivateKey,
+				PublicKey:  merchantInfo.HuifuAccount.PublicKey,
+				NotifyURL:  merchantInfo.HuifuAccount.NotifyURL,
+				SubAppID:   merchantInfo.HuifuAccount.SubAppID,
+			}
+			jsapiParams, err = s.createHuifuPayment(ctx, tenantID, req, hConfig)
+		} else {
+			jsapiParams, err = s.createPaymentWithMerchant(ctx, tenantID, order, paymentRecord, merchantInfo.WechatAccount, actualAmount, req.OpenID)
+		}
+
 		if err != nil {
-			s.log.Warn("Payment attempt failed", "attempt", attempt, "merchant_id", merchant.ID, "error", err)
+			s.log.Warn("Payment attempt failed", "attempt", attempt, "channel", channelType, "merchant_id", merchantID, "error", err)
 
 			// Record failure
 			if s.monitorService != nil {
-				s.monitorService.RecordPaymentResult(ctx, tenantID, merchant.ID, false, err.Error(), actualAmount)
+				s.monitorService.RecordPaymentResult(ctx, tenantID, merchantID, false, err.Error(), actualAmount)
 			}
 
 			// Update payment record as failed
 			s.paymentRepo.UpdatePaymentFailed(ctx, tenantID, paymentRecord.ID, err.Error())
 
 			// Add to excluded list for next retry
-			excludedMerchantIDs = append(excludedMerchantIDs, merchant.ID)
+			excludedMerchantIDs = append(excludedMerchantIDs, merchantID)
 			lastError = err
 
 			retryResults = append(retryResults, PaymentRetryResult{
 				Success:       false,
-				MerchantID:    merchant.ID,
+				MerchantID:    merchantID,
 				AttemptNumber: attempt,
 				Error:         err.Error(),
 			})
@@ -521,11 +547,11 @@ func (s *PaymentService) CreatePaymentWithRetry(ctx context.Context, tenantID st
 		}
 
 		// Success!
-		s.log.Info("Payment succeeded", "attempt", attempt, "merchant_id", merchant.ID, "payment_id", paymentRecord.ID)
+		s.log.Info("Payment succeeded", "attempt", attempt, "merchant_id", merchantID, "payment_id", paymentRecord.ID)
 
 		// Record success
 		if s.monitorService != nil {
-			s.monitorService.RecordPaymentResult(ctx, tenantID, merchant.ID, true, "", actualAmount)
+			s.monitorService.RecordPaymentResult(ctx, tenantID, merchantID, true, "", actualAmount)
 		}
 
 		// Record user payment behavior
@@ -536,7 +562,7 @@ func (s *PaymentService) CreatePaymentWithRetry(ctx context.Context, tenantID st
 		retryResults = append(retryResults, PaymentRetryResult{
 			Success:       true,
 			JSAPIParams:   jsapiParams,
-			MerchantID:    merchant.ID,
+			MerchantID:    merchantID,
 			AttemptNumber: attempt,
 		})
 

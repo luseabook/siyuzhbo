@@ -1058,17 +1058,38 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 	merchantAccountRepo, err := repository.NewMerchantAccountRepository(db, encryptionKey)
 	if err != nil {
 		log.Error("Failed to create merchant account repository", "error", err)
-		// Continue without merchant management - it will be nil
 	}
+
+	// Huifu Merchant account management
+	huifuMerchantRepo, err := repository.NewHuifuMerchantAccountRepository(db, encryptionKey)
+	if err != nil {
+		log.Error("Failed to create huifu merchant account repository", "error", err)
+	}
+
+	var merchantAccountService *service.MerchantAccountService
+	var huifuMerchantAccountService *service.HuifuMerchantAccountService
+	var paymentRouterService *service.PaymentRouterService
+	var merchantMonitorService *service.MerchantMonitorService
 	var merchantHandler *handler.MerchantHandler
+	var huifuMerchantHandler *handler.HuifuMerchantHandler
+
 	if merchantAccountRepo != nil {
 		merchantAuditService := service.NewMerchantAuditService(db, log)
-		merchantAccountService := service.NewMerchantAccountService(merchantAccountRepo, merchantAuditService, log)
+		merchantAccountService = service.NewMerchantAccountService(merchantAccountRepo, merchantAuditService, log)
 		routerConfigRepo := repository.NewPaymentRouterConfigRepository(db)
 		merchantStatsRepo := repository.NewMerchantPaymentStatsRepository(db)
-		paymentRouterService := service.NewPaymentRouterService(merchantAccountService, routerConfigRepo, merchantStatsRepo, log)
-		merchantMonitorService := service.NewMerchantMonitorService(merchantStatsRepo, merchantAccountService, routerConfigRepo, merchantAuditService, log)
+
+		if huifuMerchantRepo != nil {
+			huifuMerchantAccountService = service.NewHuifuMerchantAccountService(huifuMerchantRepo, merchantAuditService, log)
+		}
+
+		paymentRouterService = service.NewPaymentRouterService(merchantAccountService, huifuMerchantAccountService, routerConfigRepo, merchantStatsRepo, log)
+		merchantMonitorService = service.NewMerchantMonitorService(merchantStatsRepo, merchantAccountService, routerConfigRepo, merchantAuditService, log)
 		merchantHandler = handler.NewMerchantHandler(merchantAccountService, paymentRouterService, merchantMonitorService)
+
+		if huifuMerchantAccountService != nil {
+			huifuMerchantHandler = handler.NewHuifuMerchantHandler(huifuMerchantAccountService)
+		}
 	}
 
 	// Merchant account management routes (only if merchantHandler is initialized)
@@ -1090,24 +1111,8 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 		paymentConfig.GET("/stats/summary", merchantHandler.GetStatsSummary) // Get stats summary (6.4)
 	}
 
-	// Huifu Merchant account management
-	huifuMerchantRepo, err := repository.NewHuifuMerchantAccountRepository(db, encryptionKey)
-	if err != nil {
-		log.Error("Failed to create huifu merchant account repository", "error", err)
-	}
-	var huifuMerchantHandler *handler.HuifuMerchantHandler
-	if huifuMerchantRepo != nil {
-		huifuMerchantService := service.NewHuifuMerchantAccountService(huifuMerchantRepo, nil, log)
-		huifuMerchantHandler = handler.NewHuifuMerchantHandler(huifuMerchantService)
-	}
-
+	// Register Huifu Merchant routes
 	if huifuMerchantHandler != nil {
-		paymentConfig.GET("/huifu_merchants", huifuMerchantHandler.List)
-		paymentConfig.POST("/huifu_merchants", huifuMerchantHandler.Create)
-		paymentConfig.GET("/huifu_merchants/:id", huifuMerchantHandler.GetByID)
-		paymentConfig.PUT("/huifu_merchants/:id", huifuMerchantHandler.Update)
-		paymentConfig.DELETE("/huifu_merchants/:id", huifuMerchantHandler.Delete)
-		paymentConfig.PUT("/huifu_merchants/:id/enable", huifuMerchantHandler.SetEnabled)
 		paymentConfig.POST("/huifu_merchants/:id/test", huifuMerchantHandler.TestConnection)
 
 	}

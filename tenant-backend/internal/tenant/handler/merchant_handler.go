@@ -552,6 +552,8 @@ func (h *MerchantHandler) GetRouterConfig(c echo.Context) error {
 			"night_mode_start":         config.NightModeStart,
 			"night_mode_end":           config.NightModeEnd,
 			"night_mode_max_amount":    config.NightModeMaxAmount,
+			"huifu_multi_enabled":      config.HuifuMultiEnabled,
+			"wechat_multi_enabled":     config.WechatMultiEnabled,
 			"max_retry_count":          config.MaxRetryCount,
 		},
 	})
@@ -613,6 +615,8 @@ func (h *MerchantHandler) UpdateRouterConfig(c echo.Context) error {
 			"night_mode_start":         config.NightModeStart,
 			"night_mode_end":           config.NightModeEnd,
 			"night_mode_max_amount":    config.NightModeMaxAmount,
+			"huifu_multi_enabled":      config.HuifuMultiEnabled,
+			"wechat_multi_enabled":     config.WechatMultiEnabled,
 			"max_retry_count":          config.MaxRetryCount,
 		},
 	})

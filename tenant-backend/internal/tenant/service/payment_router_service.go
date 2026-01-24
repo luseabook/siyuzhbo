@@ -22,27 +22,30 @@ var (
 // PaymentRouterService handles merchant selection and routing
 // Requirements 2.1-2.4: Payment routing with multiple selection strategies
 type PaymentRouterService struct {
-	merchantService *MerchantAccountService
-	configRepo      *repository.PaymentRouterConfigRepository
-	statsRepo       *repository.MerchantPaymentStatsRepository
-	log             *logger.Logger
-	rng             *rand.Rand
-	mu              sync.Mutex // Protects round-robin index
+	merchantService      *MerchantAccountService
+	huifuMerchantService *HuifuMerchantAccountService
+	configRepo           *repository.PaymentRouterConfigRepository
+	statsRepo            *repository.MerchantPaymentStatsRepository
+	log                  *logger.Logger
+	rng                  *rand.Rand
+	mu                   sync.Mutex // Protects round-robin index
 }
 
 // NewPaymentRouterService creates a new PaymentRouterService
 func NewPaymentRouterService(
 	merchantService *MerchantAccountService,
+	huifuMerchantService *HuifuMerchantAccountService,
 	configRepo *repository.PaymentRouterConfigRepository,
 	statsRepo *repository.MerchantPaymentStatsRepository,
 	log *logger.Logger,
 ) *PaymentRouterService {
 	return &PaymentRouterService{
-		merchantService: merchantService,
-		configRepo:      configRepo,
-		statsRepo:       statsRepo,
-		log:             log,
-		rng:             rand.New(rand.NewSource(time.Now().UnixNano())),
+		merchantService:      merchantService,
+		huifuMerchantService: huifuMerchantService,
+		configRepo:           configRepo,
+		statsRepo:            statsRepo,
+		log:                  log,
+		rng:                  rand.New(rand.NewSource(time.Now().UnixNano())),
 	}
 }
 
@@ -82,6 +85,143 @@ func (s *PaymentRouterService) SelectMerchant(ctx context.Context, tenantID stri
 		s.log.Warn("Invalid selection strategy, defaulting to random", "strategy", config.SelectionStrategy)
 		return s.selectRandom(ctx, tenantID, merchants)
 	}
+}
+
+// SelectHuifuMerchant selects a Huifu merchant account based on the configured strategy
+func (s *PaymentRouterService) SelectHuifuMerchant(ctx context.Context, tenantID string) (*models.HuifuMerchantAccount, error) {
+	if s.huifuMerchantService == nil {
+		return nil, errors.New("huifu merchant service not configured")
+	}
+
+	// Get router configuration
+	config, err := s.GetConfig(ctx, tenantID)
+	if err != nil {
+		s.log.Warn("Failed to get router config, using default random strategy", "error", err)
+		return s.selectHuifuRandom(ctx, tenantID, nil)
+	}
+
+	// Get available huifu merchants
+	merchants, err := s.huifuMerchantService.List(ctx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+
+	// Filter enabled ones
+	var available []*models.HuifuMerchantAccount
+	for _, m := range merchants {
+		if m.Enabled && !m.IsDeleted {
+			available = append(available, m)
+		}
+	}
+
+	if len(available) == 0 {
+		return nil, ErrNoAvailableMerchantForRouting
+	}
+
+	// Select based on strategy (Use similar logic as WeChat but for Huifu)
+	switch config.SelectionStrategy {
+	case models.SelectionStrategyRandom:
+		return s.selectHuifuRandom(ctx, tenantID, available)
+	default:
+		// For now simple random, can be extended to weighted/smart
+		return s.selectHuifuRandom(ctx, tenantID, available)
+	}
+}
+
+// SelectHuifuMerchantExcluding selects a Huifu merchant excluding specified IDs
+func (s *PaymentRouterService) SelectHuifuMerchantExcluding(ctx context.Context, tenantID string, excludeIDs []string) (*models.HuifuMerchantAccount, error) {
+	if s.huifuMerchantService == nil {
+		return nil, errors.New("huifu merchant service not configured")
+	}
+
+	merchants, err := s.huifuMerchantService.List(ctx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+
+	excludeSet := make(map[string]bool)
+	for _, id := range excludeIDs {
+		excludeSet[id] = true
+	}
+
+	var filtered []*models.HuifuMerchantAccount
+	for _, m := range merchants {
+		if m.Enabled && !m.IsDeleted && !excludeSet[m.ID] {
+			filtered = append(filtered, m)
+		}
+	}
+
+	if len(filtered) == 0 {
+		return nil, ErrNoAvailableMerchantForRouting
+	}
+
+	return s.selectHuifuRandom(ctx, tenantID, filtered)
+}
+
+// MerchantInfo represents either a WeChat or Huifu merchant
+type MerchantInfo struct {
+	Type          string // "wechat" or "huifu"
+	WechatAccount *models.WechatMerchantAccount
+	HuifuAccount  *models.HuifuMerchantAccount
+}
+
+// SelectBestMerchant selects the best merchant account across all channels
+// Priority: Huifu (if enabled) > WeChat (if enabled)
+func (s *PaymentRouterService) SelectBestMerchant(ctx context.Context, tenantID string, excludedIDs []string) (*MerchantInfo, error) {
+	config, err := s.GetConfig(ctx, tenantID)
+	if err != nil {
+		// If no config, try fallback to wechat
+		m, err := s.SelectMerchantExcluding(ctx, tenantID, excludedIDs)
+		if err == nil {
+			return &MerchantInfo{Type: "wechat", WechatAccount: m}, nil
+		}
+		return nil, err
+	}
+
+	// Priority 1: Huifu Multi-merchant
+	if config.HuifuMultiEnabled && s.huifuMerchantService != nil {
+		m, err := s.SelectHuifuMerchantExcluding(ctx, tenantID, excludedIDs)
+		if err == nil {
+			return &MerchantInfo{Type: "huifu", HuifuAccount: m}, nil
+		}
+		s.log.Warn("Huifu multi-merchant selected but no available merchant", "tenant_id", tenantID, "error", err)
+	}
+
+	// Priority 2: WeChat Multi-merchant
+	if config.WechatMultiEnabled && s.merchantService != nil {
+		m, err := s.SelectMerchantExcluding(ctx, tenantID, excludedIDs)
+		if err == nil {
+			return &MerchantInfo{Type: "wechat", WechatAccount: m}, nil
+		}
+		s.log.Warn("WeChat multi-merchant selected but no available merchant", "tenant_id", tenantID, "error", err)
+	}
+
+	return nil, ErrNoAvailableMerchantForRouting
+}
+
+// selectHuifuRandom implements random selection for Huifu
+func (s *PaymentRouterService) selectHuifuRandom(ctx context.Context, tenantID string, merchants []*models.HuifuMerchantAccount) (*models.HuifuMerchantAccount, error) {
+	if merchants == nil {
+		all, err := s.huifuMerchantService.List(ctx, tenantID)
+		if err != nil {
+			return nil, err
+		}
+		for _, m := range all {
+			if m.Enabled && !m.IsDeleted {
+				merchants = append(merchants, m)
+			}
+		}
+	}
+
+	if len(merchants) == 0 {
+		return nil, ErrNoAvailableMerchantForRouting
+	}
+
+	s.mu.Lock()
+	idx := s.rng.Intn(len(merchants))
+	s.mu.Unlock()
+
+	return merchants[idx], nil
 }
 
 // SelectMerchantExcluding selects a merchant excluding specified IDs (for retry)
@@ -137,7 +277,6 @@ func (s *PaymentRouterService) selectRandom(ctx context.Context, tenantID string
 	s.log.Debug("Random selection", "merchant_id", selected.ID, "mch_id", selected.MchID)
 	return selected, nil
 }
-
 
 // selectWeighted implements weighted random selection strategy
 // Requirements 2.2: Support weighted random selection strategy
@@ -300,7 +439,6 @@ func (s *PaymentRouterService) GetAvailableMerchants(ctx context.Context, tenant
 	return s.merchantService.ListEnabled(ctx, tenantID)
 }
 
-
 // GetConfig gets the router configuration for a tenant
 // Requirements 2.4: Get routing configuration
 func (s *PaymentRouterService) GetConfig(ctx context.Context, tenantID string) (*models.PaymentRouterConfig, error) {
@@ -328,7 +466,7 @@ func (s *PaymentRouterService) UpdateConfig(ctx context.Context, tenantID string
 		}
 	}
 
-	// Apply updates
+	// Apply updates incrementally to prevent overwriting other fields
 	if req.SelectionStrategy != nil {
 		config.SelectionStrategy = *req.SelectionStrategy
 	}
@@ -344,6 +482,8 @@ func (s *PaymentRouterService) UpdateConfig(ctx context.Context, tenantID string
 	if req.RandomAmountMode != nil {
 		config.RandomAmountMode = *req.RandomAmountMode
 	}
+
+	// Risk control updates
 	if req.AutoDisableEnabled != nil {
 		config.AutoDisableEnabled = *req.AutoDisableEnabled
 	}
@@ -359,6 +499,8 @@ func (s *PaymentRouterService) UpdateConfig(ctx context.Context, tenantID string
 	if req.DailyLimitPerUser != nil {
 		config.DailyLimitPerUser = *req.DailyLimitPerUser
 	}
+
+	// New merchant protection updates
 	if req.NewMerchantProtection != nil {
 		config.NewMerchantProtection = *req.NewMerchantProtection
 	}
@@ -371,6 +513,8 @@ func (s *PaymentRouterService) UpdateConfig(ctx context.Context, tenantID string
 	if req.NewMerchantDailyLimit != nil {
 		config.NewMerchantDailyLimit = *req.NewMerchantDailyLimit
 	}
+
+	// Night mode updates
 	if req.NightModeEnabled != nil {
 		config.NightModeEnabled = *req.NightModeEnabled
 	}
@@ -383,6 +527,15 @@ func (s *PaymentRouterService) UpdateConfig(ctx context.Context, tenantID string
 	if req.NightModeMaxAmount != nil {
 		config.NightModeMaxAmount = *req.NightModeMaxAmount
 	}
+
+	// Multi-merchant toggles
+	if req.HuifuMultiEnabled != nil {
+		config.HuifuMultiEnabled = *req.HuifuMultiEnabled
+	}
+	if req.WechatMultiEnabled != nil {
+		config.WechatMultiEnabled = *req.WechatMultiEnabled
+	}
+
 	if req.MaxRetryCount != nil {
 		config.MaxRetryCount = *req.MaxRetryCount
 	}
