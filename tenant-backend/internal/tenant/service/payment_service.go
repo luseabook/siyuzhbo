@@ -464,6 +464,12 @@ func (s *PaymentService) CreatePaymentWithRetry(ctx context.Context, tenantID st
 			actualAmount = result.ActualAmount
 			randomCents = result.RandomCents
 			s.log.Info("Random amount applied", "original", originalAmount, "actual", actualAmount, "random_cents", randomCents)
+
+			// Requirements 7.3: Update order actual pay amount immediately to keep frontend consistent
+			if err := s.orderRepo.UpdateOrderAmount(ctx, tenantID, order.ID, actualAmount); err != nil {
+				s.log.Error("Failed to update order amount", "error", err)
+				// Continue payment process even if update fails, but log error
+			}
 		}
 	}
 

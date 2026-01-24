@@ -90,7 +90,6 @@ func (r *OrderRepository) CreateItem(ctx context.Context, tenantID string, item 
 	return err
 }
 
-
 // GetByID gets an order by ID with items
 func (r *OrderRepository) GetByID(ctx context.Context, tenantID, id string) (*models.Order, error) {
 	schema := getSchemaName(tenantID)
@@ -210,6 +209,20 @@ func (r *OrderRepository) UpdatePayment(ctx context.Context, tenantID, id string
 	return err
 }
 
+// UpdateOrderAmount updates the order amount (e.g. after random discount application)
+// This does NOT change the order status
+func (r *OrderRepository) UpdateOrderAmount(ctx context.Context, tenantID, id string, amount float64) error {
+	schema := getSchemaName(tenantID)
+	now := time.Now()
+	query := fmt.Sprintf(`
+		UPDATE %s.orders 
+		SET paid_amount = $1, updated_at = $2
+		WHERE id = $3 AND status = $4
+	`, schema)
+	_, err := r.db.Pool().Exec(ctx, query, amount, now, id, models.OrderStatusPending)
+	return err
+}
+
 // UpdateShipping updates order shipping info
 // Requirements 10.4: Ship order with logistics info
 func (r *OrderRepository) UpdateShipping(ctx context.Context, tenantID, id string, expressCompany, expressNo string, shipTime *time.Time) error {
@@ -262,7 +275,6 @@ func (r *OrderRepository) Complete(ctx context.Context, tenantID, id string) err
 	_, err := r.db.Pool().Exec(ctx, query, models.OrderStatusCompleted, now, now, id)
 	return err
 }
-
 
 // List lists orders with pagination and filtering
 // Requirements 10.1, 10.2: Filter and search orders
@@ -529,7 +541,6 @@ func (r *OrderRepository) GetStatusLogs(ctx context.Context, tenantID, orderID s
 	return logs, nil
 }
 
-
 // CreateStockLock creates a stock lock
 func (r *OrderRepository) CreateStockLock(ctx context.Context, tenantID string, lock *models.StockLock) error {
 	schema := getSchemaName(tenantID)
@@ -739,7 +750,6 @@ func (r *OrderRepository) GetOrdersForExport(ctx context.Context, tenantID strin
 	return orders, nil
 }
 
-
 // CreateShipment creates a shipment record
 // Requirements 10.6: Support split shipping
 func (r *OrderRepository) CreateShipment(ctx context.Context, tenantID string, shipment *models.OrderShipment) error {
@@ -919,11 +929,10 @@ func (r *OrderRepository) GetPendingShipmentOrders(ctx context.Context, tenantID
 	return orders, nil
 }
 
-
 // GetUserOrderCounts gets order counts by status for a user
 func (r *OrderRepository) GetUserOrderCounts(ctx context.Context, tenantID, memberID string) (map[string]int, error) {
 	schema := getSchemaName(tenantID)
-	
+
 	// Check if is_deleted column exists
 	checkQuery := fmt.Sprintf(`
 		SELECT EXISTS (
@@ -933,7 +942,7 @@ func (r *OrderRepository) GetUserOrderCounts(ctx context.Context, tenantID, memb
 	`, schema)
 	var hasDeletedColumn bool
 	r.db.Pool().QueryRow(ctx, checkQuery).Scan(&hasDeletedColumn)
-	
+
 	// Build query based on column existence
 	var query string
 	if hasDeletedColumn {
