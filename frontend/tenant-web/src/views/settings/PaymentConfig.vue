@@ -9,8 +9,8 @@
       </template>
 
       <el-tabs v-model="activeTab" class="payment-tabs">
-        <!-- 多商户微信支付 Tab -->
-        <el-tab-pane label="微信支付（多商户）" name="wechat-multi">
+        <!-- 微信支付（多商户） Tab -->
+        <el-tab-pane label="微信支付" name="wechat-multi">
           <!-- 商户号列表 -->
           <MerchantAccountList
             :merchants="merchantsWithStats"
@@ -50,118 +50,9 @@
           />
         </el-tab-pane>
 
-        <!-- Alipay Tab -->
-        <el-tab-pane label="支付宝" name="alipay">
-          <el-form
-            ref="alipayFormRef"
-            :model="alipayForm"
-            :rules="alipayRules"
-            label-width="140px"
-            class="config-form"
-          >
-            <el-form-item label="启用支付宝">
-              <el-switch v-model="alipayForm.enabled" />
-              <span class="form-tip inline-tip">开启后用户可使用支付宝支付</span>
-            </el-form-item>
-
-            <template v-if="alipayForm.enabled">
-              <el-divider content-position="left">基本配置</el-divider>
-
-              <el-form-item label="AppID" prop="app_id">
-                <el-input v-model="alipayForm.app_id" placeholder="请输入支付宝应用AppID" maxlength="50" />
-                <div class="form-tip">支付宝开放平台创建的应用AppID</div>
-              </el-form-item>
-
-              <el-form-item label="签名类型" prop="sign_type">
-                <el-radio-group v-model="alipayForm.sign_type">
-                  <el-radio value="RSA2">RSA2（推荐）</el-radio>
-                  <el-radio value="RSA">RSA</el-radio>
-                </el-radio-group>
-              </el-form-item>
-
-              <el-form-item label="应用私钥" prop="private_key">
-                <el-input v-model="alipayForm.private_key" type="textarea" :rows="4" placeholder="请输入应用私钥" />
-              </el-form-item>
-
-              <el-form-item label="支付宝公钥" prop="alipay_public_key">
-                <el-input v-model="alipayForm.alipay_public_key" type="textarea" :rows="4" placeholder="请输入支付宝公钥" />
-              </el-form-item>
-
-              <el-divider content-position="left">回调配置</el-divider>
-
-              <el-form-item label="支付回调地址">
-                <el-input v-model="alipayForm.notify_url" placeholder="请输入支付结果回调地址" maxlength="200" />
-              </el-form-item>
-
-              <el-form-item label="支付跳转地址">
-                <el-input v-model="alipayForm.return_url" placeholder="请输入支付完成跳转地址" maxlength="200" />
-              </el-form-item>
-
-              <el-form-item>
-                <el-button @click="handleTestAlipay" :loading="testingAlipay">测试连接</el-button>
-              </el-form-item>
-            </template>
-          </el-form>
-        </el-tab-pane>
-
-        <!-- Huifu Tab -->
-        <el-tab-pane label="汇付天下" name="huifu">
-          <el-form
-            ref="huifuFormRef"
-            :model="huifuForm"
-            :rules="huifuRules"
-            label-width="140px"
-            class="config-form"
-          >
-            <el-form-item label="启用汇付天下">
-              <el-switch v-model="huifuForm.enabled" />
-              <span class="form-tip inline-tip">开启后优先使用汇付天下支付</span>
-            </el-form-item>
-
-            <template v-if="huifuForm.enabled">
-              <el-divider content-position="left">商户配置</el-divider>
-
-              <el-form-item label="系统号" prop="sys_id">
-                <el-input v-model="huifuForm.sys_id" placeholder="请输入系统号" maxlength="100" />
-              </el-form-item>
-
-              <el-form-item label="产品号" prop="product_id">
-                <el-input v-model="huifuForm.product_id" placeholder="请输入产品号" maxlength="100" />
-              </el-form-item>
-
-              <el-form-item label="商户号" prop="huifu_id">
-                <el-input v-model="huifuForm.huifu_id" placeholder="请输入商户号" maxlength="100" />
-              </el-form-item>
-
-              <el-form-item label="小程序AppID" prop="sub_appid">
-                <el-input v-model="huifuForm.sub_appid" placeholder="请输入微信小程序AppID" maxlength="100" />
-              </el-form-item>
-
-              <el-divider content-position="left">密钥配置</el-divider>
-
-              <el-form-item label="商户私钥" prop="private_key">
-                <el-input v-model="huifuForm.private_key" type="textarea" :rows="4" placeholder="请输入商户私钥" />
-              </el-form-item>
-
-              <el-form-item label="汇付公钥" prop="public_key">
-                <el-input v-model="huifuForm.public_key" type="textarea" :rows="4" placeholder="请输入汇付公钥" />
-              </el-form-item>
-
-              <el-divider content-position="left">回调配置</el-divider>
-
-              <el-form-item label="异步通知地址">
-                <el-input v-model="huifuForm.notify_url" placeholder="请输入支付结果异步通知地址" maxlength="500" />
-              </el-form-item>
-
-              <el-form-item>
-                <el-button @click="handleTestHuifu" :loading="testingHuifu">测试连接</el-button>
-              </el-form-item>
-            </template>
-          </el-form>
-        </el-tab-pane>
-
         <!-- 汇付天下（多商户） Tab -->
-        <el-tab-pane label="汇付天下（多商户）" name="huifu-multi">
+        <el-tab-pane label="汇付天下" name="huifu-multi">
+          <!-- 汇付商户号列表 -->
           <HuifuMerchantList
             :merchants="huifuMerchants"
             :loading="huifuMerchantsLoading"
@@ -170,6 +61,31 @@
             @delete="handleDeleteHuifuMerchant"
             @toggle-enabled="handleToggleHuifuMerchantEnabled"
             @test="handleTestHuifuMerchant"
+          />
+
+          <el-divider />
+
+          <!-- 路由策略配置 -->
+          <PaymentRouterConfig
+            :config="routerConfig"
+            :merchants="[]"
+            @update="handleRouterConfigUpdate"
+          />
+
+          <el-divider />
+
+          <!-- 随机金额配置 -->
+          <RandomAmountConfig
+            :config="routerConfig"
+            @update="handleRouterConfigUpdate"
+          />
+
+          <el-divider />
+
+          <!-- 风控配置 -->
+          <RiskControlConfig
+            :config="routerConfig"
+            @update="handleRouterConfigUpdate"
           />
         </el-tab-pane>
       </el-tabs>
@@ -217,15 +133,6 @@ import RandomAmountConfig from '@/components/settings/RandomAmountConfig.vue'
 import RiskControlConfig from '@/components/settings/RiskControlConfig.vue'
 
 import {
-  getPaymentConfig,
-  updatePaymentConfig,
-  testAlipayConnection,
-  updateHuifuConfig,
-  testHuifuConnection,
-  type AlipayConfig,
-  type HuifuPayConfig
-} from '@/api/paymentConfig'
-import {
   getMerchantAccounts,
   createMerchantAccount,
   updateMerchantAccount,
@@ -261,8 +168,6 @@ const alipayFormRef = ref<FormInstance>()
 const huifuFormRef = ref<FormInstance>()
 const loading = ref(false)
 const saving = ref(false)
-const testingAlipay = ref(false)
-const testingHuifu = ref(false)
 const activeTab = ref('wechat-multi')
 
 // 多商户相关状态
@@ -293,61 +198,7 @@ const merchantsWithStats = computed<MerchantWithStats[]>(() => {
   }))
 })
 
-// Alipay form
-const alipayForm = reactive<Partial<AlipayConfig>>({
-  enabled: false,
-  app_id: '',
-  private_key: '',
-  alipay_public_key: '',
-  notify_url: '',
-  return_url: '',
-  sign_type: 'RSA2'
-})
-
-// Huifu form
-const huifuForm = reactive<Partial<HuifuPayConfig>>({
-  enabled: false,
-  sys_id: '',
-  product_id: '',
-  huifu_id: '',
-  private_key: '',
-  public_key: '',
-  notify_url: '',
-  sub_appid: ''
-})
-
-// Validation rules
-const alipayRules: FormRules = {
-  app_id: [{ required: true, message: '请输入AppID', trigger: 'blur' }],
-  private_key: [{ required: true, message: '请输入应用私钥', trigger: 'blur' }],
-  alipay_public_key: [{ required: true, message: '请输入支付宝公钥', trigger: 'blur' }],
-  sign_type: [{ required: true, message: '请选择签名类型', trigger: 'change' }]
-}
-
-const huifuRules: FormRules = {
-  sys_id: [{ required: true, message: '请输入系统号', trigger: 'blur' }],
-  product_id: [{ required: true, message: '请输入产品号', trigger: 'blur' }],
-  huifu_id: [{ required: true, message: '请输入商户号', trigger: 'blur' }],
-  private_key: [{ required: true, message: '请输入商户私钥', trigger: 'blur' }],
-  sub_appid: [{ required: true, message: '请输入小程序AppID', trigger: 'blur' }]
-}
-
 // ============ 加载数据 ============
-async function loadConfig() {
-  loading.value = true
-  try {
-    const res = await getPaymentConfig()
-    if (res.config) {
-      if (res.config.alipay) Object.assign(alipayForm, res.config.alipay)
-      if (res.config.huifu) Object.assign(huifuForm, res.config.huifu)
-    }
-  } catch (error) {
-    console.error('Failed to load payment config:', error)
-  } finally {
-    loading.value = false
-  }
-}
-
 async function loadMerchants() {
   merchantsLoading.value = true
   try {
@@ -532,62 +383,28 @@ async function handleHuifuMerchantFormSubmit(data: CreateHuifuMerchantRequest | 
 
 // ============ 路由配置操作 ============
 async function handleRouterConfigUpdate(config: Partial<RouterConfigType>) {
+  // 先更新本地状态
   Object.assign(routerConfig.value, config)
+  // 立即保存到后端
+  try {
+    const res = await updateRouterConfig(routerConfig.value)
+    // 用后端返回的最新配置更新本地状态，确保数据一致性
+    if (res.config) {
+      routerConfig.value = res.config
+    }
+    // 不显示成功提示，避免频繁弹窗
+  } catch (error) {
+    console.error('Failed to save router config:', error)
+    ElMessage.error('保存配置失败')
+    // 重新加载配置
+    await loadRouterConfig()
+  }
 }
 
 // ============ 保存配置 ============
 async function handleSave() {
-  // 验证支付宝表单
-  if (alipayForm.enabled && alipayFormRef.value) {
-    try {
-      await alipayFormRef.value.validate()
-    } catch {
-      activeTab.value = 'alipay'
-      ElMessage.warning('请检查支付宝配置')
-      return
-    }
-  }
-
-  // 验证汇付表单
-  if (huifuForm.enabled && huifuFormRef.value) {
-    try {
-      await huifuFormRef.value.validate()
-    } catch {
-      activeTab.value = 'huifu'
-      ElMessage.warning('请检查汇付天下配置')
-      return
-    }
-  }
-
   saving.value = true
   try {
-    // 保存支付宝配置
-    await updatePaymentConfig({
-      alipay: {
-        enabled: alipayForm.enabled,
-        app_id: alipayForm.app_id,
-        private_key: alipayForm.private_key,
-        alipay_public_key: alipayForm.alipay_public_key,
-        notify_url: alipayForm.notify_url,
-        return_url: alipayForm.return_url,
-        sign_type: alipayForm.sign_type
-      }
-    })
-
-    // 保存汇付配置
-    if (huifuForm.enabled || huifuForm.sys_id) {
-      await updateHuifuConfig({
-        enabled: huifuForm.enabled,
-        sys_id: huifuForm.sys_id,
-        product_id: huifuForm.product_id,
-        huifu_id: huifuForm.huifu_id,
-        private_key: huifuForm.private_key,
-        public_key: huifuForm.public_key,
-        notify_url: huifuForm.notify_url,
-        sub_appid: huifuForm.sub_appid
-      })
-    }
-
     // 保存路由配置
     if (Object.keys(routerConfig.value).length > 0) {
       await updateRouterConfig(routerConfig.value)
@@ -599,47 +416,6 @@ async function handleSave() {
     ElMessage.error('保存失败，请稍后重试')
   } finally {
     saving.value = false
-  }
-}
-
-// ============ 测试连接 ============
-async function handleTestAlipay() {
-  if (!alipayForm.app_id || !alipayForm.private_key || !alipayForm.alipay_public_key) {
-    ElMessage.warning('请先填写支付宝基本配置')
-    return
-  }
-  testingAlipay.value = true
-  try {
-    const res = await testAlipayConnection()
-    if (res.success) {
-      ElMessage.success('支付宝连接测试成功')
-    } else {
-      ElMessage.error(res.message || '连接测试失败')
-    }
-  } catch (error) {
-    ElMessage.error('连接测试失败')
-  } finally {
-    testingAlipay.value = false
-  }
-}
-
-async function handleTestHuifu() {
-  if (!huifuForm.sys_id || !huifuForm.huifu_id || !huifuForm.private_key) {
-    ElMessage.warning('请先填写汇付天下基本配置')
-    return
-  }
-  testingHuifu.value = true
-  try {
-    const res = await testHuifuConnection()
-    if (res.success) {
-      ElMessage.success('汇付天下连接测试成功')
-    } else {
-      ElMessage.error(res.message || '连接测试失败')
-    }
-  } catch (error) {
-    ElMessage.error('连接测试失败')
-  } finally {
-    testingHuifu.value = false
   }
 }
 
@@ -655,7 +431,6 @@ function formatAmount(amount?: number): string {
 }
 
 onMounted(() => {
-  loadConfig()
   loadMerchants()
   loadHuifuMerchants()
   loadRouterConfig()

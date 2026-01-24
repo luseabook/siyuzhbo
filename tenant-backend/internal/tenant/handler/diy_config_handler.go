@@ -22,6 +22,18 @@ func NewDIYConfigHandler(diyService *service.DIYService) *DIYConfigHandler {
 	}
 }
 
+// GetHomePage returns the current home page
+func (h *DIYConfigHandler) GetHomePage(c echo.Context) error {
+	tenantSchema := middleware.GetSchema(c)
+
+	config, err := h.diyService.GetHomePageWithFilter(c.Request().Context(), tenantSchema)
+	if err != nil {
+		return c.JSON(http.StatusInternalServerError, map[string]string{"error": err.Error()})
+	}
+
+	return c.JSON(http.StatusOK, map[string]interface{}{"data": config})
+}
+
 // GetThemeConfig returns theme configuration
 func (h *DIYConfigHandler) GetThemeConfig(c echo.Context) error {
 	tenantSchema := middleware.GetSchema(c)
@@ -162,7 +174,6 @@ func (h *DIYConfigHandler) SaveProductDetailConfig(c echo.Context) error {
 	return c.JSON(http.StatusOK, map[string]string{"message": "保存成功"})
 }
 
-
 // ============ DIY Pages CRUD ============
 
 // ListDiyPages returns paginated list of DIY pages
@@ -290,16 +301,4 @@ func (h *DIYConfigHandler) SetHomePage(c echo.Context) error {
 	}
 
 	return c.JSON(http.StatusOK, map[string]interface{}{"code": 0, "data": result})
-}
-
-// GetHomePage returns the current home page
-func (h *DIYConfigHandler) GetHomePage(c echo.Context) error {
-	tenantSchema := middleware.GetSchema(c)
-
-	page, err := h.diyService.GetHomePageConfig(c.Request().Context(), tenantSchema)
-	if err != nil {
-		return c.JSON(http.StatusInternalServerError, map[string]interface{}{"code": 1, "error": err.Error()})
-	}
-
-	return c.JSON(http.StatusOK, map[string]interface{}{"code": 0, "data": page})
 }

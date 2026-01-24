@@ -39,8 +39,8 @@ func (r *PaymentRouterConfigRepository) Get(ctx context.Context, tenantID string
 			random_amount_mode, auto_disable_enabled, auto_disable_threshold, cooldown_enabled,
 			cooldown_seconds, daily_limit_per_user, new_merchant_protection, new_merchant_days,
 			new_merchant_max_amount, new_merchant_daily_limit, night_mode_enabled, night_mode_start,
-			night_mode_end, night_mode_max_amount, max_retry_count, round_robin_index,
-			created_at, updated_at
+			night_mode_end, night_mode_max_amount, huifu_multi_enabled, wechat_multi_enabled,
+			max_retry_count, round_robin_index, created_at, updated_at
 		FROM %s.payment_router_config
 		LIMIT 1
 	`, schemaName)
@@ -53,6 +53,7 @@ func (r *PaymentRouterConfigRepository) Get(ctx context.Context, tenantID string
 		&config.DailyLimitPerUser, &config.NewMerchantProtection, &config.NewMerchantDays,
 		&config.NewMerchantMaxAmount, &config.NewMerchantDailyLimit, &config.NightModeEnabled,
 		&config.NightModeStart, &config.NightModeEnd, &config.NightModeMaxAmount,
+		&config.HuifuMultiEnabled, &config.WechatMultiEnabled,
 		&config.MaxRetryCount, &config.RoundRobinIndex, &config.CreatedAt, &config.UpdatedAt,
 	)
 	if err != nil {
@@ -70,7 +71,7 @@ func (r *PaymentRouterConfigRepository) Upsert(ctx context.Context, tenantID str
 	config.UpdatedAt = now
 
 	schemaName := r.getSchemaName(tenantID)
-	
+
 	// Try to update first
 	updateQuery := fmt.Sprintf(`
 		UPDATE %s.payment_router_config SET
@@ -80,8 +81,9 @@ func (r *PaymentRouterConfigRepository) Upsert(ctx context.Context, tenantID str
 			daily_limit_per_user = $10, new_merchant_protection = $11, new_merchant_days = $12,
 			new_merchant_max_amount = $13, new_merchant_daily_limit = $14, night_mode_enabled = $15,
 			night_mode_start = $16, night_mode_end = $17, night_mode_max_amount = $18,
-			max_retry_count = $19, updated_at = $20
-		WHERE id = $21
+			huifu_multi_enabled = $19, wechat_multi_enabled = $20,
+			max_retry_count = $21, updated_at = $22
+		WHERE id = $23
 	`, schemaName)
 
 	result, err := r.db.Pool().Exec(ctx, updateQuery,
@@ -91,6 +93,7 @@ func (r *PaymentRouterConfigRepository) Upsert(ctx context.Context, tenantID str
 		config.DailyLimitPerUser, config.NewMerchantProtection, config.NewMerchantDays,
 		config.NewMerchantMaxAmount, config.NewMerchantDailyLimit, config.NightModeEnabled,
 		config.NightModeStart, config.NightModeEnd, config.NightModeMaxAmount,
+		config.HuifuMultiEnabled, config.WechatMultiEnabled,
 		config.MaxRetryCount, now, config.ID,
 	)
 	if err != nil {
@@ -106,9 +109,9 @@ func (r *PaymentRouterConfigRepository) Upsert(ctx context.Context, tenantID str
 				random_amount_mode, auto_disable_enabled, auto_disable_threshold, cooldown_enabled,
 				cooldown_seconds, daily_limit_per_user, new_merchant_protection, new_merchant_days,
 				new_merchant_max_amount, new_merchant_daily_limit, night_mode_enabled, night_mode_start,
-				night_mode_end, night_mode_max_amount, max_retry_count, round_robin_index,
-				created_at, updated_at
-			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
+				night_mode_end, night_mode_max_amount, huifu_multi_enabled, wechat_multi_enabled,
+				max_retry_count, round_robin_index, created_at, updated_at
+			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)
 		`, schemaName)
 
 		_, err = r.db.Pool().Exec(ctx, insertQuery,
@@ -118,6 +121,7 @@ func (r *PaymentRouterConfigRepository) Upsert(ctx context.Context, tenantID str
 			config.DailyLimitPerUser, config.NewMerchantProtection, config.NewMerchantDays,
 			config.NewMerchantMaxAmount, config.NewMerchantDailyLimit, config.NightModeEnabled,
 			config.NightModeStart, config.NightModeEnd, config.NightModeMaxAmount,
+			config.HuifuMultiEnabled, config.WechatMultiEnabled,
 			config.MaxRetryCount, config.RoundRobinIndex, config.CreatedAt, config.UpdatedAt,
 		)
 		if err != nil {

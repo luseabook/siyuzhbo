@@ -10,6 +10,19 @@
       label-width="140px"
       class="config-form"
     >
+      <el-divider content-position="left">通道启用控制</el-divider>
+      
+      <el-form-item label="汇付多商户">
+        <el-switch v-model="form.huifu_multi_enabled" @change="emitUpdate" />
+        <span class="form-tip inline-tip">开启后支持汇付多商户轮换与自动重试（汇付优先）</span>
+      </el-form-item>
+
+      <el-form-item label="微信多商户">
+        <el-switch v-model="form.wechat_multi_enabled" @change="emitUpdate" />
+        <span class="form-tip inline-tip">开启后支持微信原生 V3 多商户轮换与自动重试</span>
+      </el-form-item>
+
+      <el-divider content-position="left">轮换策略配置</el-divider>
       <el-form-item label="选择策略">
         <el-radio-group v-model="form.selection_strategy" @change="handleStrategyChange">
           <el-radio-button value="random">随机选择</el-radio-button>
@@ -115,14 +128,18 @@ const formRef = ref<FormInstance>()
 
 const form = reactive({
   selection_strategy: 'random' as 'random' | 'weighted' | 'round_robin' | 'smart',
-  max_retry_count: 3
+  max_retry_count: 3,
+  huifu_multi_enabled: false,
+  wechat_multi_enabled: false
 })
 
 // Watch for config changes
 watch(() => props.config, (config) => {
   if (config) {
-    form.selection_strategy = config.selection_strategy || 'random'
-    form.max_retry_count = config.max_retry_count || 3
+    form.selection_strategy = config.selection_strategy ?? 'random'
+    form.max_retry_count = config.max_retry_count ?? 3
+    form.huifu_multi_enabled = config.huifu_multi_enabled ?? false
+    form.wechat_multi_enabled = config.wechat_multi_enabled ?? false
   }
 }, { immediate: true, deep: true })
 
@@ -137,7 +154,9 @@ function handleWeightChange(merchant: MerchantWithWeight) {
 function emitUpdate() {
   emit('update', {
     selection_strategy: form.selection_strategy,
-    max_retry_count: form.max_retry_count
+    max_retry_count: form.max_retry_count,
+    huifu_multi_enabled: form.huifu_multi_enabled,
+    wechat_multi_enabled: form.wechat_multi_enabled
   })
 }
 
@@ -145,7 +164,9 @@ function emitUpdate() {
 defineExpose({
   getFormData: () => ({
     selection_strategy: form.selection_strategy,
-    max_retry_count: form.max_retry_count
+    max_retry_count: form.max_retry_count,
+    huifu_multi_enabled: form.huifu_multi_enabled,
+    wechat_multi_enabled: form.wechat_multi_enabled
   })
 })
 </script>

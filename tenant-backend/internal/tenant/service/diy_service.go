@@ -1,4 +1,4 @@
-package service
+﻿package service
 
 import (
 	"context"
@@ -6,9 +6,10 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/google/uuid"
 	"live-commerce-tenant/pkg/database"
 	"live-commerce-tenant/pkg/logger"
+
+	"github.com/google/uuid"
 )
 
 // DIYConfig represents a DIY page configuration (legacy)
@@ -32,14 +33,14 @@ type DIYComponent struct {
 
 // DiyPage represents a DIY page for the new editor
 type DiyPage struct {
-	ID          string     `json:"id"`
-	Name        string     `json:"name"`
-	Type        string     `json:"type"` // home, custom
+	ID          string         `json:"id"`
+	Name        string         `json:"name"`
+	Type        string         `json:"type"` // home, custom
 	Config      *DiyPageConfig `json:"config"`
-	IsPublished bool       `json:"is_published"`
-	IsHome      bool       `json:"is_home"`
-	CreatedAt   time.Time  `json:"created_at"`
-	UpdatedAt   time.Time  `json:"updated_at"`
+	IsPublished bool           `json:"is_published"`
+	IsHome      bool           `json:"is_home"`
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
 }
 
 // DiyPageConfig represents the page configuration
@@ -85,17 +86,17 @@ func (s *DIYService) GetHomePage(ctx context.Context) (*DIYConfig, error) {
 		WHERE type = 'home' AND is_default = true AND status = 'active'
 		LIMIT 1
 	`).Scan(&configJSON)
-	
+
 	if err != nil {
 		// Return default config if not found
 		return s.getDefaultHomeConfig(), nil
 	}
-	
+
 	var config DIYConfig
 	if err := json.Unmarshal([]byte(configJSON), &config); err != nil {
 		return s.getDefaultHomeConfig(), nil
 	}
-	
+
 	return &config, nil
 }
 
@@ -105,16 +106,16 @@ func (s *DIYService) GetByID(ctx context.Context, id string) (*DIYConfig, error)
 	err := s.db.Pool().QueryRow(ctx, `
 		SELECT config FROM diy_pages WHERE id = $1
 	`, id).Scan(&configJSON)
-	
+
 	if err != nil {
 		return nil, err
 	}
-	
+
 	var config DIYConfig
 	if err := json.Unmarshal([]byte(configJSON), &config); err != nil {
 		return nil, err
 	}
-	
+
 	return &config, nil
 }
 
@@ -122,7 +123,7 @@ func (s *DIYService) GetByID(ctx context.Context, id string) (*DIYConfig, error)
 func (s *DIYService) getDefaultHomeConfig() *DIYConfig {
 	return &DIYConfig{
 		ID:        "default",
-		Name:      "默认首页",
+		Name:      "榛樿棣栭〉",
 		Type:      "home",
 		IsDefault: true,
 		Status:    "active",
@@ -171,17 +172,17 @@ func (s *DIYService) getDefaultHomeConfig() *DIYConfig {
 
 // ThemeConfig represents theme configuration
 type ThemeConfig struct {
-	PrimaryColor       string `json:"primaryColor"`
-	GradientColor      string `json:"gradientColor"`
-	NavStyle           string `json:"navStyle"`
-	NavBgColor         string `json:"navBgColor"`
-	NavTextColor       string `json:"navTextColor"`
-	TabBarActiveColor  string `json:"tabBarActiveColor"`
+	PrimaryColor        string `json:"primaryColor"`
+	GradientColor       string `json:"gradientColor"`
+	NavStyle            string `json:"navStyle"`
+	NavBgColor          string `json:"navBgColor"`
+	NavTextColor        string `json:"navTextColor"`
+	TabBarActiveColor   string `json:"tabBarActiveColor"`
 	TabBarInactiveColor string `json:"tabBarInactiveColor"`
-	PageBgColor        string `json:"pageBgColor"`
-	CardRadius         int    `json:"cardRadius"`
-	ButtonRadius       int    `json:"buttonRadius"`
-	ButtonStyle        string `json:"buttonStyle"`
+	PageBgColor         string `json:"pageBgColor"`
+	CardRadius          int    `json:"cardRadius"`
+	ButtonRadius        int    `json:"buttonRadius"`
+	ButtonStyle         string `json:"buttonStyle"`
 }
 
 // GetThemeConfig returns theme configuration
@@ -193,16 +194,16 @@ func (s *DIYService) GetThemeConfig(ctx context.Context, tenantSchema string) (*
 		LIMIT 1
 	`, tenantSchema)
 	err := s.db.Pool().QueryRow(ctx, query).Scan(&configJSON)
-	
+
 	if err != nil {
 		return s.getDefaultThemeConfig(), nil
 	}
-	
+
 	var config ThemeConfig
 	if err := json.Unmarshal([]byte(configJSON), &config); err != nil {
 		return s.getDefaultThemeConfig(), nil
 	}
-	
+
 	return &config, nil
 }
 
@@ -212,7 +213,7 @@ func (s *DIYService) SaveThemeConfig(ctx context.Context, tenantSchema string, c
 	if err != nil {
 		return err
 	}
-	
+
 	query := fmt.Sprintf(`
 		INSERT INTO %s.shop_diy_configs (tenant_id, config_type, config, created_at, updated_at)
 		VALUES ('default', 'theme', $1, NOW(), NOW())
@@ -220,27 +221,27 @@ func (s *DIYService) SaveThemeConfig(ctx context.Context, tenantSchema string, c
 		DO UPDATE SET config = $1, updated_at = NOW()
 	`, tenantSchema)
 	_, err = s.db.Pool().Exec(ctx, query, configJSON)
-	
+
 	return err
 }
 
 func (s *DIYService) getDefaultThemeConfig() *ThemeConfig {
 	return &ThemeConfig{
-		PrimaryColor:       "#e93323",
-		GradientColor:      "#ff6b35",
-		NavStyle:           "gradient",
-		NavBgColor:         "#e93323",
-		NavTextColor:       "white",
-		TabBarActiveColor:  "#e93323",
+		PrimaryColor:        "#e93323",
+		GradientColor:       "#ff6b35",
+		NavStyle:            "gradient",
+		NavBgColor:          "#e93323",
+		NavTextColor:        "white",
+		TabBarActiveColor:   "#e93323",
 		TabBarInactiveColor: "#999999",
-		PageBgColor:        "#f5f5f5",
-		CardRadius:         12,
-		ButtonRadius:       20,
-		ButtonStyle:        "gradient",
+		PageBgColor:         "#f5f5f5",
+		CardRadius:          12,
+		ButtonRadius:        20,
+		ButtonStyle:         "gradient",
 	}
 }
 
-// ============ 悬浮菜单配置 ============
+// ============ 鎮诞鑿滃崟閰嶇疆 ============
 
 // FloatingMenuItem represents a floating menu item
 type FloatingMenuItem struct {
@@ -269,16 +270,16 @@ func (s *DIYService) GetFloatingMenuConfig(ctx context.Context, tenantSchema str
 		LIMIT 1
 	`, tenantSchema)
 	err := s.db.Pool().QueryRow(ctx, query).Scan(&configJSON)
-	
+
 	if err != nil {
 		return s.getDefaultFloatingMenuConfig(), nil
 	}
-	
+
 	var config FloatingMenuConfig
 	if err := json.Unmarshal([]byte(configJSON), &config); err != nil {
 		return s.getDefaultFloatingMenuConfig(), nil
 	}
-	
+
 	return &config, nil
 }
 
@@ -288,7 +289,7 @@ func (s *DIYService) SaveFloatingMenuConfig(ctx context.Context, tenantSchema st
 	if err != nil {
 		return err
 	}
-	
+
 	query := fmt.Sprintf(`
 		INSERT INTO %s.shop_diy_configs (tenant_id, config_type, config, created_at, updated_at)
 		VALUES ('default', 'floating_menu', $1, NOW(), NOW())
@@ -296,7 +297,7 @@ func (s *DIYService) SaveFloatingMenuConfig(ctx context.Context, tenantSchema st
 		DO UPDATE SET config = $1, updated_at = NOW()
 	`, tenantSchema)
 	_, err = s.db.Pool().Exec(ctx, query, configJSON)
-	
+
 	return err
 }
 
@@ -308,14 +309,14 @@ func (s *DIYService) getDefaultFloatingMenuConfig() *FloatingMenuConfig {
 		MainIcon:  "menu",
 		MainColor: "#e93323",
 		MenuItems: []FloatingMenuItem{
-			{Icon: "service", Name: "客服", LinkType: "service", LinkValue: ""},
-			{Icon: "phone", Name: "电话", LinkType: "phone", LinkValue: "400-123-4567"},
-			{Icon: "home", Name: "首页", LinkType: "page", LinkValue: "/pages/index/index"},
+			{Icon: "service", Name: "瀹㈡湇", LinkType: "service", LinkValue: ""},
+			{Icon: "phone", Name: "鐢佃瘽", LinkType: "phone", LinkValue: "400-123-4567"},
+			{Icon: "home", Name: "棣栭〉", LinkType: "page", LinkValue: "/pages/index/index"},
 		},
 	}
 }
 
-// ============ 个人中心配置 ============
+// ============ 涓汉涓績閰嶇疆 ============
 
 // UserCenterConfig represents user center page configuration
 type UserCenterConfig struct {
@@ -356,16 +357,16 @@ func (s *DIYService) GetUserCenterConfig(ctx context.Context, tenantSchema strin
 		LIMIT 1
 	`, tenantSchema)
 	err := s.db.Pool().QueryRow(ctx, query).Scan(&configJSON)
-	
+
 	if err != nil {
 		return s.getDefaultUserCenterConfig(), nil
 	}
-	
+
 	var config UserCenterConfig
 	if err := json.Unmarshal([]byte(configJSON), &config); err != nil {
 		return s.getDefaultUserCenterConfig(), nil
 	}
-	
+
 	return &config, nil
 }
 
@@ -375,7 +376,7 @@ func (s *DIYService) SaveUserCenterConfig(ctx context.Context, tenantSchema stri
 	if err != nil {
 		return err
 	}
-	
+
 	query := fmt.Sprintf(`
 		INSERT INTO %s.shop_diy_configs (tenant_id, config_type, config, created_at, updated_at)
 		VALUES ('default', 'user_center', $1, NOW(), NOW())
@@ -383,7 +384,7 @@ func (s *DIYService) SaveUserCenterConfig(ctx context.Context, tenantSchema stri
 		DO UPDATE SET config = $1, updated_at = NOW()
 	`, tenantSchema)
 	_, err = s.db.Pool().Exec(ctx, query, configJSON)
-	
+
 	return err
 }
 
@@ -415,7 +416,7 @@ func (s *DIYService) getDefaultUserCenterConfig() *UserCenterConfig {
 	return config
 }
 
-// ============ 商品分类配置 ============
+// ============ 鍟嗗搧鍒嗙被閰嶇疆 ============
 
 // CategoryConfig represents category page configuration
 type CategoryConfig struct {
@@ -443,16 +444,16 @@ func (s *DIYService) GetCategoryConfig(ctx context.Context, tenantSchema string)
 		LIMIT 1
 	`, tenantSchema)
 	err := s.db.Pool().QueryRow(ctx, query).Scan(&configJSON)
-	
+
 	if err != nil {
 		return s.getDefaultCategoryConfig(), nil
 	}
-	
+
 	var config CategoryConfig
 	if err := json.Unmarshal([]byte(configJSON), &config); err != nil {
 		return s.getDefaultCategoryConfig(), nil
 	}
-	
+
 	return &config, nil
 }
 
@@ -462,7 +463,7 @@ func (s *DIYService) SaveCategoryConfig(ctx context.Context, tenantSchema string
 	if err != nil {
 		return err
 	}
-	
+
 	query := fmt.Sprintf(`
 		INSERT INTO %s.shop_diy_configs (tenant_id, config_type, config, created_at, updated_at)
 		VALUES ('default', 'category', $1, NOW(), NOW())
@@ -470,7 +471,7 @@ func (s *DIYService) SaveCategoryConfig(ctx context.Context, tenantSchema string
 		DO UPDATE SET config = $1, updated_at = NOW()
 	`, tenantSchema)
 	_, err = s.db.Pool().Exec(ctx, query, configJSON)
-	
+
 	return err
 }
 
@@ -492,7 +493,7 @@ func (s *DIYService) getDefaultCategoryConfig() *CategoryConfig {
 	}
 }
 
-// ============ 商品详情配置 ============
+// ============ 鍟嗗搧璇︽儏閰嶇疆 ============
 
 // ProductDetailConfig represents product detail page configuration
 type ProductDetailConfig struct {
@@ -530,16 +531,16 @@ func (s *DIYService) GetProductDetailConfig(ctx context.Context, tenantSchema st
 		LIMIT 1
 	`, tenantSchema)
 	err := s.db.Pool().QueryRow(ctx, query).Scan(&configJSON)
-	
+
 	if err != nil {
 		return s.getDefaultProductDetailConfig(), nil
 	}
-	
+
 	var config ProductDetailConfig
 	if err := json.Unmarshal([]byte(configJSON), &config); err != nil {
 		return s.getDefaultProductDetailConfig(), nil
 	}
-	
+
 	return &config, nil
 }
 
@@ -549,7 +550,7 @@ func (s *DIYService) SaveProductDetailConfig(ctx context.Context, tenantSchema s
 	if err != nil {
 		return err
 	}
-	
+
 	query := fmt.Sprintf(`
 		INSERT INTO %s.shop_diy_configs (tenant_id, config_type, config, created_at, updated_at)
 		VALUES ('default', 'product_detail', $1, NOW(), NOW())
@@ -557,7 +558,7 @@ func (s *DIYService) SaveProductDetailConfig(ctx context.Context, tenantSchema s
 		DO UPDATE SET config = $1, updated_at = NOW()
 	`, tenantSchema)
 	_, err = s.db.Pool().Exec(ctx, query, configJSON)
-	
+
 	return err
 }
 
@@ -693,7 +694,7 @@ func (s *DIYService) CreateDiyPage(ctx context.Context, tenantSchema string, pag
 	page.CreatedAt = time.Now()
 	page.UpdatedAt = time.Now()
 
-	// 确保 type 有值，默认为 home
+	// 纭繚 type 鏈夊€硷紝榛樿涓?home
 	if page.Type == "" {
 		page.Type = "home"
 	}
@@ -773,11 +774,11 @@ func (s *DIYService) CopyDiyPage(ctx context.Context, tenantSchema, id string) (
 	}
 
 	// Create a new page with copied configuration
-	// 保持原页面的类型，这样首页复制后仍然是首页类型
+	// 淇濇寔鍘熼〉闈㈢殑绫诲瀷锛岃繖鏍烽椤靛鍒跺悗浠嶇劧鏄椤电被鍨?
 	newPage := &DiyPage{
 		ID:          uuid.New().String(),
-		Name:        original.Name + " (副本)",
-		Type:        original.Type, // 保持原页面类型
+		Name:        original.Name + " (鍓湰)",
+		Type:        original.Type, // 淇濇寔鍘熼〉闈㈢被鍨?
 		Config:      original.Config,
 		IsPublished: false, // Copied pages start as draft
 		IsHome:      false, // Copied pages are never home
@@ -859,15 +860,15 @@ func (s *DIYService) SetHomePage(ctx context.Context, tenantSchema, id string) (
 
 // GetHomePageConfig returns the current home page
 func (s *DIYService) GetHomePageConfig(ctx context.Context, tenantSchema string) (*DiyPage, error) {
-	// 调试日志
+	// 璋冭瘯鏃ュ織
 	s.log.Info("[DIY Service] GetHomePageConfig called", "tenantSchema", tenantSchema)
 	fmt.Printf("[DIY Service] GetHomePageConfig called, tenantSchema: %s\n", tenantSchema)
-	
+
 	query := fmt.Sprintf(`
 		SELECT id, name, type, config, is_published, is_home, created_at, updated_at 
 		FROM %s.diy_pages WHERE is_home = true LIMIT 1
 	`, tenantSchema)
-	
+
 	s.log.Info("[DIY Service] Executing query", "query", query)
 	fmt.Printf("[DIY Service] Query: %s\n", query)
 
@@ -875,13 +876,13 @@ func (s *DIYService) GetHomePageConfig(ctx context.Context, tenantSchema string)
 	var configJSON string
 	err := s.db.Pool().QueryRow(ctx, query).Scan(&p.ID, &p.Name, &p.Type, &configJSON, &p.IsPublished, &p.IsHome, &p.CreatedAt, &p.UpdatedAt)
 	if err != nil {
-		// 调试日志
+		// 璋冭瘯鏃ュ織
 		s.log.Warn("[DIY Service] Query error, returning default", "error", err)
 		fmt.Printf("[DIY Service] Query error: %v, returning default\n", err)
 		// Return default home page
 		return s.getDefaultDiyHomePage(), nil
 	}
-	
+
 	s.log.Info("[DIY Service] Found page", "id", p.ID, "name", p.Name, "config_len", len(configJSON))
 	fmt.Printf("[DIY Service] Found page: id=%s, name=%s, config_len=%d\n", p.ID, p.Name, len(configJSON))
 
@@ -901,7 +902,7 @@ func (s *DIYService) GetHomePageConfig(ctx context.Context, tenantSchema string)
 func (s *DIYService) getDefaultDiyHomePage() *DiyPage {
 	return &DiyPage{
 		ID:          "default",
-		Name:        "默认首页",
+		Name:        "榛樿棣栭〉",
 		Type:        "home",
 		IsPublished: true,
 		IsHome:      true,

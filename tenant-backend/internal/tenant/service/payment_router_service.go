@@ -196,6 +196,13 @@ func (s *PaymentRouterService) SelectBestMerchant(ctx context.Context, tenantID 
 		s.log.Warn("WeChat multi-merchant selected but no available merchant", "tenant_id", tenantID, "error", err)
 	}
 
+	// Fallback: If no multi-merchant toggles are enabled, default to standard wechat selection
+	// This ensures backward compatibility for users who haven't turned on the new switches
+	m, err := s.SelectMerchantExcluding(ctx, tenantID, excludedIDs)
+	if err == nil {
+		return &MerchantInfo{Type: "wechat", WechatAccount: m}, nil
+	}
+
 	return nil, ErrNoAvailableMerchantForRouting
 }
 

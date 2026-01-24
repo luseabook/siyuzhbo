@@ -1083,9 +1083,27 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 			huifuMerchantAccountService = service.NewHuifuMerchantAccountService(huifuMerchantRepo, merchantAuditService, log)
 		}
 
+		// Initialize additional multi-merchant services
+		randomAmountService := service.NewRandomAmountService(routerConfigRepo, log)
+		userBehaviorRepo := repository.NewUserPaymentBehaviorRepository(db)
+		riskControlService := service.NewRiskControlService(userBehaviorRepo, routerConfigRepo, merchantStatsRepo, log)
+
 		paymentRouterService = service.NewPaymentRouterService(merchantAccountService, huifuMerchantAccountService, routerConfigRepo, merchantStatsRepo, log)
 		merchantMonitorService = service.NewMerchantMonitorService(merchantStatsRepo, merchantAccountService, routerConfigRepo, merchantAuditService, log)
 		merchantHandler = handler.NewMerchantHandler(merchantAccountService, paymentRouterService, merchantMonitorService)
+
+		// Inject multi-merchant services into PaymentService
+		paymentService.SetMultiMerchantServices(
+			merchantAccountService,
+			paymentRouterService,
+			randomAmountService,
+			riskControlService,
+			merchantMonitorService,
+		)
+
+		// Set callback service for PaymentHandler to support multi-merchant callbacks
+		paymentCallbackService := service.NewPaymentCallbackService(db, merchantAccountService, merchantMonitorService, log)
+		paymentHandler.SetCallbackService(paymentCallbackService)
 
 		if huifuMerchantAccountService != nil {
 			huifuMerchantHandler = handler.NewHuifuMerchantHandler(huifuMerchantAccountService)
@@ -1113,8 +1131,14 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 
 	// Register Huifu Merchant routes
 	if huifuMerchantHandler != nil {
-		paymentConfig.POST("/huifu_merchants/:id/test", huifuMerchantHandler.TestConnection)
-
+		huifuGroup := paymentConfig.Group("/huifu_merchants")
+		huifuGroup.GET("", huifuMerchantHandler.List)
+		huifuGroup.POST("", huifuMerchantHandler.Create)
+		huifuGroup.GET("/:id", huifuMerchantHandler.GetByID)
+		huifuGroup.PUT("/:id", huifuMerchantHandler.Update)
+		huifuGroup.DELETE("/:id", huifuMerchantHandler.Delete)
+		huifuGroup.PUT("/:id/enable", huifuMerchantHandler.SetEnabled)
+		huifuGroup.POST("/:id/test", huifuMerchantHandler.TestConnection)
 	}
 
 	// Shop config

@@ -1,4 +1,4 @@
-﻿package service
+package service
 
 import (
 	"bytes"
@@ -149,63 +149,94 @@ func (s *PaymentService) getHuifuConfig(ctx context.Context, tenantID string) (*
 func (s *PaymentService) CreatePayment(ctx context.Context, tenantID string, req *models.CreatePaymentRequest) (*models.WechatJSAPIPaymentResponse, error) {
 	s.log.Info("CreatePayment called", "tenant_id", tenantID, "order_id", req.OrderID, "open_id", req.OpenID)
 
-	// 优先使用汇付天下支付
-	huifuConfig, huifuErr := s.getHuifuConfig(ctx, tenantID)
-	if huifuErr == nil && huifuConfig != nil {
-		s.log.Info("Using Huifu payment", "tenant_id", tenantID)
+	// 获取所有支付配置
+	tenantSchema := "tenant_" + tenantID
+	config, err := s.paymentConfigService.GetConfig(ctx, tenantSchema)
+	if err != nil {
+		s.log.Error("Failed to get payment config", "error", err, "tenant_id", tenantID)
+		return nil, fmt.Errorf("获取支付配置失败: %w", err)
+	}
+
+	// 检查微信支付是否启用
+	wechatEnabled := config.Wechat != nil && config.Wechat.Enabled
+	huifuEnabled := config.Huifu != nil && config.Huifu.Enabled
+
+	s.log.Info("Payment channels status",
+		"tenant_id", tenantID,
+		"wechat_enabled", wechatEnabled,
+		"huifu_enabled", huifuEnabled,
+	)
+
+	// 根据启用状态选择支付通道
+	if wechatEnabled {
+		// 微信支付已启用，使用微信支付
+		wechatConfig, wechatErr := s.getWechatConfig(ctx, tenantID)
+		if wechatErr != nil || wechatConfig == nil {
+			s.log.Error("WeChat enabled but config invalid", "error", wechatErr, "tenant_id", tenantID)
+			return nil, fmt.Errorf("微信支付配置无效: %w", wechatErr)
+		}
+
+		s.log.Info("Using WeChat payment (enabled)", "tenant_id", tenantID)
+
+		// Get order
+		order, err := s.orderRepo.GetByID(ctx, tenantID, req.OrderID)
+		if err != nil {
+			return nil, ErrOrderNotFound
+		}
+
+		// Check order status
+		if order.Status != models.OrderStatusPending {
+			return nil, ErrOrderAlreadyPaid
+		}
+
+		// Create payment record
+		payment := &models.PaymentRecord{
+			ID:            uuid.New().String(),
+			OrderID:       order.ID,
+			OrderNo:       order.OrderNo,
+			Amount:        order.PaidAmount,
+			PaymentMethod: models.PaymentMethodWechat,
+			Status:        models.PaymentStatusPending,
+			OpenID:        req.OpenID,
+			CreatedAt:     time.Now(),
+			UpdatedAt:     time.Now(),
+		}
+
+		if err := s.paymentRepo.Create(ctx, tenantID, payment); err != nil {
+			return nil, err
+		}
+
+		// Generate WeChat JSAPI payment parameters
+		jsapiParams, err := s.generateJSAPIParams(wechatConfig, order.OrderNo, order.PaidAmount, req.OpenID)
+		if err != nil {
+			return nil, err
+		}
+
+		// Update payment with prepay_id
+		if err := s.paymentRepo.UpdatePrepayID(ctx, tenantID, payment.ID, jsapiParams.Package); err != nil {
+			s.log.Error("Failed to update prepay_id", "error", err)
+		}
+
+		s.log.Info("Payment created", "tenant_id", tenantID, "order_id", order.ID, "payment_id", payment.ID)
+
+		return jsapiParams, nil
+
+	} else if huifuEnabled {
+		// 汇付支付已启用，使用汇付支付
+		huifuConfig, huifuErr := s.getHuifuConfig(ctx, tenantID)
+		if huifuErr != nil || huifuConfig == nil {
+			s.log.Error("Huifu enabled but config invalid", "error", huifuErr, "tenant_id", tenantID)
+			return nil, fmt.Errorf("汇付支付配置无效: %w", huifuErr)
+		}
+
+		s.log.Info("Using Huifu payment (enabled)", "tenant_id", tenantID)
 		return s.createHuifuPayment(ctx, tenantID, req, huifuConfig)
+
+	} else {
+		// 没有启用任何支付通道
+		s.log.Error("No payment channel enabled", "tenant_id", tenantID)
+		return nil, fmt.Errorf("未启用任何支付通道，请在后台配置中启用微信支付或汇付支付")
 	}
-	s.log.Warn("Huifu config not available, falling back to WeChat", "huifu_error", huifuErr, "tenant_id", tenantID)
-
-	// 回退到微信支付
-	wechatConfig, err := s.getWechatConfig(ctx, tenantID)
-	if err != nil {
-		s.log.Error("Failed to get payment config", "error", err, "huifu_error", huifuErr, "tenant_id", tenantID)
-		return nil, fmt.Errorf("支付配置未找到: 汇付(%v), 微信(%v)", huifuErr, err)
-	}
-
-	// Get order
-	order, err := s.orderRepo.GetByID(ctx, tenantID, req.OrderID)
-	if err != nil {
-		return nil, ErrOrderNotFound
-	}
-
-	// Check order status
-	if order.Status != models.OrderStatusPending {
-		return nil, ErrOrderAlreadyPaid
-	}
-
-	// Create payment record
-	payment := &models.PaymentRecord{
-		ID:            uuid.New().String(),
-		OrderID:       order.ID,
-		OrderNo:       order.OrderNo,
-		Amount:        order.PaidAmount,
-		PaymentMethod: models.PaymentMethodWechat,
-		Status:        models.PaymentStatusPending,
-		OpenID:        req.OpenID,
-		CreatedAt:     time.Now(),
-		UpdatedAt:     time.Now(),
-	}
-
-	if err := s.paymentRepo.Create(ctx, tenantID, payment); err != nil {
-		return nil, err
-	}
-
-	// Generate WeChat JSAPI payment parameters
-	jsapiParams, err := s.generateJSAPIParams(wechatConfig, order.OrderNo, order.PaidAmount, req.OpenID)
-	if err != nil {
-		return nil, err
-	}
-
-	// Update payment with prepay_id
-	if err := s.paymentRepo.UpdatePrepayID(ctx, tenantID, payment.ID, jsapiParams.Package); err != nil {
-		s.log.Error("Failed to update prepay_id", "error", err)
-	}
-
-	s.log.Info("Payment created", "tenant_id", tenantID, "order_id", order.ID, "payment_id", payment.ID)
-
-	return jsapiParams, nil
 }
 
 // CreatePaymentWithMultiMerchant creates a payment using multi-merchant routing
@@ -844,18 +875,25 @@ func (s *PaymentService) createWechatJSAPIOrder(config *WechatPayConfig, orderNo
 	client := &http.Client{Timeout: 30 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
+		s.log.Error("WeChat JSAPI request failed", "error", err, "order_no", orderNo)
 		return "", fmt.Errorf("send request failed: %w", err)
 	}
 	defer resp.Body.Close()
 
 	respBody, err := io.ReadAll(resp.Body)
 	if err != nil {
+		s.log.Error("Failed to read WeChat JSAPI response", "error", err, "order_no", orderNo)
 		return "", fmt.Errorf("read response failed: %w", err)
 	}
 
-	s.log.Info("WeChat JSAPI order response", "status", resp.StatusCode, "body", string(respBody))
-
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
+		s.log.Error("WeChat API error response",
+			"status", resp.StatusCode,
+			"body", string(respBody),
+			"order_no", orderNo,
+			"mchid", config.MchID,
+			"appid", config.AppID,
+		)
 		return "", fmt.Errorf("WeChat API error: %s", string(respBody))
 	}
 
@@ -899,7 +937,8 @@ func (s *PaymentService) generateWechatAuth(config *WechatPayConfig, method, url
 func (s *PaymentService) signWithRSA(privateKeyPEM, message string) (string, error) {
 	block, _ := pem.Decode([]byte(privateKeyPEM))
 	if block == nil {
-		return "", errors.New("failed to decode PEM block")
+		s.log.Error("Failed to decode PEM block from private key", "key_len", len(privateKeyPEM))
+		return "", errors.New("failed to decode PEM block, please check private key format")
 	}
 
 	var privateKey *rsa.PrivateKey
@@ -908,9 +947,11 @@ func (s *PaymentService) signWithRSA(privateKeyPEM, message string) (string, err
 	// 尝试 PKCS8 格式
 	key, err := x509.ParsePKCS8PrivateKey(block.Bytes)
 	if err != nil {
+		s.log.Debug("Parsing as PKCS8 failed, trying PKCS1", "error", err)
 		// 尝试 PKCS1 格式
 		privateKey, err = x509.ParsePKCS1PrivateKey(block.Bytes)
 		if err != nil {
+			s.log.Error("Failed to parse private key as PKCS1 or PKCS8", "error", err)
 			return "", fmt.Errorf("failed to parse private key: %w", err)
 		}
 	} else {

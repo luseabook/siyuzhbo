@@ -533,7 +533,8 @@ func (h *MerchantHandler) GetRouterConfig(c echo.Context) error {
 
 	return c.JSON(http.StatusOK, map[string]interface{}{
 		"code": 0,
-		"data": map[string]interface{}{
+		"config": map[string]interface{}{
+			"id":                       config.ID,
 			"selection_strategy":       config.SelectionStrategy,
 			"random_amount_enabled":    config.RandomAmountEnabled,
 			"random_amount_min":        config.RandomAmountMin,
@@ -555,6 +556,8 @@ func (h *MerchantHandler) GetRouterConfig(c echo.Context) error {
 			"huifu_multi_enabled":      config.HuifuMultiEnabled,
 			"wechat_multi_enabled":     config.WechatMultiEnabled,
 			"max_retry_count":          config.MaxRetryCount,
+			"created_at":               config.CreatedAt,
+			"updated_at":               config.UpdatedAt,
 		},
 	})
 }
@@ -596,7 +599,8 @@ func (h *MerchantHandler) UpdateRouterConfig(c echo.Context) error {
 	return c.JSON(http.StatusOK, map[string]interface{}{
 		"code":    0,
 		"message": "更新成功",
-		"data": map[string]interface{}{
+		"config": map[string]interface{}{
+			"id":                       config.ID,
 			"selection_strategy":       config.SelectionStrategy,
 			"random_amount_enabled":    config.RandomAmountEnabled,
 			"random_amount_min":        config.RandomAmountMin,
@@ -618,6 +622,8 @@ func (h *MerchantHandler) UpdateRouterConfig(c echo.Context) error {
 			"huifu_multi_enabled":      config.HuifuMultiEnabled,
 			"wechat_multi_enabled":     config.WechatMultiEnabled,
 			"max_retry_count":          config.MaxRetryCount,
+			"created_at":               config.CreatedAt,
+			"updated_at":               config.UpdatedAt,
 		},
 	})
 }

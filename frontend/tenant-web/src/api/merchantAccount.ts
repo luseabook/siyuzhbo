@@ -115,6 +115,9 @@ export interface PaymentRouterConfig {
   night_mode_start: string
   night_mode_end: string
   night_mode_max_amount: number
+  // 通道启用状态
+  huifu_multi_enabled: boolean
+  wechat_multi_enabled: boolean
   // 其他
   max_retry_count: number
   created_at: string
@@ -169,6 +172,8 @@ export interface UpdateRouterConfigRequest {
   night_mode_start?: string
   night_mode_end?: string
   night_mode_max_amount?: number
+  huifu_multi_enabled?: boolean
+  wechat_multi_enabled?: boolean
   max_retry_count?: number
 }
 

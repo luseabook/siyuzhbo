@@ -215,20 +215,20 @@ const form = reactive({
 // Watch for config changes
 watch(() => props.config, (config) => {
   if (config) {
-    form.cooldown_enabled = config.cooldown_enabled || false
-    form.cooldown_seconds = config.cooldown_seconds || 60
-    form.daily_limit_per_user = config.daily_limit_per_user || 10
-    form.night_mode_enabled = config.night_mode_enabled || false
-    form.night_mode_start = config.night_mode_start || '01:00'
-    form.night_mode_end = config.night_mode_end || '05:00'
-    form.night_mode_max_amount = config.night_mode_max_amount || 200
-    form.new_merchant_protection = config.new_merchant_protection !== false
-    form.new_merchant_days = config.new_merchant_days || 7
-    form.new_merchant_max_amount = config.new_merchant_max_amount || 500
-    form.new_merchant_daily_limit = config.new_merchant_daily_limit || 5000
-    form.auto_disable_enabled = config.auto_disable_enabled || false
-    form.auto_disable_threshold = config.auto_disable_threshold || 0.80
-    form.auto_disable_threshold_percent = Math.round((config.auto_disable_threshold || 0.80) * 100)
+    form.cooldown_enabled = config.cooldown_enabled ?? false
+    form.cooldown_seconds = config.cooldown_seconds ?? 60
+    form.daily_limit_per_user = config.daily_limit_per_user ?? 10
+    form.night_mode_enabled = config.night_mode_enabled ?? false
+    form.night_mode_start = config.night_mode_start ?? '01:00'
+    form.night_mode_end = config.night_mode_end ?? '05:00'
+    form.night_mode_max_amount = config.night_mode_max_amount ?? 200
+    form.new_merchant_protection = config.new_merchant_protection ?? true
+    form.new_merchant_days = config.new_merchant_days ?? 7
+    form.new_merchant_max_amount = config.new_merchant_max_amount ?? 500
+    form.new_merchant_daily_limit = config.new_merchant_daily_limit ?? 5000
+    form.auto_disable_enabled = config.auto_disable_enabled ?? false
+    form.auto_disable_threshold = config.auto_disable_threshold ?? 0.80
+    form.auto_disable_threshold_percent = Math.round((config.auto_disable_threshold ?? 0.80) * 100)
   }
 }, { immediate: true, deep: true })
 

@@ -65,14 +65,17 @@ func NewPaymentConfigService(db *database.PostgresPool, log *logger.Logger, cfg 
 }
 
 // GetConfig returns all payment configurations
+// 优化：从多商户表读取配置，移除单商户表依赖
 func (s *PaymentConfigService) GetConfig(ctx context.Context, tenantSchema string) (*PaymentConfig, error) {
 	config := &PaymentConfig{}
 	s.log.Info("GetConfig called", "tenant_schema", tenantSchema)
 
-	// Get WeChat Pay config
+	// Get WeChat Pay config from multi-merchant table (优先使用第一个启用的商户)
 	wechatQuery := fmt.Sprintf(`
 		SELECT app_id, mch_id, api_key, api_key_v3, serial_no, private_key, certificate, notify_url, enabled
-		FROM %s.wechat_pay_config
+		FROM %s.wechat_merchant_accounts
+		WHERE enabled = true AND is_deleted = false
+		ORDER BY weight DESC, created_at ASC
 		LIMIT 1
 	`, tenantSchema)
 
@@ -90,9 +93,9 @@ func (s *PaymentConfigService) GetConfig(ctx context.Context, tenantSchema strin
 		}
 
 		config.Wechat = &wechat
-		s.log.Info("WeChat config loaded", "enabled", wechat.Enabled, "app_id", wechat.AppID)
+		s.log.Info("WeChat config loaded from multi-merchant", "enabled", wechat.Enabled, "app_id", wechat.AppID, "mch_id", wechat.MchID)
 	} else {
-		s.log.Warn("WeChat config not found", "error", err)
+		s.log.Warn("WeChat multi-merchant config not found", "error", err)
 	}
 
 	// Get Alipay config
@@ -119,13 +122,15 @@ func (s *PaymentConfigService) GetConfig(ctx context.Context, tenantSchema strin
 		s.log.Warn("Alipay config not found", "error", err)
 	}
 
-	// Get Huifu Pay config
+	// Get Huifu Pay config from multi-merchant table (优先使用第一个启用的商户)
 	huifuQuery := fmt.Sprintf(`
 		SELECT sys_id, product_id, huifu_id, private_key, public_key, notify_url, sub_appid, enabled
-		FROM %s.huifu_pay_config
+		FROM %s.huifu_merchant_accounts
+		WHERE enabled = true AND is_deleted = false
+		ORDER BY weight DESC, created_at ASC
 		LIMIT 1
 	`, tenantSchema)
-	s.log.Info("Querying Huifu config", "query", huifuQuery)
+	s.log.Info("Querying Huifu config from multi-merchant", "query", huifuQuery)
 
 	var huifu HuifuPayConfig
 	err = s.db.Pool().QueryRow(ctx, huifuQuery).Scan(
@@ -139,54 +144,36 @@ func (s *PaymentConfigService) GetConfig(ctx context.Context, tenantSchema strin
 		}
 
 		config.Huifu = &huifu
-		s.log.Info("Huifu config loaded", "enabled", huifu.Enabled, "sys_id", huifu.SysID, "huifu_id", huifu.HuifuID, "sub_appid", huifu.SubAppID)
+		s.log.Info("Huifu config loaded from multi-merchant", "enabled", huifu.Enabled, "sys_id", huifu.SysID, "huifu_id", huifu.HuifuID, "sub_appid", huifu.SubAppID)
 	} else {
-		s.log.Warn("Huifu config not found or error", "error", err, "tenant_schema", tenantSchema)
+		s.log.Warn("Huifu multi-merchant config not found or error", "error", err, "tenant_schema", tenantSchema)
 	}
 
 	return config, nil
 }
 
 // UpdateWechatConfig updates WeChat Pay configuration
+// 优化：更新多商户表，移除单商户表操作
 func (s *PaymentConfigService) UpdateWechatConfig(ctx context.Context, tenantSchema string, cfg WechatPayConfig) error {
-	// Check if config exists
-	checkQuery := fmt.Sprintf(`SELECT COUNT(*) FROM %s.wechat_pay_config`, tenantSchema)
-	var count int
-	err := s.db.Pool().QueryRow(ctx, checkQuery).Scan(&count)
+	s.log.Info("UpdateWechatConfig called - updating multi-merchant table", "tenant_schema", tenantSchema, "enabled", cfg.Enabled)
+	
+	// 更新所有微信商户账号的启用状态
+	updateQuery := fmt.Sprintf(`
+		UPDATE %s.wechat_merchant_accounts 
+		SET enabled = $1, updated_at = NOW()
+		WHERE is_deleted = false
+	`, tenantSchema)
+	
+	result, err := s.db.Pool().Exec(ctx, updateQuery, cfg.Enabled)
 	if err != nil {
-		return fmt.Errorf("failed to check config: %w", err)
+		return fmt.Errorf("failed to update WeChat merchant accounts: %w", err)
 	}
-
-	if count == 0 {
-		// Insert new config
-		insertQuery := fmt.Sprintf(`
-			INSERT INTO %s.wechat_pay_config (
-				id, app_id, mch_id, api_key, api_key_v3, serial_no, 
-				private_key, certificate, notify_url, enabled
-			) VALUES (
-				gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, $9
-			)
-		`, tenantSchema)
-		_, err = s.db.Pool().Exec(ctx, insertQuery,
-			cfg.AppID, cfg.MchID, cfg.APIKey, cfg.APIKeyV3, cfg.SerialNo,
-			cfg.PrivateKey, cfg.Certificate, cfg.NotifyURL, cfg.Enabled,
-		)
-	} else {
-		// Update existing config
-		updateQuery := fmt.Sprintf(`
-			UPDATE %s.wechat_pay_config SET
-				app_id = $1, mch_id = $2, api_key = $3, api_key_v3 = $4,
-				serial_no = $5, private_key = $6, certificate = $7,
-				notify_url = $8, enabled = $9
-		`, tenantSchema)
-		_, err = s.db.Pool().Exec(ctx, updateQuery,
-			cfg.AppID, cfg.MchID, cfg.APIKey, cfg.APIKeyV3, cfg.SerialNo,
-			cfg.PrivateKey, cfg.Certificate, cfg.NotifyURL, cfg.Enabled,
-		)
-	}
-
-	if err != nil {
-		return fmt.Errorf("failed to update WeChat config: %w", err)
+	
+	rowsAffected := result.RowsAffected()
+	s.log.Info("WeChat merchant accounts updated", "rows_affected", rowsAffected, "enabled", cfg.Enabled)
+	
+	if rowsAffected == 0 {
+		s.log.Warn("No WeChat merchant accounts found to update")
 	}
 
 	return nil
@@ -237,45 +224,27 @@ func (s *PaymentConfigService) UpdateAlipayConfig(ctx context.Context, tenantSch
 }
 
 // UpdateHuifuConfig updates Huifu Pay configuration
+// 优化：更新多商户表，移除单商户表操作
 func (s *PaymentConfigService) UpdateHuifuConfig(ctx context.Context, tenantSchema string, cfg HuifuPayConfig) error {
-	// Check if config exists
-	checkQuery := fmt.Sprintf(`SELECT COUNT(*) FROM %s.huifu_pay_config`, tenantSchema)
-	var count int
-	err := s.db.Pool().QueryRow(ctx, checkQuery).Scan(&count)
+	s.log.Info("UpdateHuifuConfig called - updating multi-merchant table", "tenant_schema", tenantSchema, "enabled", cfg.Enabled)
+	
+	// 更新所有汇付商户账号的启用状态
+	updateQuery := fmt.Sprintf(`
+		UPDATE %s.huifu_merchant_accounts 
+		SET enabled = $1, updated_at = NOW()
+		WHERE is_deleted = false
+	`, tenantSchema)
+	
+	result, err := s.db.Pool().Exec(ctx, updateQuery, cfg.Enabled)
 	if err != nil {
-		return fmt.Errorf("failed to check config: %w", err)
+		return fmt.Errorf("failed to update Huifu merchant accounts: %w", err)
 	}
-
-	if count == 0 {
-		// Insert new config
-		insertQuery := fmt.Sprintf(`
-			INSERT INTO %s.huifu_pay_config (
-				id, sys_id, product_id, huifu_id, private_key, public_key,
-				notify_url, sub_appid, enabled
-			) VALUES (
-				gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8
-			)
-		`, tenantSchema)
-		_, err = s.db.Pool().Exec(ctx, insertQuery,
-			cfg.SysID, cfg.ProductID, cfg.HuifuID, cfg.PrivateKey, cfg.PublicKey,
-			cfg.NotifyURL, cfg.SubAppID, cfg.Enabled,
-		)
-	} else {
-		// Update existing config
-		updateQuery := fmt.Sprintf(`
-			UPDATE %s.huifu_pay_config SET
-				sys_id = $1, product_id = $2, huifu_id = $3, private_key = $4,
-				public_key = $5, notify_url = $6, sub_appid = $7, enabled = $8,
-				updated_at = NOW()
-		`, tenantSchema)
-		_, err = s.db.Pool().Exec(ctx, updateQuery,
-			cfg.SysID, cfg.ProductID, cfg.HuifuID, cfg.PrivateKey, cfg.PublicKey,
-			cfg.NotifyURL, cfg.SubAppID, cfg.Enabled,
-		)
-	}
-
-	if err != nil {
-		return fmt.Errorf("failed to update Huifu config: %w", err)
+	
+	rowsAffected := result.RowsAffected()
+	s.log.Info("Huifu merchant accounts updated", "rows_affected", rowsAffected, "enabled", cfg.Enabled)
+	
+	if rowsAffected == 0 {
+		s.log.Warn("No Huifu merchant accounts found to update")
 	}
 
 	return nil
