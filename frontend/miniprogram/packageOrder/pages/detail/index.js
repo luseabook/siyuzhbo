@@ -7,11 +7,11 @@ Page({
     orderId: '',
     order: null,
     loading: true,
-    
+
     // 物流信息
     logistics: null,
     showLogistics: false,
-    
+
     // 评价相关
     showReviewPopup: false,
     reviewData: {
@@ -21,10 +21,10 @@ Page({
       anonymous: false
     },
     currentReviewItem: null,
-    
+
     // 操作状态
     operating: false,
-    
+
     // 支付中状态 - 防重复点击
     paying: false
   },
@@ -32,13 +32,13 @@ Page({
   onLoad(options) {
     this.setData({ orderId: options.id })
     this.loadOrderDetail()
-    
+
     // 如果带有pay参数，自动发起支付
     if (options.pay === '1') {
       // 延迟发起支付，等待订单详情加载完成
       this._autoPay = true
     }
-    
+
     // 如果带有action参数，执行相应操作
     if (options.action === 'review') {
       // 延迟显示评价弹窗
@@ -66,20 +66,20 @@ Page({
   // 加载订单详情
   async loadOrderDetail() {
     const { orderId } = this.data
-    
+
     this.setData({ loading: true })
-    
+
     try {
       const order = await orderService.getOrderDetail(orderId)
-      
+
       // 处理订单数据
       const processedOrder = this.processOrder(order)
-      
+
       this.setData({
         order: processedOrder,
         loading: false
       })
-      
+
       // 如果需要自动支付
       if (this._autoPay && processedOrder.show_pay_btn) {
         this._autoPay = false
@@ -87,7 +87,7 @@ Page({
           this.payOrder()
         }, 300)
       }
-      
+
       // 如果是已发货状态，加载物流信息
       if (order.status === ORDER_STATUS.SHIPPED) {
         this.loadLogistics()
@@ -144,7 +144,7 @@ Page({
   // 构建时间线
   buildTimeline(order) {
     const timeline = []
-    
+
     if (order.created_at) {
       timeline.push({
         title: '订单提交',
@@ -152,7 +152,7 @@ Page({
         desc: '订单提交成功'
       })
     }
-    
+
     if (order.paid_at) {
       timeline.push({
         title: '支付成功',
@@ -160,7 +160,7 @@ Page({
         desc: '订单支付成功'
       })
     }
-    
+
     if (order.shipped_at) {
       timeline.push({
         title: '商家发货',
@@ -168,7 +168,7 @@ Page({
         desc: order.express_company ? `${order.express_company} ${order.express_no}` : '商品已发出'
       })
     }
-    
+
     if (order.completed_at) {
       timeline.push({
         title: '订单完成',
@@ -176,7 +176,7 @@ Page({
         desc: '订单已完成'
       })
     }
-    
+
     if (order.cancelled_at) {
       timeline.push({
         title: '订单取消',
@@ -184,14 +184,14 @@ Page({
         desc: order.cancel_reason || '订单已取消'
       })
     }
-    
+
     return timeline.reverse() // 最新的在前面
   },
 
   // 加载物流信息
   async loadLogistics() {
     const { orderId } = this.data
-    
+
     try {
       const logistics = await orderService.getLogistics(orderId)
       this.setData({ logistics })
@@ -253,19 +253,19 @@ Page({
   // 支付订单
   async payOrder() {
     const { orderId, paying } = this.data
-    
+
     // 防重复点击：如果正在支付中，显示提示并返回
     if (paying) {
       wx.showToast({ title: '正在处理中，请稍候', icon: 'none' })
       return
     }
-    
+
     // 设置支付中状态
     this.setData({ paying: true })
-    
+
     try {
       const payParams = await orderService.getPayParams(orderId)
-      
+
       await new Promise((resolve, reject) => {
         wx.requestPayment({
           timeStamp: payParams.timeStamp || payParams.timestamp,
@@ -277,11 +277,11 @@ Page({
           fail: reject
         })
       })
-      
+
       wx.showToast({ title: '支付成功', icon: 'success' })
       wx.setStorageSync('order_list_refresh', true)
       this.loadOrderDetail()
-      
+
     } catch (e) {
       if (e.errMsg && e.errMsg.includes('cancel')) {
         // 用户取消支付
@@ -313,7 +313,7 @@ Page({
   // 取消订单
   cancelOrder() {
     const { orderId } = this.data
-    
+
     wx.showModal({
       title: '取消订单',
       content: '确定要取消该订单吗？',
@@ -335,7 +335,7 @@ Page({
   // 确认收货
   confirmReceipt() {
     const { orderId } = this.data
-    
+
     wx.showModal({
       title: '确认收货',
       content: '请确认您已收到商品',
@@ -358,19 +358,19 @@ Page({
   applyRefund(e) {
     const { orderId } = this.data
     const itemId = e.currentTarget.dataset.itemId
-    
+
     let url = `/packageOrder/pages/refund/index?order_id=${orderId}`
     if (itemId) {
       url += `&item_id=${itemId}`
     }
-    
+
     wx.navigateTo({ url })
   },
 
   // 删除订单
   deleteOrder() {
     const { orderId } = this.data
-    
+
     wx.showModal({
       title: '删除订单',
       content: '确定要删除该订单吗？删除后无法恢复',
@@ -395,13 +395,13 @@ Page({
   showReviewPopup(e) {
     const { order } = this.data
     if (!order || !order.items || order.items.length === 0) return
-    
+
     // 获取要评价的商品
     let item = order.items[0]
     if (e && e.currentTarget.dataset.itemId) {
       item = order.items.find(i => i.id === e.currentTarget.dataset.itemId) || item
     }
-    
+
     this.setData({
       showReviewPopup: true,
       currentReviewItem: item,
@@ -444,12 +444,12 @@ Page({
   chooseReviewImages() {
     const { reviewData } = this.data
     const remaining = 9 - reviewData.images.length
-    
+
     if (remaining <= 0) {
       wx.showToast({ title: '最多上传9张图片', icon: 'none' })
       return
     }
-    
+
     wx.chooseMedia({
       count: remaining,
       mediaType: ['image'],
@@ -475,20 +475,20 @@ Page({
   // 提交评价
   async submitReview() {
     const { orderId, currentReviewItem, reviewData, operating } = this.data
-    
+
     if (operating) return
-    
+
     if (!reviewData.content.trim()) {
       wx.showToast({ title: '请输入评价内容', icon: 'none' })
       return
     }
-    
+
     this.setData({ operating: true })
-    
+
     try {
       // TODO: 上传图片到OSS
       // const uploadedImages = await this.uploadImages(reviewData.images)
-      
+
       await orderService.submitReview({
         order_id: orderId,
         order_item_id: currentReviewItem.id,
@@ -498,12 +498,12 @@ Page({
         images: reviewData.images, // 实际应该是上传后的URL
         anonymous: reviewData.anonymous
       })
-      
+
       wx.showToast({ title: '评价成功', icon: 'success' })
       this.setData({ showReviewPopup: false })
       wx.setStorageSync('order_list_refresh', true)
       this.loadOrderDetail()
-      
+
     } catch (e) {
       wx.showToast({ title: e.message || '评价失败', icon: 'none' })
     } finally {

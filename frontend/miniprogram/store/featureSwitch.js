@@ -87,9 +87,9 @@ const featureSwitchStore = {
 
     // 审核模式下隐藏直播、分销、秒杀、拼团、优惠券、红包
     if (this.reviewMode) {
-      if (feature === 'live' || feature === 'distribution' || 
-          feature === 'seckill' || feature === 'combination' ||
-          feature === 'coupon' || feature === 'red_packet') {
+      if (feature === 'live' || feature === 'distribution' ||
+        feature === 'seckill' || feature === 'combination' ||
+        feature === 'coupon' || feature === 'red_packet') {
         return false
       }
     }

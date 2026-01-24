@@ -60,11 +60,11 @@ func (h *PaymentConfigHandler) GetConfig(c echo.Context) error {
 			"notify_url": "",
 		},
 		"alipay": map[string]interface{}{
-			"enabled":           false,
-			"app_id":            "",
-			"notify_url":        "",
-			"return_url":        "",
-			"sign_type":         "RSA2",
+			"enabled":    false,
+			"app_id":     "",
+			"notify_url": "",
+			"return_url": "",
+			"sign_type":  "RSA2",
 		},
 	}
 
@@ -73,11 +73,11 @@ func (h *PaymentConfigHandler) GetConfig(c echo.Context) error {
 			"enabled":         config.Wechat.Enabled,
 			"app_id":          config.Wechat.AppID,
 			"mch_id":          config.Wechat.MchID,
-			"api_key":         config.Wechat.APIKey,         // 显示完整密钥
-			"api_v3_key":      config.Wechat.APIKeyV3,       // 显示完整密钥
+			"api_key":         config.Wechat.APIKey,   // 显示完整密钥
+			"api_v3_key":      config.Wechat.APIKeyV3, // 显示完整密钥
 			"serial_no":       config.Wechat.SerialNo,
-			"private_key":     config.Wechat.PrivateKey,     // 显示完整私钥
-			"certificate":     config.Wechat.Certificate,   // 显示完整证书
+			"private_key":     config.Wechat.PrivateKey,  // 显示完整私钥
+			"certificate":     config.Wechat.Certificate, // 显示完整证书
 			"notify_url":      config.Wechat.NotifyURL,
 			"has_private_key": config.Wechat.PrivateKey != "",
 			"has_certificate": config.Wechat.Certificate != "",
@@ -86,14 +86,14 @@ func (h *PaymentConfigHandler) GetConfig(c echo.Context) error {
 
 	if config.Alipay != nil {
 		response["alipay"] = map[string]interface{}{
-			"enabled":            config.Alipay.Enabled,
-			"app_id":             config.Alipay.AppID,
-			"private_key":        maskSecret(config.Alipay.PrivateKey),
-			"alipay_public_key":  maskSecret(config.Alipay.AlipayPublicKey),
-			"notify_url":         config.Alipay.NotifyURL,
-			"return_url":         config.Alipay.ReturnURL,
-			"has_private_key":    config.Alipay.PrivateKey != "",
-			"has_public_key":     config.Alipay.AlipayPublicKey != "",
+			"enabled":           config.Alipay.Enabled,
+			"app_id":            config.Alipay.AppID,
+			"private_key":       maskSecret(config.Alipay.PrivateKey),
+			"alipay_public_key": maskSecret(config.Alipay.AlipayPublicKey),
+			"notify_url":        config.Alipay.NotifyURL,
+			"return_url":        config.Alipay.ReturnURL,
+			"has_private_key":   config.Alipay.PrivateKey != "",
+			"has_public_key":    config.Alipay.AlipayPublicKey != "",
 		}
 	}
 
@@ -109,14 +109,14 @@ func (h *PaymentConfigHandler) GetConfig(c echo.Context) error {
 
 	if config.Huifu != nil {
 		response["huifu"] = map[string]interface{}{
-			"enabled":        config.Huifu.Enabled,
-			"sys_id":         config.Huifu.SysID,
-			"product_id":     config.Huifu.ProductID,
-			"huifu_id":       config.Huifu.HuifuID,
-			"private_key":    maskSecret(config.Huifu.PrivateKey),
-			"public_key":     maskSecret(config.Huifu.PublicKey),
-			"notify_url":     config.Huifu.NotifyURL,
-			"sub_appid":      config.Huifu.SubAppID,
+			"enabled":         config.Huifu.Enabled,
+			"sys_id":          config.Huifu.SysID,
+			"product_id":      config.Huifu.ProductID,
+			"huifu_id":        config.Huifu.HuifuID,
+			"private_key":     maskSecret(config.Huifu.PrivateKey),
+			"public_key":      maskSecret(config.Huifu.PublicKey),
+			"notify_url":      config.Huifu.NotifyURL,
+			"sub_appid":       config.Huifu.SubAppID,
 			"has_private_key": config.Huifu.PrivateKey != "",
 			"has_public_key":  config.Huifu.PublicKey != "",
 		}
@@ -749,6 +749,10 @@ func testWechatPayConnection(config *service.WechatPayConfig) (string, error) {
 			return "参数错误: " + errResp.Message, fmt.Errorf("%s", errMsg)
 		case "MCH_NOT_EXISTS":
 			return "商户号不存在，请检查商户号是否正确", fmt.Errorf("%s", errMsg)
+		case "RESOURCE_NOT_EXISTS":
+			// 对于使用微信支付公钥（而不是平台证书）的商户，下载平台证书接口会返回 RESOURCE_NOT_EXISTS
+			// 能收到这个错误说明签名验证已通过，即商户号和私钥是正确的
+			return "连接测试成功 (检测到新版微信支付公钥配置)", nil
 		default:
 			return errMsg, fmt.Errorf("%s", errMsg)
 		}

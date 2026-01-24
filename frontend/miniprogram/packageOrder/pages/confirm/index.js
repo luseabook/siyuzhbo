@@ -11,34 +11,34 @@ Page({
     productId: '',
     skuId: '',
     quantity: 1,
-    
+
     // 收货地址
     address: null,
-    
+
     // 商品列表
     orderItems: [],
-    
+
     // 优惠券
     coupons: [],
     selectedCoupon: null,
     showCouponPopup: false,
-    
+
     // 金额计算
     goodsAmount: 0,      // 商品总额
     freightAmount: 0,    // 运费
     discountAmount: 0,   // 优惠金额
     totalAmount: 0,      // 应付金额
-    
+
     // 备注
     remark: '',
-    
+
     // 提交状态
     submitting: false
   },
 
   onLoad(options) {
     console.log('[OrderConfirm] onLoad options:', JSON.stringify(options))
-    
+
     // 解析来源参数
     if (options.items) {
       // 从商品详情页立即购买 - 直接传递商品信息
@@ -56,7 +56,7 @@ Page({
         console.error('[OrderConfirm] Failed to parse items:', e)
       }
     }
-    
+
     if (options.cart_ids) {
       // 从购物车结算
       this.setData({
@@ -72,32 +72,32 @@ Page({
         quantity: parseInt(options.quantity) || 1
       })
     }
-    
+
     this.loadOrderData()
   },
 
   // 已有商品信息时加载订单数据
   async loadOrderDataWithItems() {
     this.setData({ loading: true })
-    
+
     try {
       // 只需要加载地址
       await this.loadDefaultAddress()
-      
+
       // 计算商品金额
       this.calculateGoodsAmount()
-      
+
       // 加载可用优惠券（静默失败）
       try {
         await this.loadAvailableCoupons()
       } catch (e) {
         console.log('加载优惠券失败，忽略:', e)
       }
-      
+
       // 计算运费和总金额
       await this.calculateFreight()
       this.calculateAmount()
-      
+
       this.setData({ loading: false })
     } catch (e) {
       console.error('[OrderConfirm] loadOrderDataWithItems error:', e)
@@ -120,22 +120,22 @@ Page({
   // 加载订单数据
   async loadOrderData() {
     this.setData({ loading: true })
-    
+
     try {
       // 并行加载地址和订单商品
       await Promise.all([
         this.loadDefaultAddress(),
         this.loadOrderItems()
       ])
-      
+
       // 计算商品金额后加载可用优惠券
       this.calculateGoodsAmount()
       await this.loadAvailableCoupons()
-      
+
       // 计算运费和总金额
       await this.calculateFreight()
       this.calculateAmount()
-      
+
       this.setData({ loading: false })
     } catch (e) {
       console.error('加载订单数据失败:', e)
@@ -161,10 +161,10 @@ Page({
   // 加载订单商品
   async loadOrderItems() {
     const { sourceType, cartIds, productId, skuId, quantity } = this.data
-    
+
     try {
       let orderItems = []
-      
+
       if (sourceType === 'cart') {
         // 从购物车获取选中商品
         orderItems = await orderService.getCheckoutItems(cartIds)
@@ -172,13 +172,13 @@ Page({
         // 立即购买 - 获取商品信息
         const res = await get(`/products/${productId}`)
         const product = res.data || res
-        
+
         // 查找SKU
         let sku = null
         if (skuId && product.skus) {
           sku = product.skus.find(s => s.id === skuId)
         }
-        
+
         orderItems = [{
           product_id: product.id,
           product_name: product.name,
@@ -190,7 +190,7 @@ Page({
           stock: sku ? sku.stock : product.stock
         }]
       }
-      
+
       this.setData({ orderItems })
       return orderItems
     } catch (e) {
@@ -225,23 +225,23 @@ Page({
   // 计算运费
   async calculateFreight() {
     const { address, orderItems, goodsAmount } = this.data
-    
+
     if (!address || orderItems.length === 0) {
       this.setData({ freightAmount: 0 })
       return
     }
-    
+
     try {
       const items = orderItems.map(item => ({
         product_id: item.product_id,
         quantity: item.quantity
       }))
       const result = await orderService.calculateFreight(address.id, items)
-      
+
       if (!result.canDeliver) {
         wx.showToast({ title: result.noDeliverMsg || '该地区暂不支持配送', icon: 'none' })
       }
-      
+
       this.setData({ freightAmount: result.freight || 0 })
     } catch (e) {
       console.error('计算运费失败:', e)
@@ -254,7 +254,7 @@ Page({
   // 计算金额
   calculateAmount() {
     const { goodsAmount, freightAmount, selectedCoupon } = this.data
-    
+
     // 优惠金额
     let discountAmount = 0
     if (selectedCoupon) {
@@ -267,10 +267,10 @@ Page({
       // 优惠金额不能超过商品金额
       discountAmount = Math.min(discountAmount, goodsAmount)
     }
-    
+
     // 应付金额
     const totalAmount = Math.max(0, goodsAmount + freightAmount - discountAmount)
-    
+
     this.setData({
       goodsAmount: parseFloat(goodsAmount).toFixed(2),
       freightAmount: parseFloat(freightAmount).toFixed(2),
@@ -289,12 +289,12 @@ Page({
   // 显示优惠券选择弹窗
   showCouponSelector() {
     const { coupons } = this.data
-    
+
     if (coupons.length === 0) {
       wx.showToast({ title: '暂无可用优惠券', icon: 'none' })
       return
     }
-    
+
     this.setData({ showCouponPopup: true })
   },
 
@@ -307,20 +307,20 @@ Page({
   selectCoupon(e) {
     const { index } = e.currentTarget.dataset
     const { coupons } = this.data
-    
+
     if (index === -1) {
       // 不使用优惠券
-      this.setData({ 
+      this.setData({
         selectedCoupon: null,
         showCouponPopup: false
       })
     } else {
-      this.setData({ 
+      this.setData({
         selectedCoupon: coupons[index],
         showCouponPopup: false
       })
     }
-    
+
     this.calculateAmount()
   },
 
@@ -331,39 +331,39 @@ Page({
 
   // 提交订单
   async submitOrder() {
-    const { 
-      address, orderItems, selectedCoupon, 
-      sourceType, cartIds, remark, submitting 
+    const {
+      address, orderItems, selectedCoupon,
+      sourceType, cartIds, remark, submitting
     } = this.data
-    
+
     if (submitting) return
-    
+
     // 验证地址
     if (!address) {
       wx.showToast({ title: '请选择收货地址', icon: 'none' })
       return
     }
-    
+
     // 验证商品
     if (orderItems.length === 0) {
       wx.showToast({ title: '请选择商品', icon: 'none' })
       return
     }
-    
+
     // 检查库存
     const outOfStockItem = orderItems.find(item => item.stock !== undefined && item.quantity > item.stock)
     if (outOfStockItem) {
       wx.showToast({ title: `${outOfStockItem.product_name}库存不足`, icon: 'none' })
       return
     }
-    
+
     this.setData({ submitting: true })
     wx.showLoading({ title: '提交中...', mask: true })
-    
+
     try {
       // 构建订单数据 - 后端需要 receiver_name, receiver_phone, receiver_address
       const receiverAddress = `${address.province || ''}${address.city || ''}${address.district || ''}${address.detail || ''}`
-      
+
       const orderData = {
         receiver_name: address.name || address.receiver_name || '',
         receiver_phone: address.phone || address.receiver_phone || '',
@@ -377,24 +377,24 @@ Page({
         remark: remark || '',
         source: sourceType || 'buy_now'
       }
-      
+
       console.log('[OrderConfirm] Creating order with data:', JSON.stringify(orderData))
-      
+
       // 创建订单
       const result = await orderService.createOrder(orderData)
       console.log('[OrderConfirm] Order created:', JSON.stringify(result))
-      
+
       const order = result.order || result
-      
+
       if (!order || !order.id) {
         throw new Error('订单创建失败')
       }
-      
+
       wx.hideLoading()
-      
+
       // 调用微信支付
       await this.requestPayment(order)
-      
+
     } catch (e) {
       wx.hideLoading()
       console.error('提交订单失败:', e)
@@ -412,7 +412,7 @@ Page({
       console.log('[OrderConfirm] Getting pay params for order:', order.id)
       const payParams = await orderService.getPayParams(order.id)
       console.log('[OrderConfirm] Pay params received:', JSON.stringify(payParams))
-      
+
       // 调用微信支付
       await new Promise((resolve, reject) => {
         const paymentParams = {
@@ -432,10 +432,10 @@ Page({
           }
         })
       })
-      
+
       // 支付成功
       wx.showToast({ title: '支付成功', icon: 'success' })
-      
+
       // 清除购物车缓存
       if (this.data.sourceType === 'cart') {
         // 触发购物车更新
@@ -445,14 +445,14 @@ Page({
           cartPage.loadCartData()
         }
       }
-      
+
       // 跳转到订单详情
       setTimeout(() => {
         wx.redirectTo({
           url: `/packageOrder/pages/detail/index?id=${order.id}`
         })
       }, 1500)
-      
+
     } catch (e) {
       if (e.errMsg && e.errMsg.includes('cancel')) {
         // 用户取消支付
