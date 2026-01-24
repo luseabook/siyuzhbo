@@ -142,10 +142,32 @@ func (h *MerchantHandler) Create(c echo.Context) error {
 		})
 	}
 
+	// Requirement 1.6: Return full account details including sensitive data for immediate use/verification
+	// This matches the behavior of GetByID and List for operators
+	resp := account.ToResponse()
+	data := map[string]interface{}{
+		"id":              resp.ID,
+		"name":            resp.Name,
+		"app_id":          resp.AppID,
+		"mch_id":          resp.MchID,
+		"masked_api_key":  resp.MaskedAPIKey,
+		"api_key":         account.APIKey,
+		"api_key_v3":      account.APIKeyV3,
+		"private_key":     account.PrivateKey,
+		"certificate":     account.Certificate,
+		"serial_no":       resp.SerialNo,
+		"has_certificate": resp.HasCertificate,
+		"notify_url":      resp.NotifyURL,
+		"weight":          resp.Weight,
+		"enabled":         resp.Enabled,
+		"created_at":      resp.CreatedAt,
+		"updated_at":      resp.UpdatedAt,
+	}
+
 	return c.JSON(http.StatusOK, map[string]interface{}{
 		"code":    0,
 		"message": "创建成功",
-		"data":    account.ToResponse(),
+		"data":    data,
 	})
 }
 
@@ -273,10 +295,31 @@ func (h *MerchantHandler) Update(c echo.Context) error {
 		})
 	}
 
+	// Requirement 1.6: Return full account details including sensitive data for immediate use/verification
+	resp := account.ToResponse()
+	data := map[string]interface{}{
+		"id":              resp.ID,
+		"name":            resp.Name,
+		"app_id":          resp.AppID,
+		"mch_id":          resp.MchID,
+		"masked_api_key":  resp.MaskedAPIKey,
+		"api_key":         account.APIKey,
+		"api_key_v3":      account.APIKeyV3,
+		"private_key":     account.PrivateKey,
+		"certificate":     account.Certificate,
+		"serial_no":       resp.SerialNo,
+		"has_certificate": resp.HasCertificate,
+		"notify_url":      resp.NotifyURL,
+		"weight":          resp.Weight,
+		"enabled":         resp.Enabled,
+		"created_at":      resp.CreatedAt,
+		"updated_at":      resp.UpdatedAt,
+	}
+
 	return c.JSON(http.StatusOK, map[string]interface{}{
 		"code":    0,
 		"message": "更新成功",
-		"data":    account.ToResponse(),
+		"data":    data,
 	})
 }
 

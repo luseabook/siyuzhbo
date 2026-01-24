@@ -98,7 +98,6 @@ func (r *MerchantAccountRepository) decryptSensitiveFields(account *models.Wecha
 	return nil
 }
 
-
 // Create creates a new merchant account
 // Requirements 1.1: Support storing multiple merchant accounts per tenant
 func (r *MerchantAccountRepository) Create(ctx context.Context, tenantID string, account *models.WechatMerchantAccount) error {
@@ -145,6 +144,9 @@ func (r *MerchantAccountRepository) Update(ctx context.Context, tenantID string,
 		return err
 	}
 
+	// Log update attempt (debug)
+	fmt.Printf("Updating merchant account: %s, ID: %s\n", account.Name, account.ID)
+
 	schemaName := r.getSchemaName(tenantID)
 	query := fmt.Sprintf(`
 		UPDATE %s.wechat_merchant_accounts SET
@@ -189,7 +191,6 @@ func (r *MerchantAccountRepository) Delete(ctx context.Context, tenantID, id str
 	}
 	return nil
 }
-
 
 // GetByID gets a merchant account by ID
 func (r *MerchantAccountRepository) GetByID(ctx context.Context, tenantID, id string) (*models.WechatMerchantAccount, error) {
@@ -294,7 +295,6 @@ func (r *MerchantAccountRepository) List(ctx context.Context, tenantID string) (
 
 	return accounts, nil
 }
-
 
 // ListEnabled returns all enabled, non-deleted merchant accounts
 // Requirements 2.5: Only consider enabled merchant accounts in selection pool
