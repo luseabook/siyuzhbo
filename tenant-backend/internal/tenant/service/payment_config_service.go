@@ -86,9 +86,9 @@ func (s *PaymentConfigService) GetConfig(ctx context.Context, tenantSchema strin
 		&wechat.NotifyURL, &wechat.Enabled,
 	)
 	if err == nil {
-		// 自动生成默认 NotifyURL
+		// 自动生成默认 NotifyURL (使用新的公开接口，支持跨租户查找)
 		if wechat.NotifyURL == "" && s.cfg != nil && s.cfg.Server.BaseURL != "" {
-			wechat.NotifyURL = fmt.Sprintf("%s/api/v1/payment/notify", s.cfg.Server.BaseURL)
+			wechat.NotifyURL = fmt.Sprintf("%s/api/v1/payment/wechat/notify", s.cfg.Server.BaseURL)
 			s.log.Info("Using generated WeChat NotifyURL", "url", wechat.NotifyURL)
 		}
 
@@ -156,22 +156,22 @@ func (s *PaymentConfigService) GetConfig(ctx context.Context, tenantSchema strin
 // 优化：更新多商户表，移除单商户表操作
 func (s *PaymentConfigService) UpdateWechatConfig(ctx context.Context, tenantSchema string, cfg WechatPayConfig) error {
 	s.log.Info("UpdateWechatConfig called - updating multi-merchant table", "tenant_schema", tenantSchema, "enabled", cfg.Enabled)
-	
+
 	// 更新所有微信商户账号的启用状态
 	updateQuery := fmt.Sprintf(`
 		UPDATE %s.wechat_merchant_accounts 
 		SET enabled = $1, updated_at = NOW()
 		WHERE is_deleted = false
 	`, tenantSchema)
-	
+
 	result, err := s.db.Pool().Exec(ctx, updateQuery, cfg.Enabled)
 	if err != nil {
 		return fmt.Errorf("failed to update WeChat merchant accounts: %w", err)
 	}
-	
+
 	rowsAffected := result.RowsAffected()
 	s.log.Info("WeChat merchant accounts updated", "rows_affected", rowsAffected, "enabled", cfg.Enabled)
-	
+
 	if rowsAffected == 0 {
 		s.log.Warn("No WeChat merchant accounts found to update")
 	}
@@ -227,22 +227,22 @@ func (s *PaymentConfigService) UpdateAlipayConfig(ctx context.Context, tenantSch
 // 优化：更新多商户表，移除单商户表操作
 func (s *PaymentConfigService) UpdateHuifuConfig(ctx context.Context, tenantSchema string, cfg HuifuPayConfig) error {
 	s.log.Info("UpdateHuifuConfig called - updating multi-merchant table", "tenant_schema", tenantSchema, "enabled", cfg.Enabled)
-	
+
 	// 更新所有汇付商户账号的启用状态
 	updateQuery := fmt.Sprintf(`
 		UPDATE %s.huifu_merchant_accounts 
 		SET enabled = $1, updated_at = NOW()
 		WHERE is_deleted = false
 	`, tenantSchema)
-	
+
 	result, err := s.db.Pool().Exec(ctx, updateQuery, cfg.Enabled)
 	if err != nil {
 		return fmt.Errorf("failed to update Huifu merchant accounts: %w", err)
 	}
-	
+
 	rowsAffected := result.RowsAffected()
 	s.log.Info("Huifu merchant accounts updated", "rows_affected", rowsAffected, "enabled", cfg.Enabled)
-	
+
 	if rowsAffected == 0 {
 		s.log.Warn("No Huifu merchant accounts found to update")
 	}

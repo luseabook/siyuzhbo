@@ -1,4 +1,4 @@
-﻿package router
+package router
 
 import (
 	"context"
@@ -1267,10 +1267,15 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 	userAfterSales.POST("/:id/return", afterSaleHandler.UserSubmitReturn) // Submit return tracking
 	userAfterSales.POST("/:id/cancel", afterSaleHandler.UserCancel)       // Cancel after-sale
 
-	// Payment callback (public endpoint)
-	api.POST("/payment/notify", paymentHandler.PaymentNotify)            // WeChat payment callback (32.5)
-	api.POST("/payment/huifu/notify", paymentHandler.HuifuPaymentNotify) // Huifu payment callback
-	api.POST("/huifu/notify", paymentHandler.HuifuPaymentNotifyPublic)   // Huifu payment callback (public, matches notify_url)
+	// Payment callback (public endpoint) - Register on root router to avoid middleware issues
+	// These endpoints skip tenant middleware and perform cross-tenant lookup internally
+	// WeChat payment callback (32.5)
+	e.POST("/api/v1/payment/notify", paymentHandler.PaymentNotify)
+	e.POST("/api/v1/payment/wechat/notify", paymentHandler.PaymentNotifyPublic)
+
+	// Huifu payment callback
+	e.POST("/api/v1/payment/huifu/notify", paymentHandler.HuifuPaymentNotify)
+	e.POST("/api/v1/huifu/notify", paymentHandler.HuifuPaymentNotifyPublic)
 
 	// Live (Requirements 30.1-30.12)
 	userLive := user.Group("/live")

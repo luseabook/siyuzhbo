@@ -1,6 +1,7 @@
-﻿package handler
+package handler
 
 import (
+	"encoding/json"
 	"encoding/xml"
 	"io"
 	"net/http"
@@ -92,6 +93,39 @@ func (h *PaymentHandler) PaymentNotify(c echo.Context) error {
 		})
 	}
 
+	// 1. Try Parse as V3 JSON (API v3)
+	// API v3 callbacks are JSON and contain "resource_type"
+	notifyV3 := &models.WechatPaymentNotifyV3{}
+	if err := json.Unmarshal(body, notifyV3); err == nil && notifyV3.ResourceType == "encrypt-resource" {
+		// This is a V3 callback
+		headers := map[string]string{
+			"Wechatpay-Serial":    c.Request().Header.Get("Wechatpay-Serial"),
+			"Wechatpay-Signature": c.Request().Header.Get("Wechatpay-Signature"),
+			"Wechatpay-Timestamp": c.Request().Header.Get("Wechatpay-Timestamp"),
+			"Wechatpay-Nonce":     c.Request().Header.Get("Wechatpay-Nonce"),
+		}
+
+		// SECURITY: Ensure callback service is initialized
+		if h.callbackService == nil {
+			return c.JSON(http.StatusInternalServerError, map[string]string{
+				"code":    "FAIL",
+				"message": "callback service not initialized",
+			})
+		}
+
+		if err := h.callbackService.HandleMultiMerchantNotifyV3(c.Request().Context(), tenantID, notifyV3, headers, string(body)); err != nil {
+			return c.JSON(http.StatusInternalServerError, map[string]string{
+				"code":    "FAIL",
+				"message": err.Error(),
+			})
+		}
+		return c.JSON(http.StatusOK, map[string]string{
+			"code":    "SUCCESS",
+			"message": "OK",
+		})
+	}
+
+	// 2. Fallback to Parse XML (API v2)
 	// Parse XML to get notify data and raw params
 	notify := &models.WechatPaymentNotify{}
 	if err := xml.Unmarshal(body, notify); err != nil {
@@ -134,6 +168,86 @@ func (h *PaymentHandler) PaymentNotify(c echo.Context) error {
 
 	// Fall back to standard payment notify handling
 	if err := h.service.HandlePaymentNotify(c.Request().Context(), tenantID, notify); err != nil {
+		return c.XML(http.StatusOK, models.PaymentCallbackResponse{
+			ReturnCode: "FAIL",
+			ReturnMsg:  err.Error(),
+		})
+	}
+
+	return c.XML(http.StatusOK, models.PaymentCallbackResponse{
+		ReturnCode: "SUCCESS",
+		ReturnMsg:  "OK",
+	})
+}
+
+// PaymentNotifyPublic handles POST /payment/wechat/notify - WeChat payment callback (public)
+// This endpoint performs cross-tenant lookup and does not rely on middleware headers
+func (h *PaymentHandler) PaymentNotifyPublic(c echo.Context) error {
+	// Try to get tenantID from context (if available via config or optional middleware)
+	tenantID := middleware.GetTenantID(c)
+	if tenantID == "" {
+		if tid, ok := c.Get("tenant_id").(string); ok && tid != "" {
+			tenantID = tid
+		}
+	}
+
+	// Read raw body
+	body, err := io.ReadAll(c.Request().Body)
+	if err != nil {
+		return c.XML(http.StatusOK, models.PaymentCallbackResponse{
+			ReturnCode: "FAIL",
+			ReturnMsg:  "Failed to read request body",
+		})
+	}
+
+	// 1. Try Parse as V3 JSON (API v3) for Multi-Merchant Public Callback
+	notifyV3 := &models.WechatPaymentNotifyV3{}
+	if err := json.Unmarshal(body, notifyV3); err == nil && notifyV3.ResourceType == "encrypt-resource" {
+		// This is a V3 callback on the public endpoint
+		// SECURITY: Ensure callback service is initialized
+		if h.callbackService == nil {
+			return c.JSON(http.StatusInternalServerError, map[string]string{
+				"code":    "FAIL",
+				"message": "callback service not initialized",
+			})
+		}
+
+		headers := map[string]string{
+			"Wechatpay-Serial":    c.Request().Header.Get("Wechatpay-Serial"),
+			"Wechatpay-Signature": c.Request().Header.Get("Wechatpay-Signature"),
+			"Wechatpay-Timestamp": c.Request().Header.Get("Wechatpay-Timestamp"),
+			"Wechatpay-Nonce":     c.Request().Header.Get("Wechatpay-Nonce"),
+		}
+
+		if err := h.callbackService.HandlePaymentNotifyPublicV3(c.Request().Context(), notifyV3, headers, string(body)); err != nil {
+			return c.JSON(http.StatusInternalServerError, map[string]string{
+				"code":    "FAIL",
+				"message": err.Error(),
+			})
+		}
+		return c.JSON(http.StatusOK, map[string]string{
+			"code":    "SUCCESS",
+			"message": "OK",
+		})
+	}
+
+	// Parse XML to get notify data
+	notify := &models.WechatPaymentNotify{}
+	if err := xml.Unmarshal(body, notify); err != nil {
+		return c.XML(http.StatusOK, models.PaymentCallbackResponse{
+			ReturnCode: "FAIL",
+			ReturnMsg:  "Invalid XML format",
+		})
+	}
+
+	// Parse raw params for signature verification if needed (handled in service)
+	// rawParams := parseXMLToMap(body)
+
+	// Call public service method which handles tenant lookup
+	// Note: We don't support multi-merchant lookup in this public handler yet,
+	// unless we enhance HandlePaymentNotifyPublic to also do that lookup.
+	// For now, this fixes the standard WeChat Pay callback issue.
+	if err := h.service.HandlePaymentNotifyPublic(c.Request().Context(), tenantID, notify); err != nil {
 		return c.XML(http.StatusOK, models.PaymentCallbackResponse{
 			ReturnCode: "FAIL",
 			ReturnMsg:  err.Error(),

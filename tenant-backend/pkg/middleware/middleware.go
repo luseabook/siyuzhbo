@@ -1,9 +1,10 @@
-﻿package middleware
+package middleware
 
 import (
 	"context"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"live-commerce-tenant/pkg/database"
@@ -183,7 +184,7 @@ func UserAuthMiddlewareWithSecret(secret string) echo.MiddlewareFunc {
 			// Only set if present in token, don't override existing values from TenantMiddleware
 			tenantID, _ := claims["tenant_id"].(string)
 			schemaName, _ := claims["schema"].(string)
-			
+
 			// If schema is empty but tenant_id exists, derive schema from tenant_id
 			if schemaName == "" && tenantID != "" {
 				schemaName = database.GetSchemaName(tenantID)
@@ -193,16 +194,16 @@ func UserAuthMiddlewareWithSecret(secret string) echo.MiddlewareFunc {
 			if tenantID != "" {
 				c.Set(string(TenantIDKey), tenantID)
 			}
-			
+
 			// Only set schema if it's in the token (don't override TenantMiddleware)
 			if schemaName != "" {
 				c.Set(string(SchemaKey), schemaName)
 			}
-			
+
 			// Update request context with user_id
 			ctx := c.Request().Context()
 			ctx = context.WithValue(ctx, "user_id", userID)
-			
+
 			// Only update tenant context if values are present in token
 			if tenantID != "" {
 				ctx = context.WithValue(ctx, "tenant_id", tenantID)
@@ -256,7 +257,7 @@ func UserAuthMiddlewareOptional(secret string) echo.MiddlewareFunc {
 			if userID != "" {
 				c.Set(string(UserIDKey), userID)
 			}
-			
+
 			// Extract tenant_id from claims
 			tenantID, _ := claims["tenant_id"].(string)
 			if tenantID != "" {
@@ -279,8 +280,15 @@ func TenantMiddleware(db *database.PostgresPool) echo.MiddlewareFunc {
 func TenantMiddlewareWithConfig(db *database.PostgresPool, configuredTenantID string) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c echo.Context) error {
+			// Skip tenant check for payment callbacks (public endpoints)
+			// These endpoints handle tenant resolution internally or don't need it
+			path := c.Request().URL.Path
+			if strings.Contains(path, "/payment/notify") || strings.Contains(path, "/huifu/notify") {
+				return next(c)
+			}
+
 			var tenantID string
-			
+
 			// 优先使用配置的租户ID（独立部署模式）
 			if configuredTenantID != "" {
 				tenantID = configuredTenantID
@@ -447,7 +455,6 @@ func GetOperatorName(c echo.Context) string {
 	}
 	return "system"
 }
-
 
 // PermissionChecker is an interface for checking permissions
 type PermissionChecker interface {

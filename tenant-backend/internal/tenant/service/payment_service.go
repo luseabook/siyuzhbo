@@ -18,6 +18,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -94,7 +95,20 @@ var (
 	ErrInvalidPaymentState  = errors.New("invalid payment state")
 	ErrPaymentNotEnabled    = errors.New("payment not enabled")
 	ErrPaymentNotConfigured = errors.New("payment not configured")
+	ErrInvalidSchemaName    = errors.New("invalid schema name")
 )
+
+// Schema name validation regex - must match tenant_[hexadecimal]
+var schemaNameRegex = regexp.MustCompile(`^tenant_[a-f0-9]+$`)
+
+// validateSchemaName validates that a schema name is safe to use in SQL queries
+// SECURITY: Prevents SQL injection by ensuring schema names match expected pattern
+func validateSchemaName(schemaName string) error {
+	if !schemaNameRegex.MatchString(schemaName) {
+		return fmt.Errorf("%w: %s", ErrInvalidSchemaName, schemaName)
+	}
+	return nil
+}
 
 // getWechatConfig 获取微信支付配置
 func (s *PaymentService) getWechatConfig(ctx context.Context, tenantID string) (*WechatPayConfig, error) {
@@ -1177,13 +1191,107 @@ func (s *PaymentService) HandleHuifuNotifyPublic(ctx context.Context, tenantID s
 	if orderNo == "" {
 		orderNo = reqSeqID
 	}
-	s.log.Info("Looking for order", "order_no", orderNo)
+	s.log.Info("Looking for order", "order_no", orderNo, "hf_seq_id", hfSeqID, "req_seq_id", reqSeqID)
 
 	// 如果没有 tenantID，需要查询所有租户 schema 找到订单
 	if tenantID == "" {
-		// 查询所有租户 schema
+		// 1. 尝试通过 order_no 查找
 		schemas, err := s.db.Pool().Query(ctx, `
-			SELECT schema_name FROM information_schema.schemata 
+			SELECT schema_name FROM information_schema.schemata
+			WHERE schema_name LIKE 'tenant_%'
+		`)
+		if err != nil {
+			s.log.Error("Failed to list schemas", "error", err)
+			return fmt.Errorf("list schemas failed: %w", err)
+		}
+		defer schemas.Close()
+
+		// 缓存 schema 列表以供 fallback 使用
+		var schemaList []string
+
+		for schemas.Next() {
+			var schemaName string
+			if err := schemas.Scan(&schemaName); err != nil {
+				continue
+			}
+
+			// SECURITY: Validate schema name to prevent SQL injection
+			if err := validateSchemaName(schemaName); err != nil {
+				s.log.Warn("Invalid schema name detected, skipping", "schema", schemaName, "error", err)
+				continue
+			}
+
+			schemaList = append(schemaList, schemaName)
+
+			// 尝试在这个 schema 中查找订单 (By OrderNo)
+			var orderID string
+			err := s.db.Pool().QueryRow(ctx, fmt.Sprintf(`
+				SELECT id FROM %s.orders WHERE order_no = $1
+			`, schemaName), orderNo).Scan(&orderID)
+			if err == nil {
+				// 找到订单，提取 tenantID
+				tenantID = schemaName[7:] // 去掉 "tenant_" 前缀
+				s.log.Info("Found order in schema by order_no", "schema", schemaName, "tenant_id", tenantID, "order_id", orderID)
+				break
+			}
+		}
+
+		// 2. Fallback: 如果通过 order_no 找不到，尝试通过 prepay_id (hf_seq_id) 查找
+		// 当 remark 丢失或者 order_no 与 req_seq_id 不一致时，这种方式很有效
+		if tenantID == "" && hfSeqID != "" {
+			s.log.Info("Order not found by order_no, trying fallback with hf_seq_id", "hf_seq_id", hfSeqID)
+
+			for _, schemaName := range schemaList {
+				// 这是一个简化的查找，实际上我们需要调用 repository 的方法
+				// 但由于我们不知道 tenant_id，无法直接实例化 repo，所以这里直接用 SQL 或者由 repo 提供跨租户查找能力
+				// 为了保持架构整洁，我们暂时在这里手动查询 payment_records
+
+				var paymentID, orderID, pTenantID string
+				// 这里假设每个租户的表结构一致
+				err := s.db.Pool().QueryRow(ctx, fmt.Sprintf(`
+					SELECT id, order_id FROM %s.payment_records WHERE prepay_id = $1
+				`, schemaName), hfSeqID).Scan(&paymentID, &orderID)
+
+				if err == nil {
+					pTenantID = schemaName[7:]
+					s.log.Info("Found payment record by hf_seq_id", "schema", schemaName, "payment_id", paymentID, "order_id", orderID)
+
+					// 既然通过 prepay_id 找到了，我们需要反查 order_no 来修正后续流程
+					var correctOrderNo string
+					err = s.db.Pool().QueryRow(ctx, fmt.Sprintf(`
+						SELECT order_no FROM %s.orders WHERE id = $1
+					`, schemaName), orderID).Scan(&correctOrderNo)
+
+					if err == nil {
+						tenantID = pTenantID
+						orderNo = correctOrderNo
+						s.log.Info("Resolved correct order_no from fallback", "original_order_no", remark, "req_seq_id", reqSeqID, "correct_order_no", orderNo)
+						break
+					}
+				}
+			}
+		}
+	}
+
+	if tenantID == "" {
+		s.log.Error("Could not find tenant for order", "order_no", orderNo, "hf_seq_id", hfSeqID)
+		return fmt.Errorf("tenant not found for order: %s", orderNo)
+	}
+
+	// 直接在这里处理支付成功逻辑，避免再次解析
+	return s.processHuifuPaymentSuccess(ctx, tenantID, orderNo, hfSeqID, payAmt)
+}
+
+// HandlePaymentNotifyPublic handles WeChat payment callback for public endpoint
+// It finds the tenant by querying all tenant schemas for the order
+func (s *PaymentService) HandlePaymentNotifyPublic(ctx context.Context, tenantID string, notify *models.WechatPaymentNotify) error {
+	s.log.Info("HandlePaymentNotifyPublic called", "tenant_id", tenantID, "out_trade_no", notify.OutTradeNo)
+
+	// 如果没有 tenantID，需要查询所有租户 schema 找到订单
+	if tenantID == "" {
+		// 1. 尝试通过 out_trade_no 查找
+		schemas, err := s.db.Pool().Query(ctx, `
+			SELECT schema_name FROM information_schema.schemata
 			WHERE schema_name LIKE 'tenant_%'
 		`)
 		if err != nil {
@@ -1198,11 +1306,17 @@ func (s *PaymentService) HandleHuifuNotifyPublic(ctx context.Context, tenantID s
 				continue
 			}
 
+			// SECURITY: Validate schema name to prevent SQL injection
+			if err := validateSchemaName(schemaName); err != nil {
+				s.log.Warn("Invalid schema name detected, skipping", "schema", schemaName, "error", err)
+				continue
+			}
+
 			// 尝试在这个 schema 中查找订单
 			var orderID string
 			err := s.db.Pool().QueryRow(ctx, fmt.Sprintf(`
 				SELECT id FROM %s.orders WHERE order_no = $1
-			`, schemaName), orderNo).Scan(&orderID)
+			`, schemaName), notify.OutTradeNo).Scan(&orderID)
 			if err == nil {
 				// 找到订单，提取 tenantID
 				tenantID = schemaName[7:] // 去掉 "tenant_" 前缀
@@ -1213,12 +1327,13 @@ func (s *PaymentService) HandleHuifuNotifyPublic(ctx context.Context, tenantID s
 	}
 
 	if tenantID == "" {
-		s.log.Error("Could not find tenant for order", "order_no", orderNo)
-		return fmt.Errorf("tenant not found for order: %s", orderNo)
+		s.log.Error("Could not find tenant for order", "out_trade_no", notify.OutTradeNo)
+		// 为了防止微信一直重试，这里也许应该返回 nil? 但为了让运维知道有错，还是返回 error 吧
+		return fmt.Errorf("tenant not found for order: %s", notify.OutTradeNo)
 	}
 
-	// 直接在这里处理支付成功逻辑，避免再次解析
-	return s.processHuifuPaymentSuccess(ctx, tenantID, orderNo, hfSeqID, payAmt)
+	// 找到 tenantID 后，调用标准的处理流程
+	return s.HandlePaymentNotify(ctx, tenantID, notify)
 }
 
 // HandleHuifuNotify handles Huifu payment callback

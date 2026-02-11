@@ -140,6 +140,37 @@ func (r *PaymentRepository) UpdatePaymentFailed(ctx context.Context, tenantID, i
 	return err
 }
 
+// GetByPrepayID gets a payment record by prepay_id (used for Huifu hf_seq_id lookup)
+func (r *PaymentRepository) GetByPrepayID(ctx context.Context, tenantID, prepayID string) (*models.PaymentRecord, error) {
+	schemaName := r.getSchemaName(tenantID)
+	query := fmt.Sprintf(`
+		SELECT id, order_id, order_no, amount, 
+			COALESCE(original_amount, 0), COALESCE(actual_amount, 0), COALESCE(random_cents, 0),
+			payment_method, status,
+			COALESCE(transaction_id, ''), COALESCE(open_id, ''), COALESCE(prepay_id, ''), 
+			COALESCE(error_msg, ''), paid_at, created_at, updated_at,
+			COALESCE(merchant_account_id, '')
+		FROM %s.payment_records
+		WHERE prepay_id = $1
+		ORDER BY created_at DESC
+		LIMIT 1
+	`, schemaName)
+
+	payment := &models.PaymentRecord{}
+	var merchantAccountID string
+	err := r.db.Pool().QueryRow(ctx, query, prepayID).Scan(
+		&payment.ID, &payment.OrderID, &payment.OrderNo, &payment.Amount,
+		&payment.OriginalAmount, &payment.ActualAmount, &payment.RandomCents,
+		&payment.PaymentMethod, &payment.Status, &payment.TransactionID,
+		&payment.OpenID, &payment.PrepayID, &payment.ErrorMsg, &payment.PaidAt,
+		&payment.CreatedAt, &payment.UpdatedAt, &merchantAccountID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return payment, nil
+}
+
 // UpdateMerchantAccountID updates the merchant account ID for a payment record
 // Requirements 3.2: Record which merchant account was used for the transaction
 func (r *PaymentRepository) UpdateMerchantAccountID(ctx context.Context, tenantID, id, merchantAccountID string) error {
@@ -170,13 +201,13 @@ func (r *PaymentRepository) UpdateClientIP(ctx context.Context, tenantID, id, cl
 // Requirements 3.2: Record risk check result
 func (r *PaymentRepository) UpdateRiskCheckResult(ctx context.Context, tenantID, id string, riskCheckResult interface{}) error {
 	schemaName := r.getSchemaName(tenantID)
-	
+
 	// Convert risk check result to JSON
 	riskJSON, err := json.Marshal(riskCheckResult)
 	if err != nil {
 		return err
 	}
-	
+
 	query := fmt.Sprintf(`
 		UPDATE %s.payment_records 
 		SET risk_check_result = $1, updated_at = $2

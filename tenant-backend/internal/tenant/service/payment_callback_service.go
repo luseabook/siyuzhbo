@@ -2,11 +2,21 @@ package service
 
 import (
 	"context"
+	"crypto"
+	"crypto/aes"
+	"crypto/cipher"
 	"crypto/md5"
+	"crypto/rsa"
+	"crypto/sha256"
+	"crypto/x509"
+	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -32,9 +42,9 @@ type PaymentCallbackService struct {
 
 // Callback errors
 var (
-	ErrCallbackVerifyFailed   = errors.New("callback signature verification failed")
+	ErrCallbackVerifyFailed     = errors.New("callback signature verification failed")
 	ErrCallbackMerchantNotFound = errors.New("merchant account not found for callback")
-	ErrCallbackInvalidMchID   = errors.New("invalid mch_id in callback")
+	ErrCallbackInvalidMchID     = errors.New("invalid mch_id in callback")
 )
 
 // NewPaymentCallbackService creates a new PaymentCallbackService
@@ -58,7 +68,6 @@ func NewPaymentCallbackService(
 func (s *PaymentCallbackService) SetPaymentSuccessCallback(callback func(tenantID, roomID string, salesAmount float64, orderCount int)) {
 	s.onPaymentSuccess = callback
 }
-
 
 // HandleMultiMerchantNotify handles WeChat payment callback with multi-merchant support
 // Requirements 4.1: Identify merchant account by mch_id in callback
@@ -211,7 +220,6 @@ func (s *PaymentCallbackService) HandleMultiMerchantNotify(ctx context.Context, 
 	return nil
 }
 
-
 // verifySignature verifies the WeChat payment callback signature
 // Requirements 4.2: Verify signature using correct merchant's API key
 func (s *PaymentCallbackService) verifySignature(params map[string]string, apiKey string, signType string) error {
@@ -316,8 +324,279 @@ func (s *PaymentCallbackService) VerifyCallbackSignature(ctx context.Context, te
 	return s.verifySignature(params, merchant.APIKey, signType)
 }
 
-// GetMerchantForCallback gets the merchant account for a callback based on mch_id
-// This is a convenience method that combines identification and retrieval
-func (s *PaymentCallbackService) GetMerchantForCallback(ctx context.Context, tenantID, mchID string) (*tenantModels.WechatMerchantAccount, error) {
-	return s.IdentifyMerchantByMchID(ctx, tenantID, mchID)
+// HandleMultiMerchantNotifyV3 handles WeChat payment API v3 callback with multi-merchant support
+// SECURITY: Verifies signature before processing to prevent callback forgery
+func (s *PaymentCallbackService) HandleMultiMerchantNotifyV3(ctx context.Context, tenantID string, notify *models.WechatPaymentNotifyV3, headers map[string]string, rawBody string) error {
+	s.log.Info("HandleMultiMerchantNotifyV3 called", "tenant_id", tenantID, "id", notify.ID, "summary", notify.Summary)
+
+	// 1. Get all enabled merchants
+	merchants, err := s.merchantService.ListEnabled(ctx, tenantID)
+	if err != nil {
+		s.log.Error("Failed to list enabled merchants", "error", err)
+		return err
+	}
+
+	var decryptedData *models.WechatPaymentV3DecryptedResource
+	var usedMerchant *tenantModels.WechatMerchantAccount
+
+	// 2. Try to verify signature and decrypt with each merchant's credentials
+	for _, m := range merchants {
+		// SECURITY: Verify signature BEFORE decryption to prevent callback forgery
+		if m.PlatformPublicKey != "" {
+			if err := s.verifyWechatV3Signature(headers, rawBody, m.PlatformPublicKey); err != nil {
+				s.log.Debug("Signature verification failed for merchant", "merchant_id", m.ID, "error", err)
+				continue // Try next merchant
+			}
+			s.log.Info("Signature verified for merchant", "merchant_id", m.ID, "mch_id", m.MchID)
+		} else {
+			s.log.Warn("No platform public key configured for merchant, skipping signature verification", "merchant_id", m.ID)
+		}
+
+		// Use APIKeyV3 if available, otherwise fallback to APIKey (in case user put v3 key in v2 field)
+		key := m.APIKeyV3
+		if key == "" {
+			key = m.APIKey
+		}
+
+		// WeChat V3 key must be 32 bytes
+		if len(key) != 32 {
+			continue
+		}
+
+		plaintext, err := s.decryptAES256GCM(key, notify.Resource.AssociatedData, notify.Resource.Nonce, notify.Resource.Ciphertext)
+		if err == nil {
+			// Decryption successful!
+			decryptedData = &models.WechatPaymentV3DecryptedResource{}
+			if err := json.Unmarshal([]byte(plaintext), decryptedData); err == nil {
+				usedMerchant = m
+				s.log.Info("Decryption successful", "merchant_id", m.ID, "mch_id", m.MchID, "out_trade_no", decryptedData.OutTradeNo)
+				break
+			} else {
+				s.log.Warn("Decryption succeeded but JSON parsing failed", "merchant_id", m.ID, "error", err)
+			}
+		}
+	}
+
+	if usedMerchant == nil || decryptedData == nil {
+		s.log.Error("Failed to decrypt V3 callback with any merchant key", "merchant_count", len(merchants))
+		return ErrCallbackMerchantNotFound
+	}
+
+	// 3. Process the decrypted data
+
+	// Verify notification result
+	if decryptedData.TradeState != "SUCCESS" {
+		s.log.Warn("Payment callback indicates failure", "trade_state", decryptedData.TradeState)
+		if s.monitorService != nil {
+			s.monitorService.RecordPaymentResult(ctx, tenantID, usedMerchant.ID, false, "callback_failed", 0)
+		}
+		return nil // Not an error, just a failed payment
+	}
+
+	// Get order by order number
+	order, err := s.orderRepo.GetByOrderNo(ctx, tenantID, decryptedData.OutTradeNo)
+	if err != nil {
+		s.log.Error("Order not found", "order_no", decryptedData.OutTradeNo, "error", err)
+		return ErrOrderNotFound
+	}
+
+	// Check if already paid
+	if order.Status != models.OrderStatusPending {
+		s.log.Info("Order already processed", "order_no", decryptedData.OutTradeNo, "status", order.Status)
+		return nil
+	}
+
+	// Get payment record
+	payment, err := s.paymentRepo.GetByOrderID(ctx, tenantID, order.ID)
+	if err != nil {
+		s.log.Error("Payment record not found", "order_id", order.ID, "error", err)
+		return ErrPaymentNotFound
+	}
+
+	// Update payment record with merchant account used
+	if err := s.paymentRepo.UpdateMerchantAccountID(ctx, tenantID, payment.ID, usedMerchant.ID); err != nil {
+		s.log.Warn("Failed to update merchant account ID", "payment_id", payment.ID, "error", err)
+	}
+
+	// Update payment record
+	if err := s.paymentRepo.UpdatePaymentSuccess(ctx, tenantID, payment.ID, decryptedData.TransactionID); err != nil {
+		s.log.Error("Failed to update payment success", "payment_id", payment.ID, "error", err)
+		return err
+	}
+
+	// Update order status
+	paidAmount := float64(decryptedData.Amount.PayerTotal) / 100.0 // Convert from cents
+	if err := s.orderRepo.UpdatePayment(ctx, tenantID, order.ID, string(models.PaymentMethodWechat), decryptedData.TransactionID, paidAmount); err != nil {
+		s.log.Error("Failed to update order payment", "order_id", order.ID, "error", err)
+		return err
+	}
+
+	// Consume stock locks
+	if err := s.orderRepo.ConsumeStockLocks(ctx, tenantID, order.ID); err != nil {
+		s.log.Error("Failed to consume stock locks", "error", err)
+	}
+
+	// Create status log
+	statusLog := &models.OrderStatusLog{
+		OrderID:    order.ID,
+		FromStatus: models.OrderStatusPending,
+		ToStatus:   models.OrderStatusPaid,
+		Remark:     fmt.Sprintf("Payment received via merchant %s (V3), transaction: %s", usedMerchant.Name, decryptedData.TransactionID),
+	}
+	if err := s.orderRepo.CreateStatusLog(ctx, tenantID, statusLog); err != nil {
+		s.log.Error("Failed to create status log", "error", err)
+	}
+
+	// Record success in monitor
+	if s.monitorService != nil {
+		s.monitorService.RecordPaymentResult(ctx, tenantID, usedMerchant.ID, true, "", paidAmount)
+	}
+
+	// Calculate and distribute commission
+	if order.PromoterID != "" {
+		distributionSvc := NewDistributionService(s.db, s.log)
+		if _, err := distributionSvc.CalculateOrderBrokerage(ctx, tenantID, order.ID, order.PaidAmount, order.PromoterID); err != nil {
+			s.log.Error("Failed to calculate commission", "error", err, "order_id", order.ID, "promoter_id", order.PromoterID)
+		}
+	}
+
+	// Push sales data update
+	if s.onPaymentSuccess != nil && order.RoomID != "" {
+		go s.onPaymentSuccess(tenantID, order.RoomID, paidAmount, 1)
+	}
+
+	s.log.Info("Multi-merchant payment V3 callback processed successfully",
+		"tenant_id", tenantID,
+		"order_id", order.ID,
+		"merchant_id", usedMerchant.ID,
+		"transaction_id", decryptedData.TransactionID,
+	)
+
+	return nil
+}
+
+// HandlePaymentNotifyPublicV3 handles WeChat V3 payment callback for public endpoint by iterating all tenants
+func (s *PaymentCallbackService) HandlePaymentNotifyPublicV3(ctx context.Context, notify *models.WechatPaymentNotifyV3, headers map[string]string, rawBody string) error {
+	s.log.Info("HandlePaymentNotifyPublicV3 called", "id", notify.ID)
+
+	// List all tenant schemas
+	rows, err := s.db.Pool().Query(ctx, `
+		SELECT schema_name FROM information_schema.schemata 
+		WHERE schema_name LIKE 'tenant_%'
+	`)
+	if err != nil {
+		s.log.Error("Failed to list schemas", "error", err)
+		return fmt.Errorf("list schemas failed: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var schemaName string
+		if err := rows.Scan(&schemaName); err != nil {
+			continue
+		}
+		tenantID := schemaName[7:] // remove "tenant_"
+
+		// Try to handle with this tenant
+		// We suppress errors unless it's a success
+		if err := s.HandleMultiMerchantNotifyV3(ctx, tenantID, notify, headers, rawBody); err == nil {
+			s.log.Info("Successfully handled V3 callback via public lookup", "tenant_id", tenantID)
+			return nil
+		}
+	}
+
+	return fmt.Errorf("could not find tenant/merchant for V3 callback")
+}
+
+// decryptAES256GCM decrypts AES-256-GCM ciphertext
+func (s *PaymentCallbackService) decryptAES256GCM(apiKey, associatedData, nonce, ciphertext string) (string, error) {
+	// Validate API key length for AES-256
+	if len(apiKey) != 32 {
+		return "", fmt.Errorf("invalid API key length: expected 32, got %d", len(apiKey))
+	}
+
+	key := []byte(apiKey)
+	ad := []byte(associatedData)
+	n := []byte(nonce)
+
+	decodedCiphertext, err := base64.StdEncoding.DecodeString(ciphertext)
+	if err != nil {
+		return "", fmt.Errorf("failed to decode ciphertext: %w", err)
+	}
+
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		return "", fmt.Errorf("failed to create cipher: %w", err)
+	}
+
+	aesgcm, err := cipher.NewGCM(block)
+	if err != nil {
+		return "", fmt.Errorf("failed to create GCM: %w", err)
+	}
+
+	plaintext, err := aesgcm.Open(nil, n, decodedCiphertext, ad)
+	if err != nil {
+		return "", fmt.Errorf("failed to decrypt: %w", err)
+	}
+
+	return string(plaintext), nil
+}
+
+// verifyWechatV3Signature verifies WeChat Pay API v3 signature
+// Requirements: Verify callback authenticity using RSA-SHA256 signature
+func (s *PaymentCallbackService) verifyWechatV3Signature(headers map[string]string, body string, platformPublicKey string) error {
+	// Extract signature components from headers
+	timestamp := headers["Wechatpay-Timestamp"]
+	nonce := headers["Wechatpay-Nonce"]
+	signature := headers["Wechatpay-Signature"]
+	serial := headers["Wechatpay-Serial"]
+
+	if timestamp == "" || nonce == "" || signature == "" {
+		return fmt.Errorf("missing required signature headers")
+	}
+
+	// Verify timestamp to prevent replay attacks (within 5 minutes)
+	ts, err := strconv.ParseInt(timestamp, 10, 64)
+	if err != nil {
+		return fmt.Errorf("invalid timestamp: %w", err)
+	}
+	now := time.Now().Unix()
+	if now-ts > 300 || ts-now > 300 {
+		return fmt.Errorf("timestamp out of range: %d (now: %d)", ts, now)
+	}
+
+	// Construct signature message
+	message := fmt.Sprintf("%s\n%s\n%s\n", timestamp, nonce, body)
+
+	// Decode signature
+	signatureBytes, err := base64.StdEncoding.DecodeString(signature)
+	if err != nil {
+		return fmt.Errorf("failed to decode signature: %w", err)
+	}
+
+	// Parse platform public key
+	block, _ := pem.Decode([]byte(platformPublicKey))
+	if block == nil {
+		return fmt.Errorf("failed to parse PEM block")
+	}
+
+	pub, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
+		return fmt.Errorf("failed to parse certificate: %w", err)
+	}
+
+	rsaPublicKey, ok := pub.PublicKey.(*rsa.PublicKey)
+	if !ok {
+		return fmt.Errorf("not an RSA public key")
+	}
+
+	// Verify signature using RSA-SHA256
+	hashed := sha256.Sum256([]byte(message))
+	err = rsa.VerifyPKCS1v15(rsaPublicKey, crypto.SHA256, hashed[:], signatureBytes)
+	if err != nil {
+		return fmt.Errorf("signature verification failed: %w", err)
+	}
+
+	s.log.Info("WeChat V3 signature verified successfully", "serial", serial)
+	return nil
 }
