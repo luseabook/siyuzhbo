@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"sync"
 	"time"
 
@@ -11,6 +12,22 @@ import (
 	"live-commerce-admin/pkg/database"
 	"live-commerce-admin/pkg/logger"
 )
+
+// validateTenantID validates tenant ID to prevent SQL injection
+func validateTenantID(tenantID string) error {
+	if tenantID == "" {
+		return fmt.Errorf("tenant ID cannot be empty")
+	}
+	// Only allow alphanumeric, hyphens, and underscores
+	validPattern := regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
+	if !validPattern.MatchString(tenantID) {
+		return fmt.Errorf("invalid tenant ID format")
+	}
+	if len(tenantID) > 36 {
+		return fmt.Errorf("tenant ID too long")
+	}
+	return nil
+}
 
 // TrafficAutoSyncService 流量自动同步服务
 // 在推流结束后自动从阿里云获取准确的流量数据
@@ -211,6 +228,11 @@ func (s *TrafficAutoSyncService) syncTrafficForTask(ctx context.Context, task *S
 		return fmt.Errorf("live client not initialized")
 	}
 
+	// Validate tenant ID to prevent SQL injection
+	if err := validateTenantID(task.TenantID); err != nil {
+		return fmt.Errorf("invalid tenant ID: %w", err)
+	}
+
 	// 从阿里云获取流量数据
 	// 扩展时间范围以确保覆盖完整数据
 	startTime := task.StartTime.Add(-5 * time.Minute)
@@ -225,7 +247,7 @@ func (s *TrafficAutoSyncService) syncTrafficForTask(ctx context.Context, task *S
 
 	// 1. 更新 admin.push_url_logs 表的流量数据
 	adminUpdateQuery := `
-		UPDATE admin.push_url_logs 
+		UPDATE admin.push_url_logs
 		SET traffic_consumed = $1
 		WHERE stream_name = $2
 	`
@@ -239,8 +261,8 @@ func (s *TrafficAutoSyncService) syncTrafficForTask(ctx context.Context, task *S
 	// 2. 更新租户 schema 的推流记录
 	schemaName := "tenant_" + task.TenantID
 	updateQuery := fmt.Sprintf(`
-		UPDATE %s.room_live_push_data 
-		SET aliyun_traffic_bytes = $1, 
+		UPDATE %s.room_live_push_data
+		SET aliyun_traffic_bytes = $1,
 			aliyun_bandwidth_peak = $2,
 			actual_traffic_bytes = $1,
 			sync_status = 2,
@@ -278,6 +300,11 @@ func (s *TrafficAutoSyncService) syncTrafficForTask(ctx context.Context, task *S
 // recordTrafficConsumption 记录流量消耗（用于计费调整）
 // 注意：预估流量已在推流结束时扣除，这里只处理实际流量与预估流量的差值
 func (s *TrafficAutoSyncService) recordTrafficConsumption(ctx context.Context, task *SyncTask, actualTrafficBytes int64) error {
+	// Validate tenant ID to prevent SQL injection
+	if err := validateTenantID(task.TenantID); err != nil {
+		return fmt.Errorf("invalid tenant ID: %w", err)
+	}
+
 	schemaName := "tenant_" + task.TenantID
 	
 	// 获取预估流量
@@ -371,9 +398,15 @@ func (s *TrafficAutoSyncService) recordTrafficConsumption(ctx context.Context, t
 
 // markSyncFailed 标记同步失败
 func (s *TrafficAutoSyncService) markSyncFailed(ctx context.Context, task *SyncTask, errMsg string) {
+	// Validate tenant ID to prevent SQL injection
+	if err := validateTenantID(task.TenantID); err != nil {
+		s.log.Error("Invalid tenant ID in markSyncFailed", "error", err)
+		return
+	}
+
 	schemaName := "tenant_" + task.TenantID
 	updateQuery := fmt.Sprintf(`
-		UPDATE %s.room_live_push_data 
+		UPDATE %s.room_live_push_data
 		SET sync_status = 3, sync_error = $1, synced_at = NOW()
 		WHERE id = $2
 	`, schemaName)
@@ -386,6 +419,11 @@ func (s *TrafficAutoSyncService) markSyncFailed(ctx context.Context, task *SyncT
 
 // SyncHistoricalData 同步历史数据（用于补数据）
 func (s *TrafficAutoSyncService) SyncHistoricalData(ctx context.Context, tenantID string, startDate, endDate time.Time) (int, error) {
+	// Validate tenant ID to prevent SQL injection
+	if err := validateTenantID(tenantID); err != nil {
+		return 0, fmt.Errorf("invalid tenant ID: %w", err)
+	}
+
 	if s.liveClient == nil {
 		if err := s.Initialize(ctx); err != nil {
 			return 0, err

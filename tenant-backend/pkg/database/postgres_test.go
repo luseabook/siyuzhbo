@@ -37,7 +37,7 @@ func TestGetSchemaName(t *testing.T) {
 	}
 }
 
-func TestValidateTenantID(t *testing.T) {
+func TestValidateTenantIDFromPostgres(t *testing.T) {
 	tests := []struct {
 		name     string
 		tenantID string

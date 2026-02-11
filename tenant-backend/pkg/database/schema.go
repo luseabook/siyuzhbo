@@ -3,7 +3,6 @@
 import (
 	"context"
 	"fmt"
-	"regexp"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -85,21 +84,7 @@ func GetTenantIDFromSchema(schemaName string) string {
 	return schemaName
 }
 
-// ValidateTenantID validates the tenant ID format
-func ValidateTenantID(tenantID string) error {
-	if tenantID == "" {
-		return fmt.Errorf("tenant ID cannot be empty")
-	}
-	if len(tenantID) > 36 {
-		return fmt.Errorf("tenant ID too long (max 36 characters)")
-	}
-	// Only allow alphanumeric characters, hyphens, and underscores
-	matched, _ := regexp.MatchString(`^[a-zA-Z0-9_-]+$`, tenantID)
-	if !matched {
-		return fmt.Errorf("tenant ID contains invalid characters")
-	}
-	return nil
-}
+// ValidateTenantID is defined in schema_validator.go
 
 // InitializeTenantSchema creates all required tables in a tenant schema
 func (m *SchemaManager) InitializeTenantSchema(ctx context.Context, tenantID string) error {

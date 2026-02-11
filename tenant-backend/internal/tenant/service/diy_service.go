@@ -187,9 +187,14 @@ type ThemeConfig struct {
 
 // GetThemeConfig returns theme configuration
 func (s *DIYService) GetThemeConfig(ctx context.Context, tenantSchema string) (*ThemeConfig, error) {
+	// Validate schema name to prevent SQL injection
+	if err := database.ValidateSchemaName(tenantSchema); err != nil {
+		return nil, fmt.Errorf("invalid schema name: %w", err)
+	}
+
 	var configJSON string
 	query := fmt.Sprintf(`
-		SELECT config FROM %s.shop_diy_configs 
+		SELECT config FROM %s.shop_diy_configs
 		WHERE config_type = 'theme'
 		LIMIT 1
 	`, tenantSchema)
@@ -209,6 +214,11 @@ func (s *DIYService) GetThemeConfig(ctx context.Context, tenantSchema string) (*
 
 // SaveThemeConfig saves theme configuration
 func (s *DIYService) SaveThemeConfig(ctx context.Context, tenantSchema string, config *ThemeConfig) error {
+	// Validate schema name to prevent SQL injection
+	if err := database.ValidateSchemaName(tenantSchema); err != nil {
+		return fmt.Errorf("invalid schema name: %w", err)
+	}
+
 	configJSON, err := json.Marshal(config)
 	if err != nil {
 		return err
@@ -217,7 +227,7 @@ func (s *DIYService) SaveThemeConfig(ctx context.Context, tenantSchema string, c
 	query := fmt.Sprintf(`
 		INSERT INTO %s.shop_diy_configs (tenant_id, config_type, config, created_at, updated_at)
 		VALUES ('default', 'theme', $1, NOW(), NOW())
-		ON CONFLICT (tenant_id, config_type) 
+		ON CONFLICT (tenant_id, config_type)
 		DO UPDATE SET config = $1, updated_at = NOW()
 	`, tenantSchema)
 	_, err = s.db.Pool().Exec(ctx, query, configJSON)
@@ -593,6 +603,11 @@ func (s *DIYService) getDefaultProductDetailConfig() *ProductDetailConfig {
 
 // ListDiyPages returns paginated list of DIY pages
 func (s *DIYService) ListDiyPages(ctx context.Context, tenantSchema string, pageType string, page, perPage int) (*DiyPageListResponse, error) {
+	// Validate schema name to prevent SQL injection
+	if err := database.ValidateSchemaName(tenantSchema); err != nil {
+		return nil, fmt.Errorf("invalid schema name: %w", err)
+	}
+
 	if page < 1 {
 		page = 1
 	}
@@ -601,13 +616,20 @@ func (s *DIYService) ListDiyPages(ctx context.Context, tenantSchema string, page
 	}
 	offset := (page - 1) * perPage
 
-	// Count total
+	// Count total - use parameterized query for pageType
 	var total int
-	countQuery := fmt.Sprintf(`SELECT COUNT(*) FROM %s.diy_pages WHERE 1=1`, tenantSchema)
+	var countQuery string
+	var countArgs []interface{}
+
 	if pageType != "" {
-		countQuery += fmt.Sprintf(` AND type = '%s'`, pageType)
+		countQuery = fmt.Sprintf(`SELECT COUNT(*) FROM %s.diy_pages WHERE type = $1`, tenantSchema)
+		countArgs = []interface{}{pageType}
+	} else {
+		countQuery = fmt.Sprintf(`SELECT COUNT(*) FROM %s.diy_pages`, tenantSchema)
+		countArgs = []interface{}{}
 	}
-	err := s.db.Pool().QueryRow(ctx, countQuery).Scan(&total)
+
+	err := s.db.Pool().QueryRow(ctx, countQuery, countArgs...).Scan(&total)
 	if err != nil {
 		// Table might not exist, return empty list
 		return &DiyPageListResponse{
@@ -618,17 +640,27 @@ func (s *DIYService) ListDiyPages(ctx context.Context, tenantSchema string, page
 		}, nil
 	}
 
-	// Get pages
-	query := fmt.Sprintf(`
-		SELECT id, name, type, config, is_published, is_home, created_at, updated_at 
-		FROM %s.diy_pages WHERE 1=1
-	`, tenantSchema)
-	if pageType != "" {
-		query += fmt.Sprintf(` AND type = '%s'`, pageType)
-	}
-	query += fmt.Sprintf(` ORDER BY is_home DESC, updated_at DESC LIMIT %d OFFSET %d`, perPage, offset)
+	// Get pages - use parameterized query
+	var query string
+	var queryArgs []interface{}
 
-	rows, err := s.db.Pool().Query(ctx, query)
+	if pageType != "" {
+		query = fmt.Sprintf(`
+			SELECT id, name, type, config, is_published, is_home, created_at, updated_at
+			FROM %s.diy_pages WHERE type = $1
+			ORDER BY is_home DESC, updated_at DESC LIMIT $2 OFFSET $3
+		`, tenantSchema)
+		queryArgs = []interface{}{pageType, perPage, offset}
+	} else {
+		query = fmt.Sprintf(`
+			SELECT id, name, type, config, is_published, is_home, created_at, updated_at
+			FROM %s.diy_pages
+			ORDER BY is_home DESC, updated_at DESC LIMIT $1 OFFSET $2
+		`, tenantSchema)
+		queryArgs = []interface{}{perPage, offset}
+	}
+
+	rows, err := s.db.Pool().Query(ctx, query, queryArgs...)
 	if err != nil {
 		return &DiyPageListResponse{
 			Total:   0,

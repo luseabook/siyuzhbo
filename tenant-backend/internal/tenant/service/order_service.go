@@ -1,4 +1,4 @@
-﻿package service
+package service
 
 import (
 	"context"
@@ -14,33 +14,33 @@ import (
 
 // OrderService handles order management operations
 type OrderService struct {
-	db                        *database.PostgresPool
-	repo                      *repository.OrderRepository
-	productRepo               *repository.ProductRepository
-	productCommissionRepo     *repository.ProductCommissionRepository
-	log                       *logger.Logger
+	db                    *database.PostgresPool
+	repo                  *repository.OrderRepository
+	productRepo           *repository.ProductRepository
+	productCommissionRepo *repository.ProductCommissionRepository
+	log                   *logger.Logger
 }
 
 // NewOrderService creates a new OrderService
 func NewOrderService(db *database.PostgresPool, log *logger.Logger) *OrderService {
 	return &OrderService{
-		db:                        db,
-		repo:                      repository.NewOrderRepository(db),
-		productRepo:               repository.NewProductRepository(db),
-		productCommissionRepo:     repository.NewProductCommissionRepository(db),
-		log:                       log,
+		db:                    db,
+		repo:                  repository.NewOrderRepository(db),
+		productRepo:           repository.NewProductRepository(db),
+		productCommissionRepo: repository.NewProductCommissionRepository(db),
+		log:                   log,
 	}
 }
 
 // Common errors
 var (
-	ErrOrderNotFound       = errors.New("order not found")
-	ErrInvalidOrderStatus  = errors.New("invalid order status for this operation")
-	ErrProductNotFound     = errors.New("product not found")
-	ErrProductOffline      = errors.New("product is offline")
-	ErrInsufficientStock   = errors.New("insufficient stock")
-	ErrLimitExceeded       = errors.New("purchase limit exceeded")
-	ErrMinBuyNotMet        = errors.New("minimum purchase quantity not met")
+	ErrOrderNotFound      = errors.New("order not found")
+	ErrInvalidOrderStatus = errors.New("invalid order status for this operation")
+	ErrProductNotFound    = errors.New("product not found")
+	ErrProductOffline     = errors.New("product is offline")
+	ErrInsufficientStock  = errors.New("insufficient stock")
+	ErrLimitExceeded      = errors.New("purchase limit exceeded")
+	ErrMinBuyNotMet       = errors.New("minimum purchase quantity not met")
 )
 
 // Create creates a new order
@@ -267,7 +267,6 @@ func (s *OrderService) Create(ctx context.Context, tenantID, memberID string, re
 	}, nil
 }
 
-
 // GetByID gets an order by ID
 func (s *OrderService) GetByID(ctx context.Context, tenantID, id string) (*models.Order, error) {
 	order, err := s.repo.GetByID(ctx, tenantID, id)
@@ -341,7 +340,11 @@ func (s *OrderService) Ship(ctx context.Context, tenantID, orderID, operator str
 	}
 
 	// 上报物流信息到微信
-	go s.uploadShippingToWechat(context.Background(), tenantID, order, req)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		s.uploadShippingToWechat(ctx, tenantID, order, req)
+	}()
 
 	s.log.Info("Order shipped", "tenant_id", tenantID, "order_id", orderID, "express", req.ExpressCompany, "tracking", req.ExpressNo)
 	return nil
@@ -634,7 +637,6 @@ func (s *OrderService) CheckPurchaseLimit(ctx context.Context, tenantID, memberI
 	return nil
 }
 
-
 // SplitShip ships an order in multiple packages
 // Requirements 10.6: Split order into multiple packages
 func (s *OrderService) SplitShip(ctx context.Context, tenantID, orderID, operator string, req *models.SplitShipRequest) error {
@@ -840,7 +842,6 @@ func (s *OrderService) AddShipment(ctx context.Context, tenantID, orderID, opera
 	return shipment, nil
 }
 
-
 // TransitionStatus transitions order to a new status with validation
 // Requirements 10.29, 10.32: State machine management with logging
 func (s *OrderService) TransitionStatus(ctx context.Context, tenantID, orderID, operator string, targetStatus models.OrderStatus, remark string) error {
@@ -872,10 +873,10 @@ func (s *OrderService) TransitionStatus(ctx context.Context, tenantID, orderID, 
 		s.log.Error("Failed to create status log", "error", err)
 	}
 
-	s.log.Info("Order status transitioned", 
-		"tenant_id", tenantID, 
-		"order_id", orderID, 
-		"from", currentStatus, 
+	s.log.Info("Order status transitioned",
+		"tenant_id", tenantID,
+		"order_id", orderID,
+		"from", currentStatus,
 		"to", targetStatus,
 	)
 
@@ -914,7 +915,6 @@ func (s *OrderService) AutoCompleteShippedOrders(ctx context.Context, tenantID s
 	s.log.Info("Auto complete shipped orders", "tenant_id", tenantID, "expire_days", expireDays)
 	return 0, nil
 }
-
 
 // ExportOrders exports orders to Excel format
 // Requirements 10.25: Export orders to Excel
@@ -988,26 +988,26 @@ func (s *OrderService) ExportOrders(ctx context.Context, tenantID string, filter
 		}
 
 		rows[i] = &models.OrderExportRow{
-			OrderNo:          order.OrderNo,
-			Status:           order.Status.GetStatusDisplayName(),
-			MemberName:       order.MemberName,
-			MemberPhone:      order.MemberPhone,
-			ReceiverName:     order.ReceiverName,
-			ReceiverPhone:    order.ReceiverPhone,
-			ReceiverAddress:  order.ReceiverAddress,
-			ProductInfo:      productInfo,
-			TotalAmount:      order.TotalAmount,
-			FreightAmount:    order.FreightAmount,
-			DiscountAmount:   order.DiscountAmount,
-			PaidAmount:       order.PaidAmount,
-			PayMethod:        order.PayMethod,
-			PaidAt:           paidAt,
-			ShippedAt:        shippedAt,
-			ExpressCompany:   order.ExpressCompany,
-			ExpressNo:        order.ExpressNo,
-			Remark:           order.Remark,
-			SellerRemark:     order.SellerRemark,
-			CreatedAt:        order.CreatedAt.Format("2006-01-02 15:04:05"),
+			OrderNo:         order.OrderNo,
+			Status:          order.Status.GetStatusDisplayName(),
+			MemberName:      order.MemberName,
+			MemberPhone:     order.MemberPhone,
+			ReceiverName:    order.ReceiverName,
+			ReceiverPhone:   order.ReceiverPhone,
+			ReceiverAddress: order.ReceiverAddress,
+			ProductInfo:     productInfo,
+			TotalAmount:     order.TotalAmount,
+			FreightAmount:   order.FreightAmount,
+			DiscountAmount:  order.DiscountAmount,
+			PaidAmount:      order.PaidAmount,
+			PayMethod:       order.PayMethod,
+			PaidAt:          paidAt,
+			ShippedAt:       shippedAt,
+			ExpressCompany:  order.ExpressCompany,
+			ExpressNo:       order.ExpressNo,
+			Remark:          order.Remark,
+			SellerRemark:    order.SellerRemark,
+			CreatedAt:       order.CreatedAt.Format("2006-01-02 15:04:05"),
 			// Commission fields - Requirements 5.1, 5.2, 5.3
 			CommissionType:   commissionType,
 			FirstRate:        firstRate,
@@ -1078,7 +1078,6 @@ func (s *OrderService) BatchGetPrintData(ctx context.Context, tenantID string, r
 func (s *OrderService) GetPendingShipmentOrders(ctx context.Context, tenantID string) ([]*models.PendingShipmentOrder, error) {
 	return s.repo.GetPendingShipmentOrders(ctx, tenantID)
 }
-
 
 // calculateCouponDiscount calculates the discount amount for a coupon
 func (s *OrderService) calculateCouponDiscount(ctx context.Context, tenantID, memberID, couponID string, orderAmount float64) (float64, string, error) {
@@ -1172,7 +1171,6 @@ func (s *OrderService) markCouponUsed(ctx context.Context, tenantID, userCouponI
 
 	return nil
 }
-
 
 // GetUserOrderCounts gets order counts by status for a user
 func (s *OrderService) GetUserOrderCounts(ctx context.Context, tenantID, memberID string) (map[string]int, error) {

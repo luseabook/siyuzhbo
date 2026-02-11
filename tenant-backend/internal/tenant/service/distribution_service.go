@@ -84,7 +84,11 @@ type UserBrokerage struct {
 
 // GetSettings 获取分销配置
 func (s *DistributionService) GetSettings(ctx context.Context, tenantID string) (*DistributionSettings, error) {
-	schema := database.GetSchemaName(tenantID)
+	schema, err := database.GetSafeSchemaName(tenantID)
+	if err != nil {
+		return nil, fmt.Errorf("invalid tenant ID: %w", err)
+	}
+
 	settings := &DistributionSettings{
 		Enabled:          true,
 		BrokerageLevel:   2,
@@ -102,7 +106,7 @@ func (s *DistributionService) GetSettings(ctx context.Context, tenantID string) 
 
 	query := fmt.Sprintf(`SELECT value FROM %s.system_configs WHERE key = 'distribution_settings'`, schema)
 	var configJSON string
-	err := s.db.Pool().QueryRow(ctx, query).Scan(&configJSON)
+	err = s.db.Pool().QueryRow(ctx, query).Scan(&configJSON)
 	if err == nil && configJSON != "" {
 		json.Unmarshal([]byte(configJSON), settings)
 	}

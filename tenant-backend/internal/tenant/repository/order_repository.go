@@ -450,13 +450,32 @@ func (r *OrderRepository) List(ctx context.Context, tenantID string, filter *mod
 		orders = append(orders, order)
 	}
 
-	// 加载每个订单的商品信息
-	for _, order := range orders {
-		items, err := r.GetItemsByOrderID(ctx, tenantID, order.ID)
+	// 批量加载所有订单的商品信息（避免 N+1 查询）
+	if len(orders) > 0 {
+		orderIDs := make([]string, len(orders))
+		for i, o := range orders {
+			orderIDs[i] = o.ID
+		}
+
+		// 一次查询获取所有订单的商品
+		items, err := r.GetItemsByOrderIDs(ctx, tenantID, orderIDs)
 		if err != nil {
 			return nil, err
 		}
-		order.Items = items
+
+		// 按 order_id 分组
+		itemsByOrder := make(map[string][]*models.OrderItem)
+		for _, item := range items {
+			itemsByOrder[item.OrderID] = append(itemsByOrder[item.OrderID], item)
+		}
+
+		// 分配商品到订单
+		for _, order := range orders {
+			order.Items = itemsByOrder[order.ID]
+			if order.Items == nil {
+				order.Items = []*models.OrderItem{}
+			}
+		}
 	}
 
 	return &models.OrderListResponse{
@@ -607,6 +626,55 @@ func (r *OrderRepository) GetStockLocksByOrderID(ctx context.Context, tenantID, 
 	}
 
 	return locks, nil
+}
+
+// GetItemsByOrderIDs gets order items for multiple orders in a single query (避免 N+1 查询)
+// This method is used to efficiently load items for multiple orders at once
+func (r *OrderRepository) GetItemsByOrderIDs(ctx context.Context, tenantID string, orderIDs []string) ([]*models.OrderItem, error) {
+	if len(orderIDs) == 0 {
+		return []*models.OrderItem{}, nil
+	}
+
+	schema := getSchemaName(tenantID)
+
+	// 构建 IN 查询的占位符
+	placeholders := make([]string, len(orderIDs))
+	args := make([]interface{}, len(orderIDs))
+	for i, id := range orderIDs {
+		placeholders[i] = fmt.Sprintf("$%d", i+1)
+		args[i] = id
+	}
+
+	query := fmt.Sprintf(`
+		SELECT id, order_id, product_id, sku_id, product_name,
+		       COALESCE(product_img, ''), sku_spec, price, quantity, is_virtual, created_at
+		FROM %s.order_items
+		WHERE order_id IN (%s)
+		ORDER BY order_id, created_at
+	`, schema, strings.Join(placeholders, ","))
+
+	rows, err := r.db.Pool().Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	items := make([]*models.OrderItem, 0)
+	for rows.Next() {
+		item := &models.OrderItem{}
+		err := rows.Scan(
+			&item.ID, &item.OrderID, &item.ProductID, &item.SKUID,
+			&item.ProductName, &item.ProductImg, &item.SKUSpec,
+			&item.Price, &item.Quantity, &item.IsVirtual, &item.CreatedAt,
+		)
+		if err != nil {
+			return nil, err
+		}
+		item.TotalAmount = item.Price * float64(item.Quantity)
+		items = append(items, item)
+	}
+
+	return items, nil
 }
 
 // CreatePurchaseRecord creates a member purchase record

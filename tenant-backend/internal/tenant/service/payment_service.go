@@ -22,6 +22,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"live-commerce-tenant/api/models"
@@ -50,6 +51,7 @@ type PaymentService struct {
 	riskControlService  *RiskControlService
 	monitorService      *MerchantMonitorService
 	// Callback for sales update push (Requirements 2.2: Real-time sales data push)
+	mu               sync.RWMutex
 	onPaymentSuccess func(tenantID, roomID string, salesAmount float64, orderCount int)
 }
 
@@ -83,7 +85,21 @@ func (s *PaymentService) SetMultiMerchantServices(
 // SetPaymentSuccessCallback sets the callback for payment success events
 // Requirements 2.2: Push sales data update via WebSocket after payment
 func (s *PaymentService) SetPaymentSuccessCallback(callback func(tenantID, roomID string, salesAmount float64, orderCount int)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.onPaymentSuccess = callback
+}
+
+// callPaymentSuccessCallback safely invokes the payment success callback
+// This method is thread-safe and can be called from multiple goroutines
+func (s *PaymentService) callPaymentSuccessCallback(tenantID, roomID string, salesAmount float64, orderCount int) {
+	s.mu.RLock()
+	callback := s.onPaymentSuccess
+	s.mu.RUnlock()
+
+	if callback != nil && roomID != "" {
+		go callback(tenantID, roomID, salesAmount, orderCount)
+	}
 }
 
 // Common errors
@@ -1094,12 +1110,14 @@ func (s *PaymentService) HandlePaymentNotify(ctx context.Context, tenantID strin
 	}
 
 	// 上报订单信息到微信（满足小程序发货信息管理要求）
-	go s.uploadOrderToWechat(context.Background(), tenantID, order, payment.OpenID)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		s.uploadOrderToWechat(ctx, tenantID, order, payment.OpenID)
+	}()
 
 	// Requirements 2.2: Push sales data update via WebSocket after payment
-	if s.onPaymentSuccess != nil && order.RoomID != "" {
-		go s.onPaymentSuccess(tenantID, order.RoomID, paidAmount, 1)
-	}
+	s.callPaymentSuccessCallback(tenantID, order.RoomID, paidAmount, 1)
 
 	s.log.Info("Payment successful", "tenant_id", tenantID, "order_id", order.ID, "transaction_id", notify.TransactionID)
 
@@ -1439,12 +1457,14 @@ func (s *PaymentService) HandleHuifuNotify(ctx context.Context, tenantID string,
 	}
 
 	// 上报订单信息到微信（满足小程序发货信息管理要求）
-	go s.uploadOrderToWechat(context.Background(), tenantID, order, paymentRecord.OpenID)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		s.uploadOrderToWechat(ctx, tenantID, order, paymentRecord.OpenID)
+	}()
 
 	// Requirements 2.2: Push sales data update via WebSocket after payment
-	if s.onPaymentSuccess != nil && order.RoomID != "" {
-		go s.onPaymentSuccess(tenantID, order.RoomID, paidAmount, 1)
-	}
+	s.callPaymentSuccessCallback(tenantID, order.RoomID, paidAmount, 1)
 
 	s.log.Info("Huifu payment successful", "tenant_id", tenantID, "order_id", order.ID, "transaction_id", notifyData.HfSeqID)
 
@@ -1526,12 +1546,14 @@ func (s *PaymentService) processHuifuPaymentSuccess(ctx context.Context, tenantI
 	}
 
 	// 上报订单信息到微信（满足小程序发货信息管理要求）
-	go s.uploadOrderToWechat(context.Background(), tenantID, order, paymentRecord.OpenID)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		s.uploadOrderToWechat(ctx, tenantID, order, paymentRecord.OpenID)
+	}()
 
 	// Requirements 2.2: Push sales data update via WebSocket after payment
-	if s.onPaymentSuccess != nil && order.RoomID != "" {
-		go s.onPaymentSuccess(tenantID, order.RoomID, paidAmount, 1)
-	}
+	s.callPaymentSuccessCallback(tenantID, order.RoomID, paidAmount, 1)
 
 	s.log.Info("Huifu payment processed successfully", "tenant_id", tenantID, "order_id", order.ID, "transaction_id", hfSeqID)
 

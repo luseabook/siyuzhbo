@@ -5,17 +5,21 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strconv"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
 func main() {
-	// 数据库连接信息
-	host := "pgm-bp1srt41c0ppoe1k.pg.rds.aliyuncs.com"
-	port := 5432
-	user := "live_user"
-	password := "***REMOVED***"
-	dbname := "postgres"
+	// 数据库连接信息 - 从环境变量读取
+	host := getEnv("DB_HOST", "localhost")
+	port := getEnvInt("DB_PORT", 5432)
+	user := getEnv("DB_USER", "postgres")
+	password := os.Getenv("DB_PASSWORD")
+	if password == "" {
+		log.Fatal("DB_PASSWORD environment variable is required")
+	}
+	dbname := getEnv("DB_NAME", "postgres")
 
 	connStr := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=disable",
 		host, port, user, password, dbname)
@@ -57,6 +61,24 @@ func main() {
 	}
 
 	fmt.Println("\n=== Migration completed ===")
+}
+
+// getEnv gets environment variable with fallback default
+func getEnv(key, defaultValue string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	return defaultValue
+}
+
+// getEnvInt gets integer environment variable with fallback default
+func getEnvInt(key string, defaultValue int) int {
+	if value := os.Getenv(key); value != "" {
+		if intVal, err := strconv.Atoi(value); err == nil {
+			return intVal
+		}
+	}
+	return defaultValue
 }
 
 func migrateSchema(db *sql.DB, schema string) {

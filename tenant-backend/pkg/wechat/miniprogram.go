@@ -217,20 +217,6 @@ func ClearAllAccessTokenCache() {
 	tokenCacheLock.Unlock()
 }
 
-// readerWrapper 简单的 io.Reader 包装
-type readerWrapper struct {
-	data []byte
-	pos  int
-}
-
-func (r *readerWrapper) Read(p []byte) (n int, err error) {
-	if r.pos >= len(r.data) {
-		return 0, io.EOF
-	}
-	n = copy(p, r.data[r.pos:])
-	r.pos += n
-	return n, nil
-}
 
 // GetUnlimitedQRCodeRequest 获取小程序码请求参数
 type GetUnlimitedQRCodeRequest struct {
