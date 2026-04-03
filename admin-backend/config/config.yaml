@@ -1,23 +1,26 @@
+# WARNING: Do NOT put real credentials in this file.
+# Use environment variables for all secrets in production.
+
 server:
   host: "0.0.0.0"
   port: "8080"
-  mode: "debug"
+  mode: "${SERVER_MODE:-release}"
 
 database:
-  host: "localhost"
+  host: "${DB_HOST:-localhost}"
   port: 5432
-  user: "postgres"
-  password: "postgres"
-  dbname: "live_commerce"
-  sslmode: "disable"
+  user: "${DB_USER:-postgres}"
+  password: "${DB_PASSWORD:-postgres}"
+  dbname: "${DB_NAME:-live_commerce}"
+  sslmode: "${DB_SSLMODE:-require}"
   max_open_conns: 25
   max_idle_conns: 5
   max_lifetime: 300
 
 redis:
-  host: "localhost"
+  host: "${REDIS_HOST:-localhost}"
   port: 6379
-  password: ""
+  password: "${REDIS_PASSWORD:-}"
   db: 0
   pool_size: 10
   min_idle_conns: 5
@@ -36,8 +39,8 @@ log:
   output_path: "stdout"
 
 jwt:
-  secret: "your-admin-jwt-secret-key-change-in-production"
+  secret: "${JWT_SECRET}"
   expire_time: 24
 
-# Encryption key for sensitive data (change in production)
-encryption_key: "your-encryption-key-change-in-production-32chars"
+# Encryption key for sensitive data
+encryption_key: "${ENCRYPTION_KEY}"

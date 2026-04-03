@@ -73,12 +73,17 @@
         </el-table-column>
         <el-table-column label="推流权限" width="120">
           <template #default="{ row }">
-            <el-switch
-              v-model="row.live_permission"
-              :loading="row.permissionLoading"
-              :disabled="row.status !== 'active'"
-              @change="(val: boolean) => handlePermissionChange(row, val)"
-            />
+            <div class="permission-cell">
+              <el-switch
+                v-model="row.live_permission"
+                :loading="row.permissionLoading"
+                :disabled="row.status !== 'active' || row.permissionLoadFailed"
+                @change="(val: boolean) => handlePermissionChange(row, val)"
+              />
+              <el-tooltip v-if="row.permissionLoadFailed" content="权限状态加载失败，请刷新后重试" placement="top">
+                <el-tag type="danger" size="small">加载失败</el-tag>
+              </el-tooltip>
+            </div>
           </template>
         </el-table-column>
         <el-table-column label="流量配额" width="150">
@@ -190,12 +195,14 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Refresh } from '@element-plus/icons-vue'
+import { liveApi } from '@/api/live'
 import { tenantApi, type TenantWithConfig } from '@/api/tenant'
 import { formatDateTime } from '@/utils/date'
 
 interface TenantWithPermission extends TenantWithConfig {
   live_permission: boolean
   permissionLoading?: boolean
+  permissionLoadFailed?: boolean
 }
 
 // Router
@@ -230,7 +237,7 @@ const stats = computed(() => {
   const enabled = tenants.value.filter(t => t.live_permission && t.status === 'active').length
   const disabled = tenants.value.filter(t => !t.live_permission && t.status === 'active').length
   const pending = tenants.value.filter(t => t.status === 'pending').length
-  
+
   return {
     total,
     enabled,
@@ -241,6 +248,43 @@ const stats = computed(() => {
   }
 })
 
+async function loadPermissions(list: TenantWithPermission[]) {
+  const results = await Promise.allSettled(
+    list.map(async tenant => {
+      if (tenant.status !== 'active') {
+        return { tenantId: tenant.id, isEnabled: false, failed: false }
+      }
+
+      const permission = await liveApi.getTenantPushPermission(tenant.id)
+      return {
+        tenantId: tenant.id,
+        isEnabled: permission.is_enabled,
+        failed: false
+      }
+    })
+  )
+
+  const permissionMap = new Map<string, { isEnabled: boolean; failed: boolean }>()
+  for (const result of results) {
+    if (result.status === 'fulfilled') {
+      permissionMap.set(result.value.tenantId, {
+        isEnabled: result.value.isEnabled,
+        failed: result.value.failed
+      })
+    }
+  }
+
+  return list.map(tenant => {
+    const permissionState = permissionMap.get(tenant.id)
+    return {
+      ...tenant,
+      live_permission: permissionState?.isEnabled ?? false,
+      permissionLoading: false,
+      permissionLoadFailed: tenant.status === 'active' && !permissionState
+    }
+  })
+}
+
 // Load tenants
 async function loadTenants() {
   loading.value = true
@@ -250,13 +294,14 @@ async function loadTenants() {
       per_page: pagination.pageSize,
       name: searchKeyword.value || undefined
     })
-    
-    // 为每个租户添加推流权限状态（这里假设活跃租户默认有推流权限）
-    tenants.value = (res.data || []).map(tenant => ({
+
+    const tenantList = (res.data || []).map(tenant => ({
       ...tenant,
-      live_permission: tenant.status === 'active', // 默认活跃租户有推流权限
+      live_permission: false,
       permissionLoading: false
     }))
+
+    tenants.value = await loadPermissions(tenantList)
     pagination.total = res.total
   } catch (error: any) {
     console.error('Failed to load tenants:', error)
@@ -272,23 +317,28 @@ function handleSelectionChange(selection: TenantWithPermission[]) {
   selectedTenants.value = selection
 }
 
+function getErrorMessage(error: unknown, fallback: string): string {
+  if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string') {
+    return error.message
+  }
+  return fallback
+}
+
 // Handle permission change
 async function handlePermissionChange(tenant: TenantWithPermission, enabled: boolean) {
   tenant.permissionLoading = true
   try {
-    // 这里调用后端API更新推流权限
-    // 由于后端可能没有专门的推流权限API，我们使用租户启用/禁用作为替代
     if (enabled) {
-      await tenantApi.enable(tenant.id)
+      await liveApi.enableTenantPush(tenant.id)
       ElMessage.success(`已启用 ${tenant.name} 的推流权限`)
     } else {
-      // 禁用推流权限但不禁用租户
+      await liveApi.disableTenantPush(tenant.id, '')
       ElMessage.success(`已禁用 ${tenant.name} 的推流权限`)
     }
     tenant.live_permission = enabled
-  } catch (error: any) {
-    ElMessage.error(error.response?.data?.message || '操作失败')
-    // 回滚状态
+    tenant.permissionLoadFailed = false
+  } catch (error: unknown) {
+    ElMessage.error(getErrorMessage(error, '操作失败'))
     tenant.live_permission = !enabled
   } finally {
     tenant.permissionLoading = false
@@ -302,20 +352,23 @@ async function batchEnablePermission() {
     ElMessage.warning('请选择活跃状态的租户')
     return
   }
-  
+
   try {
     await ElMessageBox.confirm(
       `确定要为 ${activeTenants.length} 个租户启用推流权限吗？`,
       '批量启用确认',
       { type: 'warning' }
     )
-    
-    for (const tenant of activeTenants) {
-      tenant.live_permission = true
-    }
-    ElMessage.success(`已为 ${activeTenants.length} 个租户启用推流权限`)
   } catch {
-    // 用户取消
+    return
+  }
+
+  try {
+    await Promise.all(activeTenants.map(tenant => liveApi.enableTenantPush(tenant.id)))
+    ElMessage.success(`已为 ${activeTenants.length} 个租户启用推流权限`)
+    await loadTenants()
+  } catch (error: unknown) {
+    ElMessage.error(getErrorMessage(error, '批量启用失败'))
   }
 }
 
@@ -326,20 +379,23 @@ async function batchDisablePermission() {
     ElMessage.warning('请选择活跃状态的租户')
     return
   }
-  
+
   try {
     await ElMessageBox.confirm(
       `确定要为 ${activeTenants.length} 个租户禁用推流权限吗？`,
       '批量禁用确认',
       { type: 'warning' }
     )
-    
-    for (const tenant of activeTenants) {
-      tenant.live_permission = false
-    }
-    ElMessage.success(`已为 ${activeTenants.length} 个租户禁用推流权限`)
   } catch {
-    // 用户取消
+    return
+  }
+
+  try {
+    await Promise.all(activeTenants.map(tenant => liveApi.disableTenantPush(tenant.id, '')))
+    ElMessage.success(`已为 ${activeTenants.length} 个租户禁用推流权限`)
+    await loadTenants()
+  } catch (error: unknown) {
+    ElMessage.error(getErrorMessage(error, '批量禁用失败'))
   }
 }
 
@@ -349,18 +405,26 @@ function viewDetail(tenant: TenantWithPermission) {
 }
 
 // Show quota dialog
-function showQuotaDialog(tenant: TenantWithPermission) {
+async function showQuotaDialog(tenant: TenantWithPermission) {
   currentTenant.value = tenant
-  quotaForm.traffic_quota = tenant.config?.traffic_quota || 100
-  quotaForm.max_rooms = 10
-  quotaForm.max_concurrent_live = 3
+
+  try {
+    const quota = await tenantApi.getQuota(tenant.id)
+    quotaForm.traffic_quota = quota.traffic_quota ?? 100
+    quotaForm.max_rooms = quota.max_rooms ?? 10
+    quotaForm.max_concurrent_live = quota.max_concurrent_live ?? 3
+  } catch (error: unknown) {
+    ElMessage.error(getErrorMessage(error, '加载配额失败'))
+    return
+  }
+
   quotaDialogVisible.value = true
 }
 
 // Save quota
 async function saveQuota() {
   if (!currentTenant.value) return
-  
+
   savingQuota.value = true
   try {
     await tenantApi.updateQuota(currentTenant.value.id, {
@@ -371,8 +435,8 @@ async function saveQuota() {
     ElMessage.success('配额设置保存成功')
     quotaDialogVisible.value = false
     await loadTenants()
-  } catch (error: any) {
-    ElMessage.error(error.response?.data?.message || '保存失败')
+  } catch (error: unknown) {
+    ElMessage.error(getErrorMessage(error, '保存失败'))
   } finally {
     savingQuota.value = false
   }

@@ -132,8 +132,8 @@ async function fetchLogList() {
     }
 
     const res = await request.get('/distribution/rebind-logs', { params })
-    logList.value = res.data?.list || []
-    pagination.total = res.data?.total || 0
+    logList.value = res.list || []
+    pagination.total = res.total || 0
   } catch (error: any) {
     ElMessage.error(error.message || '获取日志列表失败')
   } finally {
@@ -164,7 +164,7 @@ async function handleExport() {
     }
 
     const res = await request.post('/distribution/rebind-logs/export', params)
-    const { columns, rows } = res.data as { columns: string[], rows: ExportRow[] }
+    const { columns, rows } = res as { columns: string[], rows: ExportRow[] }
 
     if (!rows || rows.length === 0) {
       ElMessage.warning('没有可导出的数据')

@@ -23,9 +23,18 @@ func NewComplaintRepository(db *database.PostgresPool) *ComplaintRepository {
 	return &ComplaintRepository{db: db}
 }
 
+// getSchemaName returns the schema name for a tenant
+func (r *ComplaintRepository) getSchemaName(tenantID string) string {
+	if strings.HasPrefix(tenantID, "tenant_") {
+		return tenantID
+	}
+	return database.GetSchemaName(tenantID)
+}
+
 // Create creates a new complaint record
 // Requirements: 1.1, 2.1
 func (r *ComplaintRepository) Create(ctx context.Context, tenantID string, complaint *models.Complaint) error {
+	schemaName := r.getSchemaName(tenantID)
 	if complaint.ID == "" {
 		complaint.ID = uuid.New().String()
 	}
@@ -50,7 +59,7 @@ func (r *ComplaintRepository) Create(ctx context.Context, tenantID string, compl
 			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
 			$17, $18, $19, $20, $21, $22, $23, $24
 		)
-	`, tenantID)
+	`, schemaName)
 
 	_, err := r.db.Pool().Exec(ctx, query,
 		complaint.ID, complaint.ComplaintID, complaint.ComplaintTime, complaint.ComplaintDetail, complaint.ComplaintState,
@@ -66,6 +75,7 @@ func (r *ComplaintRepository) Create(ctx context.Context, tenantID string, compl
 // Update updates an existing complaint record
 // Requirements: 1.1, 2.1
 func (r *ComplaintRepository) Update(ctx context.Context, tenantID string, complaint *models.Complaint) error {
+	schemaName := r.getSchemaName(tenantID)
 	complaint.UpdatedAt = time.Now()
 
 	query := fmt.Sprintf(`
@@ -77,7 +87,7 @@ func (r *ComplaintRepository) Update(ctx context.Context, tenantID string, compl
 			completed_at = $14, completed_by = $15, completed_by_name = $16,
 			last_synced_at = $17, is_read = $18, read_at = $19, updated_at = $20
 		WHERE id = $21
-	`, tenantID)
+	`, schemaName)
 
 	_, err := r.db.Pool().Exec(ctx, query,
 		complaint.ComplaintDetail, complaint.ComplaintState,
@@ -94,6 +104,7 @@ func (r *ComplaintRepository) Update(ctx context.Context, tenantID string, compl
 // GetByID gets a complaint by internal ID
 // Requirements: 1.1, 2.1
 func (r *ComplaintRepository) GetByID(ctx context.Context, tenantID, id string) (*models.Complaint, error) {
+	schemaName := r.getSchemaName(tenantID)
 	query := fmt.Sprintf(`
 		SELECT id, complaint_id, complaint_time, COALESCE(complaint_detail, ''), complaint_state,
 			COALESCE(payer_phone, ''), COALESCE(payer_openid, ''), COALESCE(problem_description, ''), COALESCE(complainted_mchid, ''),
@@ -103,7 +114,7 @@ func (r *ComplaintRepository) GetByID(ctx context.Context, tenantID, id string) 
 			last_synced_at, is_read, read_at, created_at, updated_at
 		FROM %s.complaints
 		WHERE id = $1
-	`, tenantID)
+	`, schemaName)
 
 	complaint := &models.Complaint{}
 	err := r.db.Pool().QueryRow(ctx, query, id).Scan(
@@ -127,6 +138,7 @@ func (r *ComplaintRepository) GetByID(ctx context.Context, tenantID, id string) 
 // GetByComplaintID gets a complaint by WeChat complaint ID
 // Requirements: 1.1, 2.1
 func (r *ComplaintRepository) GetByComplaintID(ctx context.Context, tenantID, complaintID string) (*models.Complaint, error) {
+	schemaName := r.getSchemaName(tenantID)
 	query := fmt.Sprintf(`
 		SELECT id, complaint_id, complaint_time, COALESCE(complaint_detail, ''), complaint_state,
 			COALESCE(payer_phone, ''), COALESCE(payer_openid, ''), COALESCE(problem_description, ''), COALESCE(complainted_mchid, ''),
@@ -136,7 +148,7 @@ func (r *ComplaintRepository) GetByComplaintID(ctx context.Context, tenantID, co
 			last_synced_at, is_read, read_at, created_at, updated_at
 		FROM %s.complaints
 		WHERE complaint_id = $1
-	`, tenantID)
+	`, schemaName)
 
 	complaint := &models.Complaint{}
 	err := r.db.Pool().QueryRow(ctx, query, complaintID).Scan(
@@ -157,10 +169,10 @@ func (r *ComplaintRepository) GetByComplaintID(ctx context.Context, tenantID, co
 	return complaint, nil
 }
 
-
 // List lists complaints with pagination and filtering
 // Requirements: 1.1, 1.2, 1.3, 1.6
 func (r *ComplaintRepository) List(ctx context.Context, tenantID string, filter *models.ComplaintFilter) (*models.ComplaintListResponse, error) {
+	schemaName := r.getSchemaName(tenantID)
 	conditions := []string{}
 	args := []interface{}{}
 	argIndex := 1
@@ -199,7 +211,7 @@ func (r *ComplaintRepository) List(ctx context.Context, tenantID string, filter 
 		conditions = append(conditions, fmt.Sprintf(`(
 			c.complaint_id LIKE $%d OR 
 			EXISTS (SELECT 1 FROM %s.complaint_orders co WHERE co.complaint_id = c.complaint_id AND (co.out_trade_no LIKE $%d OR co.transaction_id LIKE $%d))
-		)`, argIndex, tenantID, argIndex, argIndex))
+		)`, argIndex, schemaName, argIndex, argIndex))
 		args = append(args, "%"+filter.Keyword+"%")
 		argIndex++
 	}
@@ -212,7 +224,7 @@ func (r *ComplaintRepository) List(ctx context.Context, tenantID string, filter 
 	// Count total
 	countQuery := fmt.Sprintf(`
 		SELECT COUNT(*) FROM %s.complaints c %s
-	`, tenantID, whereClause)
+	`, schemaName, whereClause)
 
 	var total int64
 	err := r.db.Pool().QueryRow(ctx, countQuery, args...).Scan(&total)
@@ -243,7 +255,7 @@ func (r *ComplaintRepository) List(ctx context.Context, tenantID string, filter 
 		%s
 		ORDER BY c.complaint_time DESC
 		LIMIT $%d OFFSET $%d
-	`, tenantID, whereClause, argIndex, argIndex+1)
+	`, schemaName, whereClause, argIndex, argIndex+1)
 
 	args = append(args, perPage, offset)
 
@@ -279,10 +291,10 @@ func (r *ComplaintRepository) List(ctx context.Context, tenantID string, filter 
 	}, nil
 }
 
-
 // GetStatistics gets complaint statistics
 // Requirements: 6.1, 6.2, 6.4, 6.5
 func (r *ComplaintRepository) GetStatistics(ctx context.Context, tenantID string, filter *models.StatisticsFilter) (*models.ComplaintStatistics, error) {
+	schemaName := r.getSchemaName(tenantID)
 	// Build date condition
 	dateCondition := ""
 	args := []interface{}{}
@@ -310,7 +322,7 @@ func (r *ComplaintRepository) GetStatistics(ctx context.Context, tenantID string
 			COUNT(*) FILTER (WHERE sla_breached = FALSE AND complaint_state != 'PROCESSED' AND sla_deadline IS NOT NULL AND sla_deadline - NOW() < INTERVAL '4 hours' AND sla_deadline > NOW()) as sla_at_risk_count
 		FROM %s.complaints
 		%s
-	`, tenantID, dateCondition)
+	`, schemaName, dateCondition)
 
 	stats := &models.ComplaintStatistics{}
 	err := r.db.Pool().QueryRow(ctx, countQuery, args...).Scan(
@@ -333,7 +345,7 @@ func (r *ComplaintRepository) GetStatistics(ctx context.Context, tenantID string
 			END as sla_compliance_rate
 		FROM %s.complaints
 		%s
-	`, tenantID, dateCondition)
+	`, schemaName, dateCondition)
 
 	err = r.db.Pool().QueryRow(ctx, avgQuery, args...).Scan(
 		&stats.AvgResponseTimeH, &stats.SLAComplianceRate,
@@ -357,7 +369,7 @@ func (r *ComplaintRepository) GetStatistics(ctx context.Context, tenantID string
 		WHERE complaint_time >= NOW() - INTERVAL '%d days'
 		GROUP BY complaint_time::date
 		ORDER BY complaint_time::date
-	`, tenantID, days)
+	`, schemaName, days)
 
 	trendRows, err := r.db.Pool().Query(ctx, trendQuery)
 	if err != nil {
@@ -383,7 +395,7 @@ func (r *ComplaintRepository) GetStatistics(ctx context.Context, tenantID string
 		%s
 		GROUP BY problem_description
 		ORDER BY count DESC
-	`, tenantID, dateCondition)
+	`, schemaName, dateCondition)
 
 	typeRows, err := r.db.Pool().Query(ctx, typeQuery, args...)
 	if err != nil {
@@ -406,10 +418,10 @@ func (r *ComplaintRepository) GetStatistics(ctx context.Context, tenantID string
 	return stats, nil
 }
 
-
 // CreateOperationLog creates an operation log entry
 // Requirements: 13.2, 13.3
 func (r *ComplaintRepository) CreateOperationLog(ctx context.Context, tenantID string, log *models.ComplaintOperationLog) error {
+	schemaName := r.getSchemaName(tenantID)
 	if log.ID == "" {
 		log.ID = uuid.New().String()
 	}
@@ -421,7 +433,7 @@ func (r *ComplaintRepository) CreateOperationLog(ctx context.Context, tenantID s
 			operation_content, operation_result, error_message,
 			request_data, response_data, ip_address, user_agent, created_at
 		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-	`, tenantID)
+	`, schemaName)
 
 	_, err := r.db.Pool().Exec(ctx, query,
 		log.ID, log.ComplaintID, nullString(log.OperatorID), nullString(log.OperatorName), log.OperationType,
@@ -434,6 +446,7 @@ func (r *ComplaintRepository) CreateOperationLog(ctx context.Context, tenantID s
 // GetOperationLogs gets operation logs for a complaint
 // Requirements: 13.4
 func (r *ComplaintRepository) GetOperationLogs(ctx context.Context, tenantID, complaintID string) ([]*models.ComplaintOperationLog, error) {
+	schemaName := r.getSchemaName(tenantID)
 	query := fmt.Sprintf(`
 		SELECT id, complaint_id, COALESCE(operator_id, ''), COALESCE(operator_name, ''), operation_type,
 			COALESCE(operation_content, ''), COALESCE(operation_result, 'success'), COALESCE(error_message, ''),
@@ -441,7 +454,7 @@ func (r *ComplaintRepository) GetOperationLogs(ctx context.Context, tenantID, co
 		FROM %s.complaint_operation_logs
 		WHERE complaint_id = $1
 		ORDER BY created_at DESC
-	`, tenantID)
+	`, schemaName)
 
 	rows, err := r.db.Pool().Query(ctx, query, complaintID)
 	if err != nil {
@@ -468,6 +481,7 @@ func (r *ComplaintRepository) GetOperationLogs(ctx context.Context, tenantID, co
 
 // CreateComplaintOrder creates a complaint order association
 func (r *ComplaintRepository) CreateComplaintOrder(ctx context.Context, tenantID string, order *models.ComplaintOrder) error {
+	schemaName := r.getSchemaName(tenantID)
 	if order.ID == "" {
 		order.ID = uuid.New().String()
 	}
@@ -479,7 +493,7 @@ func (r *ComplaintRepository) CreateComplaintOrder(ctx context.Context, tenantID
 			id, complaint_id, transaction_id, out_trade_no, order_id,
 			order_amount, order_status, refund_status, refund_id, created_at, updated_at
 		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-	`, tenantID)
+	`, schemaName)
 
 	_, err := r.db.Pool().Exec(ctx, query,
 		order.ID, order.ComplaintID, nullString(order.TransactionID), nullString(order.OutTradeNo), nullString(order.OrderID),
@@ -491,13 +505,14 @@ func (r *ComplaintRepository) CreateComplaintOrder(ctx context.Context, tenantID
 
 // GetComplaintOrders gets orders associated with a complaint
 func (r *ComplaintRepository) GetComplaintOrders(ctx context.Context, tenantID, complaintID string) ([]*models.ComplaintOrder, error) {
+	schemaName := r.getSchemaName(tenantID)
 	query := fmt.Sprintf(`
 		SELECT id, complaint_id, COALESCE(transaction_id, ''), COALESCE(out_trade_no, ''), COALESCE(order_id, ''),
 			COALESCE(order_amount, 0), COALESCE(order_status, ''), COALESCE(refund_status, ''), COALESCE(refund_id, ''),
 			created_at, updated_at
 		FROM %s.complaint_orders
 		WHERE complaint_id = $1
-	`, tenantID)
+	`, schemaName)
 
 	rows, err := r.db.Pool().Query(ctx, query, complaintID)
 	if err != nil {
@@ -524,6 +539,7 @@ func (r *ComplaintRepository) GetComplaintOrders(ctx context.Context, tenantID, 
 
 // CreateComplaintMedia creates a complaint media record
 func (r *ComplaintRepository) CreateComplaintMedia(ctx context.Context, tenantID string, media *models.ComplaintMedia) error {
+	schemaName := r.getSchemaName(tenantID)
 	if media.ID == "" {
 		media.ID = uuid.New().String()
 	}
@@ -533,7 +549,7 @@ func (r *ComplaintRepository) CreateComplaintMedia(ctx context.Context, tenantID
 		INSERT INTO %s.complaint_media (
 			id, complaint_id, media_url, media_type, local_path, downloaded_at, download_error, created_at
 		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-	`, tenantID)
+	`, schemaName)
 
 	_, err := r.db.Pool().Exec(ctx, query,
 		media.ID, media.ComplaintID, media.MediaURL, media.MediaType,
@@ -544,12 +560,13 @@ func (r *ComplaintRepository) CreateComplaintMedia(ctx context.Context, tenantID
 
 // GetComplaintMedia gets media associated with a complaint
 func (r *ComplaintRepository) GetComplaintMedia(ctx context.Context, tenantID, complaintID string) ([]*models.ComplaintMedia, error) {
+	schemaName := r.getSchemaName(tenantID)
 	query := fmt.Sprintf(`
 		SELECT id, complaint_id, media_url, COALESCE(media_type, 'image'), COALESCE(local_path, ''),
 			downloaded_at, COALESCE(download_error, ''), created_at
 		FROM %s.complaint_media
 		WHERE complaint_id = $1
-	`, tenantID)
+	`, schemaName)
 
 	rows, err := r.db.Pool().Query(ctx, query, complaintID)
 	if err != nil {
@@ -575,55 +592,61 @@ func (r *ComplaintRepository) GetComplaintMedia(ctx context.Context, tenantID, c
 
 // UpdateComplaintStatus updates the complaint status
 func (r *ComplaintRepository) UpdateComplaintStatus(ctx context.Context, tenantID, id string, status models.ComplaintState) error {
+	schemaName := r.getSchemaName(tenantID)
 	query := fmt.Sprintf(`
 		UPDATE %s.complaints SET complaint_state = $1, updated_at = $2 WHERE id = $3
-	`, tenantID)
+	`, schemaName)
 	_, err := r.db.Pool().Exec(ctx, query, status, time.Now(), id)
 	return err
 }
 
 // UpdateFirstResponseTime updates the first response time
 func (r *ComplaintRepository) UpdateFirstResponseTime(ctx context.Context, tenantID, id string) error {
+	schemaName := r.getSchemaName(tenantID)
 	now := time.Now()
 	query := fmt.Sprintf(`
 		UPDATE %s.complaints 
 		SET first_response_at = $1, complaint_state = 'PROCESSING', updated_at = $2 
 		WHERE id = $3 AND first_response_at IS NULL
-	`, tenantID)
+	`, schemaName)
 	_, err := r.db.Pool().Exec(ctx, query, now, now, id)
 	return err
 }
 
 // UpdateSLABreached marks a complaint as SLA breached
 func (r *ComplaintRepository) UpdateSLABreached(ctx context.Context, tenantID, id string) error {
+	schemaName := r.getSchemaName(tenantID)
 	query := fmt.Sprintf(`
 		UPDATE %s.complaints SET sla_breached = TRUE, updated_at = $1 WHERE id = $2
-	`, tenantID)
+	`, schemaName)
 	_, err := r.db.Pool().Exec(ctx, query, time.Now(), id)
 	return err
 }
 
 // UpdateSLAWarningSent marks SLA warning as sent
 func (r *ComplaintRepository) UpdateSLAWarningSent(ctx context.Context, tenantID, id string) error {
+	schemaName := r.getSchemaName(tenantID)
 	query := fmt.Sprintf(`
 		UPDATE %s.complaints SET sla_warning_sent = TRUE, updated_at = $1 WHERE id = $2
-	`, tenantID)
+	`, schemaName)
 	_, err := r.db.Pool().Exec(ctx, query, time.Now(), id)
 	return err
 }
 
 // MarkAsRead marks a complaint as read
 func (r *ComplaintRepository) MarkAsRead(ctx context.Context, tenantID, id string) error {
+	schemaName := r.getSchemaName(tenantID)
 	now := time.Now()
 	query := fmt.Sprintf(`
 		UPDATE %s.complaints SET is_read = TRUE, read_at = $1, updated_at = $2 WHERE id = $3
-	`, tenantID)
+	`, schemaName)
 	_, err := r.db.Pool().Exec(ctx, query, now, now, id)
 	return err
 }
 
 // GetUnreadCount gets the count of unread complaints
 func (r *ComplaintRepository) GetUnreadCount(ctx context.Context, tenantID string, operatorID string) (int64, error) {
+	schemaName := r.getSchemaName(tenantID)
 	var count int64
 	var query string
 	var args []interface{}
@@ -632,12 +655,12 @@ func (r *ComplaintRepository) GetUnreadCount(ctx context.Context, tenantID strin
 		query = fmt.Sprintf(`
 			SELECT COUNT(*) FROM %s.complaints 
 			WHERE is_read = FALSE AND (assigned_operator_id = $1 OR assigned_operator_id IS NULL OR assigned_operator_id = '')
-		`, tenantID)
+		`, schemaName)
 		args = []interface{}{operatorID}
 	} else {
 		query = fmt.Sprintf(`
 			SELECT COUNT(*) FROM %s.complaints WHERE is_read = FALSE
-		`, tenantID)
+		`, schemaName)
 	}
 
 	err := r.db.Pool().QueryRow(ctx, query, args...).Scan(&count)
@@ -646,6 +669,7 @@ func (r *ComplaintRepository) GetUnreadCount(ctx context.Context, tenantID strin
 
 // GetSLAAtRiskComplaints gets complaints at risk of SLA breach
 func (r *ComplaintRepository) GetSLAAtRiskComplaints(ctx context.Context, tenantID string) ([]*models.Complaint, error) {
+	schemaName := r.getSchemaName(tenantID)
 	query := fmt.Sprintf(`
 		SELECT id, complaint_id, complaint_time, COALESCE(complaint_detail, ''), complaint_state,
 			COALESCE(payer_phone, ''), COALESCE(payer_openid, ''), COALESCE(problem_description, ''), COALESCE(complainted_mchid, ''),
@@ -661,7 +685,7 @@ func (r *ComplaintRepository) GetSLAAtRiskComplaints(ctx context.Context, tenant
 			AND sla_deadline - NOW() < INTERVAL '4 hours'
 			AND sla_deadline > NOW()
 		ORDER BY sla_deadline ASC
-	`, tenantID)
+	`, schemaName)
 
 	rows, err := r.db.Pool().Query(ctx, query)
 	if err != nil {
@@ -692,6 +716,7 @@ func (r *ComplaintRepository) GetSLAAtRiskComplaints(ctx context.Context, tenant
 
 // GetSLABreachedComplaints gets complaints that have breached SLA
 func (r *ComplaintRepository) GetSLABreachedComplaints(ctx context.Context, tenantID string) ([]*models.Complaint, error) {
+	schemaName := r.getSchemaName(tenantID)
 	query := fmt.Sprintf(`
 		SELECT id, complaint_id, complaint_time, COALESCE(complaint_detail, ''), complaint_state,
 			COALESCE(payer_phone, ''), COALESCE(payer_openid, ''), COALESCE(problem_description, ''), COALESCE(complainted_mchid, ''),
@@ -705,7 +730,7 @@ func (r *ComplaintRepository) GetSLABreachedComplaints(ctx context.Context, tena
 			AND sla_deadline IS NOT NULL 
 			AND sla_deadline < NOW()
 		ORDER BY sla_deadline ASC
-	`, tenantID)
+	`, schemaName)
 
 	rows, err := r.db.Pool().Query(ctx, query)
 	if err != nil {
@@ -748,28 +773,29 @@ func (r *ComplaintRepository) calculateSLARemaining(complaint *models.Complaint)
 	}
 }
 
-
 // UpdateComplaintOrderRefundStatus updates the refund status of a complaint order
 // Requirements: 12.1, 12.5 - Track refund status for complaint orders
 func (r *ComplaintRepository) UpdateComplaintOrderRefundStatus(ctx context.Context, tenantID, complaintID, orderID, refundStatus, refundID string) error {
+	schemaName := r.getSchemaName(tenantID)
 	query := fmt.Sprintf(`
 		UPDATE %s.complaint_orders 
 		SET refund_status = $1, refund_id = $2, updated_at = $3 
 		WHERE complaint_id = $4 AND (order_id = $5 OR out_trade_no = $5)
-	`, tenantID)
+	`, schemaName)
 	_, err := r.db.Pool().Exec(ctx, query, refundStatus, nullString(refundID), time.Now(), complaintID, orderID)
 	return err
 }
 
 // GetComplaintOrderByOrderID gets a specific complaint order by order ID or out_trade_no
 func (r *ComplaintRepository) GetComplaintOrderByOrderID(ctx context.Context, tenantID, complaintID, orderID string) (*models.ComplaintOrder, error) {
+	schemaName := r.getSchemaName(tenantID)
 	query := fmt.Sprintf(`
 		SELECT id, complaint_id, COALESCE(transaction_id, ''), COALESCE(out_trade_no, ''), COALESCE(order_id, ''),
 			COALESCE(order_amount, 0), COALESCE(order_status, ''), COALESCE(refund_status, ''), COALESCE(refund_id, ''),
 			created_at, updated_at
 		FROM %s.complaint_orders
 		WHERE complaint_id = $1 AND (order_id = $2 OR out_trade_no = $2)
-	`, tenantID)
+	`, schemaName)
 
 	order := &models.ComplaintOrder{}
 	err := r.db.Pool().QueryRow(ctx, query, complaintID, orderID).Scan(

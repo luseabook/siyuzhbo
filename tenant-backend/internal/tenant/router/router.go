@@ -884,27 +884,27 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 	// ==================== 操作员管理 (Requirements 3.1-3.6) ====================
 	// Operator management routes
 	operators := operator.Group("/operators")
-	operators.GET("", operatorHandler.ListOperators)                          // 获取操作员列表 (3.1)
-	operators.POST("", operatorHandler.CreateOperator)                        // 创建操作员 (3.1)
-	operators.GET("/:id", operatorHandler.GetOperator)                        // 获取操作员详情 (3.1)
-	operators.PUT("/:id", operatorHandler.UpdateOperator)                     // 更新操作员 (3.1)
-	operators.DELETE("/:id", operatorHandler.DeleteOperator)                  // 删除操作员 (3.1)
-	operators.POST("/:id/permissions", operatorHandler.AssignPermissions)     // 分配权限 (3.2)
-	operators.GET("/:id/permissions", operatorHandler.GetOperatorPermissions) // 获取操作员权限 (3.3)
-	operators.POST("/:id/disable", operatorHandler.DisableOperator)           // 禁用操作员 (3.6)
-	operators.POST("/:id/enable", operatorHandler.EnableOperator)             // 启用操作员 (3.6)
-	operators.POST("/:id/reset-password", operatorHandler.ResetPassword)      // 重置密码 (3.1)
+	operators.GET("", operatorHandler.ListOperators, middleware.PermissionMiddlewareMultiple(operatorPermissionService, "settings:operator", "*"))                      // 获取操作员列表 (3.1)
+	operators.POST("", operatorHandler.CreateOperator, middleware.PermissionMiddlewareMultiple(operatorPermissionService, "settings:operator", "*"))                    // 创建操作员 (3.1)
+	operators.GET("/:id", operatorHandler.GetOperator, middleware.PermissionMiddlewareMultiple(operatorPermissionService, "settings:operator", "*"))                    // 获取操作员详情 (3.1)
+	operators.PUT("/:id", operatorHandler.UpdateOperator, middleware.PermissionMiddlewareMultiple(operatorPermissionService, "settings:operator", "*"))                 // 更新操作员 (3.1)
+	operators.DELETE("/:id", operatorHandler.DeleteOperator, middleware.PermissionMiddlewareMultiple(operatorPermissionService, "settings:operator", "*"))              // 删除操作员 (3.1)
+	operators.POST("/:id/permissions", operatorHandler.AssignPermissions, middleware.PermissionMiddlewareMultiple(operatorPermissionService, "settings:role", "*"))     // 分配权限 (3.2)
+	operators.GET("/:id/permissions", operatorHandler.GetOperatorPermissions, middleware.PermissionMiddlewareMultiple(operatorPermissionService, "settings:role", "*")) // 获取操作员权限 (3.3)
+	operators.POST("/:id/disable", operatorHandler.DisableOperator, middleware.PermissionMiddlewareMultiple(operatorPermissionService, "settings:operator", "*"))       // 禁用操作员 (3.6)
+	operators.POST("/:id/enable", operatorHandler.EnableOperator, middleware.PermissionMiddlewareMultiple(operatorPermissionService, "settings:operator", "*"))         // 启用操作员 (3.6)
+	operators.POST("/:id/reset-password", operatorHandler.ResetPassword, middleware.PermissionMiddlewareMultiple(operatorPermissionService, "settings:operator", "*"))  // 重置密码 (3.1)
 
 	// Role management routes
 	roles := operator.Group("/roles")
-	roles.GET("", operatorHandler.ListRoles)         // 获取角色列表 (3.2)
-	roles.POST("", operatorHandler.CreateRole)       // 创建角色 (3.2)
-	roles.GET("/:id", operatorHandler.GetRole)       // 获取角色详情 (3.2)
-	roles.PUT("/:id", operatorHandler.UpdateRole)    // 更新角色 (3.2)
-	roles.DELETE("/:id", operatorHandler.DeleteRole) // 删除角色 (3.2)
+	roles.GET("", operatorHandler.ListRoles, middleware.PermissionMiddlewareMultiple(operatorPermissionService, "settings:role", "*"))         // 获取角色列表 (3.2)
+	roles.POST("", operatorHandler.CreateRole, middleware.PermissionMiddlewareMultiple(operatorPermissionService, "settings:role", "*"))       // 创建角色 (3.2)
+	roles.GET("/:id", operatorHandler.GetRole, middleware.PermissionMiddlewareMultiple(operatorPermissionService, "settings:role", "*"))       // 获取角色详情 (3.2)
+	roles.PUT("/:id", operatorHandler.UpdateRole, middleware.PermissionMiddlewareMultiple(operatorPermissionService, "settings:role", "*"))    // 更新角色 (3.2)
+	roles.DELETE("/:id", operatorHandler.DeleteRole, middleware.PermissionMiddlewareMultiple(operatorPermissionService, "settings:role", "*")) // 删除角色 (3.2)
 
 	// Permission list route
-	operator.GET("/permissions", operatorHandler.GetAllPermissions) // 获取所有权限列表 (3.2)
+	operator.GET("/permissions", operatorHandler.GetAllPermissions, middleware.PermissionMiddlewareMultiple(operatorPermissionService, "settings:role", "*")) // 获取所有权限列表 (3.2)
 
 	// Initialize other services
 	invoiceService := service.NewInvoiceService(db, log)
@@ -1051,19 +1051,21 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 	paymentConfig.POST("/huifu/test", paymentConfigHandler.TestHuifuConnection)   // Test huifu connection
 
 	// Multi-merchant payment management (Requirements 1.1-1.6, 2.4, 6.4, 8.1)
-	encryptionKey := cfg.EncryptionKey
-	if encryptionKey == "" {
-		encryptionKey = "default-encryption-key-32bytes!!" // 32 bytes for AES-256
-	}
-	merchantAccountRepo, err := repository.NewMerchantAccountRepository(db, encryptionKey)
-	if err != nil {
-		log.Error("Failed to create merchant account repository", "error", err)
-	}
+	var merchantAccountRepo *repository.MerchantAccountRepository
+	var huifuMerchantRepo *repository.HuifuMerchantAccountRepository
+	if cfg.EncryptionKey == "" {
+		log.Error("Encryption key not configured, skipping multi-merchant payment repository initialization")
+	} else {
+		merchantAccountRepo, err = repository.NewMerchantAccountRepository(db, cfg.EncryptionKey)
+		if err != nil {
+			log.Error("Failed to create merchant account repository", "error", err)
+		}
 
-	// Huifu Merchant account management
-	huifuMerchantRepo, err := repository.NewHuifuMerchantAccountRepository(db, encryptionKey)
-	if err != nil {
-		log.Error("Failed to create huifu merchant account repository", "error", err)
+		// Huifu Merchant account management
+		huifuMerchantRepo, err = repository.NewHuifuMerchantAccountRepository(db, cfg.EncryptionKey)
+		if err != nil {
+			log.Error("Failed to create huifu merchant account repository", "error", err)
+		}
 	}
 
 	var merchantAccountService *service.MerchantAccountService
@@ -1143,6 +1145,9 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 
 	// Shop config
 	shopConfigHandler := handler.NewShopConfigHandler(shopConfigService)
+	agreementConfig := operator.Group("/agreement")
+	agreementConfig.GET("/config", shopConfigHandler.GetAgreementConfig)
+	agreementConfig.PUT("/config", shopConfigHandler.UpdateAgreementConfig)
 	shopConfig := operator.Group("/shop")
 	shopConfig.GET("/config", shopConfigHandler.GetConfig)                        // Get shop config
 	shopConfig.PUT("/config", shopConfigHandler.UpdateConfig)                     // Update shop config
@@ -1151,6 +1156,8 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 	// Feedback management (Requirements 29.2, 29.3, 29.4, 29.5, 29.6)
 	feedbackService := service.NewFeedbackService(db, log)
 	feedbackHandler := handler.NewFeedbackHandler(feedbackService)
+	contentService := service.NewContentService(db, log)
+	contentHandler := handler.NewContentHandler(contentService)
 	feedbacks := operator.Group("/feedbacks")
 	feedbacks.GET("", feedbackHandler.ListFeedbacks)                   // List feedbacks (29.4)
 	feedbacks.GET("/:id", feedbackHandler.GetFeedback)                 // Get feedback detail (29.5)
@@ -1158,6 +1165,23 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 	feedbacks.PUT("/:id/status", feedbackHandler.UpdateFeedbackStatus) // Update status
 	feedbacks.POST("/:id/close", feedbackHandler.CloseFeedback)        // Close feedback
 	feedbacks.DELETE("/:id", feedbackHandler.DeleteFeedback)           // Delete feedback
+
+	articles := operator.Group("/articles")
+	articles.GET("", contentHandler.ListArticles)
+	articles.GET("/statistics", contentHandler.GetArticleStatistics)
+	articles.POST("", contentHandler.CreateArticle)
+	articles.GET("/:id", contentHandler.GetArticle)
+	articles.PUT("/:id", contentHandler.UpdateArticle)
+	articles.DELETE("/:id", contentHandler.DeleteArticle)
+	articles.PUT("/:id/status", contentHandler.UpdateArticleStatus)
+
+	articleCategories := operator.Group("/article-categories")
+	articleCategories.GET("", contentHandler.ListCategories)
+	articleCategories.GET("/all", contentHandler.ListAllCategories)
+	articleCategories.POST("", contentHandler.CreateCategory)
+	articleCategories.GET("/:id", contentHandler.GetCategory)
+	articleCategories.PUT("/:id", contentHandler.UpdateCategory)
+	articleCategories.DELETE("/:id", contentHandler.DeleteCategory)
 
 	// DIY config (店铺装修配置) - diyService 和 diyConfigHandler 已在前面初始化
 	diyConfig := operator.Group("/diy")

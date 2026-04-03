@@ -19,18 +19,28 @@ export const useUserStore = defineStore('user', () => {
 
   function setUserInfo(info: UserInfo) {
     userInfo.value = info
+    localStorage.setItem('admin_user_info', JSON.stringify(info))
   }
 
   function logout() {
     token.value = ''
     userInfo.value = null
     localStorage.removeItem('admin_token')
+    localStorage.removeItem('admin_user_info')
   }
 
   function initToken() {
     const savedToken = localStorage.getItem('admin_token')
     if (savedToken) {
       token.value = savedToken
+    }
+    const savedUserInfo = localStorage.getItem('admin_user_info')
+    if (savedUserInfo) {
+      try {
+        userInfo.value = JSON.parse(savedUserInfo)
+      } catch {
+        localStorage.removeItem('admin_user_info')
+      }
     }
   }
 

@@ -10,20 +10,20 @@
       <!-- 统计卡片 -->
       <div class="stat-cards" v-loading="statsLoading">
         <div class="stat-card">
-          <div class="stat-value">¥{{ formatMoney(stats.total_extract) }}</div>
-          <div class="stat-label">累计提现</div>
+          <div class="stat-value">¥{{ formatMoney(Number(stats.approved_amount || 0) + Number(stats.pending_amount || 0)) }}</div>
+          <div class="stat-label">累计提现申请</div>
         </div>
         <div class="stat-card">
           <div class="stat-value pending">{{ stats.pending_count || 0 }}</div>
           <div class="stat-label">待审核</div>
         </div>
         <div class="stat-card">
-          <div class="stat-value success">¥{{ formatMoney(stats.today_extract) }}</div>
-          <div class="stat-label">今日提现</div>
+          <div class="stat-value success">¥{{ formatMoney(stats.approved_amount) }}</div>
+          <div class="stat-label">已通过金额</div>
         </div>
         <div class="stat-card">
-          <div class="stat-value">¥{{ formatMoney(stats.month_extract) }}</div>
-          <div class="stat-label">本月提现</div>
+          <div class="stat-value">{{ stats.rejected_count || 0 }}</div>
+          <div class="stat-label">已拒绝</div>
         </div>
       </div>
 
@@ -54,8 +54,8 @@
         <el-table-column label="用户信息" min-width="150">
           <template #default="{ row }">
             <div class="user-info">
-              <span class="name">{{ row.nickname || row.real_name || '-' }}</span>
-              <span class="phone">{{ row.phone || '-' }}</span>
+              <span class="name">{{ row.user_nickname || row.nickname || row.real_name || row.uid || '-' }}</span>
+              <span class="phone">{{ row.user_phone || row.phone || '-' }}</span>
             </div>
           </template>
         </el-table-column>
@@ -123,8 +123,8 @@
     <!-- 详情弹窗 -->
     <el-dialog v-model="detailVisible" title="提现详情" width="500px">
       <el-descriptions :column="1" border v-if="currentItem">
-        <el-descriptions-item label="用户">{{ currentItem.nickname || currentItem.real_name }}</el-descriptions-item>
-        <el-descriptions-item label="手机号">{{ currentItem.phone || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="用户">{{ currentItem.user_nickname || currentItem.nickname || currentItem.real_name || currentItem.uid }}</el-descriptions-item>
+        <el-descriptions-item label="手机号">{{ currentItem.user_phone || currentItem.phone || '-' }}</el-descriptions-item>
         <el-descriptions-item label="提现金额">¥{{ formatMoney(currentItem.extract_price) }}</el-descriptions-item>
         <el-descriptions-item label="提现方式">{{ getExtractTypeLabel(currentItem.extract_type) }}</el-descriptions-item>
         <el-descriptions-item v-if="currentItem.extract_type === 'bank'" label="银行名称">{{ currentItem.bank_name }}</el-descriptions-item>
@@ -157,11 +157,13 @@ import request from '@/utils/request'
 interface ExtractRecord {
   id: string
   uid: string
+  user_nickname?: string
+  user_phone?: string
   nickname?: string
   real_name?: string
   phone?: string
   extract_type: string
-  extract_price: number
+  extract_price: number | string
   bank_name?: string
   bank_code?: string
   wechat?: string
@@ -172,10 +174,11 @@ interface ExtractRecord {
 }
 
 interface ExtractStats {
-  total_extract: number
   pending_count: number
-  today_extract: number
-  month_extract: number
+  pending_amount: number
+  approved_count: number
+  approved_amount: number
+  rejected_count: number
 }
 
 // Search form
@@ -187,10 +190,11 @@ const searchForm = ref({
 // Data
 const extractList = ref<ExtractRecord[]>([])
 const stats = ref<ExtractStats>({
-  total_extract: 0,
   pending_count: 0,
-  today_extract: 0,
-  month_extract: 0
+  pending_amount: 0,
+  approved_count: 0,
+  approved_amount: 0,
+  rejected_count: 0
 })
 const loading = ref(false)
 const statsLoading = ref(false)
@@ -213,8 +217,9 @@ const rejectLoading = ref(false)
 const rejectingId = ref('')
 
 // Format money
-function formatMoney(value: number): string {
-  return (value || 0).toFixed(2)
+function formatMoney(value: number | string): string {
+  const num = Number(value || 0)
+  return Number.isFinite(num) ? num.toFixed(2) : '0.00'
 }
 
 // Get extract type label

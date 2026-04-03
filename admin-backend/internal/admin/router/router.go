@@ -1,6 +1,9 @@
 ﻿package router
 
 import (
+	"net/http"
+	"os"
+
 	"live-commerce-admin/internal/admin/handler"
 	adminMiddleware "live-commerce-admin/internal/admin/middleware"
 	"live-commerce-admin/internal/admin/repository"
@@ -206,8 +209,17 @@ func SetupAdminRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *redi
 
 	// Internal API routes (for tenant backend to call)
 	// Validates: Requirements 15.1, 15.3, 15.4, 15.5
-	// Note: These routes should be protected by internal authentication (IP whitelist or internal key)
-	internal := api.Group("/internal")
+	// Protected by internal API key authentication
+	internal := api.Group("/internal", func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c echo.Context) error {
+			apiKey := c.Request().Header.Get("X-Internal-API-Key")
+			expectedKey := os.Getenv("INTERNAL_API_KEY")
+			if expectedKey == "" || apiKey != expectedKey {
+				return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+			}
+			return next(c)
+		}
+	})
 	internalConfig := internal.Group("/config")
 	internalConfig.GET("/oss", internalConfigHandler.GetOSSConfig)             // Get OSS config (Req 15.3)
 	internalConfig.GET("/sms", internalConfigHandler.GetSMSConfig)             // Get SMS config (Req 15.4)

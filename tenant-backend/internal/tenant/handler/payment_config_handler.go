@@ -1,4 +1,4 @@
-﻿package handler
+package handler
 
 import (
 	"crypto"
@@ -73,12 +73,14 @@ func (h *PaymentConfigHandler) GetConfig(c echo.Context) error {
 			"enabled":         config.Wechat.Enabled,
 			"app_id":          config.Wechat.AppID,
 			"mch_id":          config.Wechat.MchID,
-			"api_key":         config.Wechat.APIKey,   // 显示完整密钥
-			"api_v3_key":      config.Wechat.APIKeyV3, // 显示完整密钥
+			"api_key":         config.Wechat.APIKey,
+			"api_v3_key":      config.Wechat.APIKeyV3,
 			"serial_no":       config.Wechat.SerialNo,
-			"private_key":     config.Wechat.PrivateKey,  // 显示完整私钥
-			"certificate":     config.Wechat.Certificate, // 显示完整证书
+			"private_key":     config.Wechat.PrivateKey,
+			"certificate":     config.Wechat.Certificate,
 			"notify_url":      config.Wechat.NotifyURL,
+			"has_api_key":     config.Wechat.APIKey != "",
+			"has_api_v3_key":  config.Wechat.APIKeyV3 != "",
 			"has_private_key": config.Wechat.PrivateKey != "",
 			"has_certificate": config.Wechat.Certificate != "",
 		}
@@ -157,9 +159,13 @@ func (h *PaymentConfigHandler) UpdateWechatConfig(c echo.Context) error {
 	}
 
 	tenantSchema := "tenant_" + tenantID
-
-	// 获取现有配置
-	existingConfig, _ := h.service.GetConfig(c.Request().Context(), tenantSchema)
+	existingConfig, err := h.service.GetConfigWithSecrets(c.Request().Context(), tenantSchema)
+	if err != nil {
+		return c.JSON(http.StatusInternalServerError, map[string]interface{}{
+			"code":    1,
+			"message": "读取现有微信支付配置失败: " + err.Error(),
+		})
+	}
 
 	cfg := service.WechatPayConfig{
 		Enabled:   req.Enabled,
@@ -235,15 +241,22 @@ func (h *PaymentConfigHandler) UpdateAlipayConfig(c echo.Context) error {
 	}
 
 	tenantSchema := "tenant_" + tenantID
-
-	// 获取现有配置
-	existingConfig, _ := h.service.GetConfig(c.Request().Context(), tenantSchema)
+	existingConfig, err := h.service.GetConfigWithSecrets(c.Request().Context(), tenantSchema)
+	if err != nil {
+		return c.JSON(http.StatusInternalServerError, map[string]interface{}{
+			"code":    1,
+			"message": "读取现有支付宝配置失败: " + err.Error(),
+		})
+	}
 
 	cfg := service.AlipayConfig{
 		Enabled:   req.Enabled,
 		AppID:     req.AppID,
 		NotifyURL: req.NotifyURL,
 		ReturnURL: req.ReturnURL,
+	}
+	if existingConfig != nil && existingConfig.Alipay != nil {
+		cfg.PublicKey = existingConfig.Alipay.PublicKey
 	}
 
 	// 如果传入的是掩码值或空值，保留原有值
@@ -312,7 +325,13 @@ func (h *PaymentConfigHandler) UpdatePaymentConfig(c echo.Context) error {
 	}
 
 	tenantSchema := "tenant_" + tenantID
-	existingConfig, _ := h.service.GetConfig(c.Request().Context(), tenantSchema)
+	existingConfig, err := h.service.GetConfigWithSecrets(c.Request().Context(), tenantSchema)
+	if err != nil {
+		return c.JSON(http.StatusInternalServerError, map[string]interface{}{
+			"code":    1,
+			"message": "读取现有支付配置失败: " + err.Error(),
+		})
+	}
 
 	// 更新微信支付配置
 	if req.WechatPay != nil {
@@ -364,6 +383,9 @@ func (h *PaymentConfigHandler) UpdatePaymentConfig(c echo.Context) error {
 			NotifyURL: req.Alipay.NotifyURL,
 			ReturnURL: req.Alipay.ReturnURL,
 		}
+		if existingConfig != nil && existingConfig.Alipay != nil {
+			cfg.PublicKey = existingConfig.Alipay.PublicKey
+		}
 
 		if req.Alipay.PrivateKey != "" && !isMasked(req.Alipay.PrivateKey) {
 			cfg.PrivateKey = req.Alipay.PrivateKey
@@ -402,7 +424,7 @@ func (h *PaymentConfigHandler) TestWechatConnection(c echo.Context) error {
 	}
 
 	tenantSchema := "tenant_" + tenantID
-	config, err := h.service.GetConfig(c.Request().Context(), tenantSchema)
+	config, err := h.service.GetConfigWithSecrets(c.Request().Context(), tenantSchema)
 	if err != nil || config.Wechat == nil {
 		return c.JSON(http.StatusOK, map[string]interface{}{
 			"success": false,
@@ -467,7 +489,7 @@ func (h *PaymentConfigHandler) TestAlipayConnection(c echo.Context) error {
 	}
 
 	tenantSchema := "tenant_" + tenantID
-	config, err := h.service.GetConfig(c.Request().Context(), tenantSchema)
+	config, err := h.service.GetConfigWithSecrets(c.Request().Context(), tenantSchema)
 	if err != nil || config.Alipay == nil {
 		return c.JSON(http.StatusOK, map[string]interface{}{
 			"success": false,
@@ -517,9 +539,13 @@ func (h *PaymentConfigHandler) UpdateHuifuConfig(c echo.Context) error {
 	}
 
 	tenantSchema := "tenant_" + tenantID
-
-	// 获取现有配置
-	existingConfig, _ := h.service.GetConfig(c.Request().Context(), tenantSchema)
+	existingConfig, err := h.service.GetConfigWithSecrets(c.Request().Context(), tenantSchema)
+	if err != nil {
+		return c.JSON(http.StatusInternalServerError, map[string]interface{}{
+			"code":    1,
+			"message": "读取现有汇付配置失败: " + err.Error(),
+		})
+	}
 
 	cfg := service.HuifuPayConfig{
 		Enabled:   req.Enabled,
@@ -567,7 +593,7 @@ func (h *PaymentConfigHandler) TestHuifuConnection(c echo.Context) error {
 	}
 
 	tenantSchema := "tenant_" + tenantID
-	config, err := h.service.GetConfig(c.Request().Context(), tenantSchema)
+	config, err := h.service.GetConfigWithSecrets(c.Request().Context(), tenantSchema)
 	if err != nil || config.Huifu == nil {
 		return c.JSON(http.StatusOK, map[string]interface{}{
 			"success": false,

@@ -10,6 +10,8 @@ import (
 	"live-commerce-tenant/internal/tenant/repository"
 	"live-commerce-tenant/pkg/database"
 	"live-commerce-tenant/pkg/logger"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // OrderService handles order management operations
@@ -189,7 +191,7 @@ func (s *OrderService) Create(ctx context.Context, tenantID, memberID string, re
 		paidAmount = 0
 	}
 
-	// Create order
+	// Create order within a transaction to ensure atomicity
 	order := &models.Order{
 		MemberID:        memberID,
 		Status:          models.OrderStatusPending,
@@ -205,34 +207,40 @@ func (s *OrderService) Create(ctx context.Context, tenantID, memberID string, re
 		Remark:          req.Remark,
 	}
 
-	if err := s.repo.Create(ctx, tenantID, order); err != nil {
+	tx, err := s.db.Pool().Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to begin transaction: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	if err := s.repo.CreateWithTx(ctx, tx, tenantID, order); err != nil {
 		return nil, err
 	}
 
 	// Create order items
 	for _, item := range orderItems {
 		item.OrderID = order.ID
-		if err := s.repo.CreateItem(ctx, tenantID, item); err != nil {
-			s.log.Error("Failed to create order item", "error", err, "order_id", order.ID)
+		if err := s.repo.CreateItemWithTx(ctx, tx, tenantID, item); err != nil {
+			return nil, fmt.Errorf("failed to create order item: %w", err)
 		}
 	}
 	order.Items = orderItems
 
-	// Lock stock
+	// Lock stock and deduct
 	for _, lock := range stockLocks {
 		lock.OrderID = order.ID
-		if err := s.repo.CreateStockLock(ctx, tenantID, lock); err != nil {
-			s.log.Error("Failed to create stock lock", "error", err, "order_id", order.ID)
+		if err := s.repo.CreateStockLockWithTx(ctx, tx, tenantID, lock); err != nil {
+			return nil, fmt.Errorf("failed to create stock lock: %w", err)
 		}
 
 		// Deduct stock
 		if lock.SKUID != "" {
-			if _, err := s.productRepo.UpdateSKUStock(ctx, tenantID, lock.SKUID, -lock.Quantity); err != nil {
-				s.log.Error("Failed to deduct SKU stock", "error", err, "sku_id", lock.SKUID)
+			if _, err := s.productRepo.UpdateSKUStockWithTx(ctx, tx, tenantID, lock.SKUID, -lock.Quantity); err != nil {
+				return nil, fmt.Errorf("failed to deduct SKU stock: %w", err)
 			}
 		} else {
-			if _, err := s.productRepo.UpdateProductStock(ctx, tenantID, lock.ProductID, -lock.Quantity); err != nil {
-				s.log.Error("Failed to deduct product stock", "error", err, "product_id", lock.ProductID)
+			if _, err := s.productRepo.UpdateProductStockWithTx(ctx, tx, tenantID, lock.ProductID, -lock.Quantity); err != nil {
+				return nil, fmt.Errorf("failed to deduct product stock: %w", err)
 			}
 		}
 	}
@@ -243,15 +251,19 @@ func (s *OrderService) Create(ctx context.Context, tenantID, memberID string, re
 		ToStatus: models.OrderStatusPending,
 		Remark:   "Order created",
 	}
-	if err := s.repo.CreateStatusLog(ctx, tenantID, statusLog); err != nil {
+	if err := s.repo.CreateStatusLogWithTx(ctx, tx, tenantID, statusLog); err != nil {
 		s.log.Error("Failed to create status log", "error", err)
 	}
 
 	// Mark coupon as used
 	if userCouponID != "" {
-		if err := s.markCouponUsed(ctx, tenantID, userCouponID, order.ID); err != nil {
-			s.log.Error("Failed to mark coupon as used", "error", err, "user_coupon_id", userCouponID)
+		if err := s.markCouponUsedWithTx(ctx, tx, tenantID, userCouponID, order.ID); err != nil {
+			return nil, fmt.Errorf("failed to mark coupon as used: %w", err)
 		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("failed to commit order transaction: %w", err)
 	}
 
 	s.log.Info("Order created", "tenant_id", tenantID, "order_id", order.ID, "order_no", order.OrderNo, "member_id", memberID)
@@ -1126,6 +1138,9 @@ func (s *OrderService) calculateCouponDiscount(ctx context.Context, tenantID, me
 		discount = value
 	case "discount":
 		// 折扣券：value 是折扣率，如 0.8 表示 8 折
+		if value <= 0 || value >= 1 {
+			return 0, "", fmt.Errorf("invalid discount rate: %v, must be between 0 and 1", value)
+		}
 		discount = orderAmount * (1 - value)
 	case "product":
 		// 商品券：直接减去优惠金额
@@ -1168,6 +1183,36 @@ func (s *OrderService) markCouponUsed(ctx context.Context, tenantID, userCouponI
 		WHERE id = (SELECT coupon_id FROM %s.user_coupons WHERE id = $1)
 	`, schema, schema)
 	s.db.Pool().Exec(ctx, updateQuery, userCouponID)
+
+	return nil
+}
+
+// markCouponUsedWithTx marks a user coupon as used within a transaction
+func (s *OrderService) markCouponUsedWithTx(ctx context.Context, tx pgx.Tx, tenantID, userCouponID, orderID string) error {
+	schema := database.GetSchemaName(tenantID)
+	now := time.Now()
+
+	query := fmt.Sprintf(`
+		UPDATE %s.user_coupons
+		SET status = 'used', used_at = $1, used_order_id = $2
+		WHERE id = $3 AND status = 'unused'
+	`, schema)
+
+	result, err := tx.Exec(ctx, query, now, orderID, userCouponID)
+	if err != nil {
+		return err
+	}
+
+	if result.RowsAffected() == 0 {
+		return fmt.Errorf("优惠券已被使用")
+	}
+
+	// Update coupon use count
+	updateQuery := fmt.Sprintf(`
+		UPDATE %s.coupons SET use_count = use_count + 1
+		WHERE id = (SELECT coupon_id FROM %s.user_coupons WHERE id = $1)
+	`, schema, schema)
+	tx.Exec(ctx, updateQuery, userCouponID)
 
 	return nil
 }

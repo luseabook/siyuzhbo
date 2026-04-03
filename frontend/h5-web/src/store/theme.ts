@@ -27,8 +27,8 @@ export const useThemeStore = defineStore('theme', () => {
     
     try {
       const res = await getThemeConfig()
-      if (res?.data) {
-        theme.value = { ...defaultTheme, ...res.data }
+      if (res) {
+        theme.value = { ...defaultTheme, ...res }
       }
       loaded.value = true
       

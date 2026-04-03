@@ -68,7 +68,7 @@
         </el-table-column>
         <el-table-column label="消费金额" prop="total_consume" min-width="100">
           <template #default="{ row }">
-            ¥{{ (row.total_consume || 0).toFixed(2) }}
+            ¥{{ formatMoney(row.total_consume) }}
           </template>
         </el-table-column>
         <el-table-column label="注册时间" prop="created_at" min-width="160">
@@ -132,7 +132,7 @@ interface SpreadCustomer {
   spread_uid: string
   spread_name: string
   spread_time: string | null
-  total_consume: number
+  total_consume: number | string
   created_at: string
 }
 
@@ -189,8 +189,8 @@ async function fetchCustomerList() {
     }
 
     const res = await request.get('/distribution/spread-customers', { params })
-    customerList.value = res.data?.list || []
-    pagination.total = res.data?.total || 0
+    customerList.value = res.list || []
+    pagination.total = res.total || 0
   } catch (error: any) {
     ElMessage.error(error.message || '获取客户列表失败')
   } finally {
@@ -322,6 +322,11 @@ async function handleBatchClear() {
       ElMessage.error(error.message || '批量清除失败')
     }
   }
+}
+
+function formatMoney(value: number | string) {
+  const num = Number(value || 0)
+  return Number.isFinite(num) ? num.toFixed(2) : '0.00'
 }
 
 function formatTime(time: string | null) {

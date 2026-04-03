@@ -2,7 +2,9 @@
 
 import (
 	"context"
+	"fmt"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -62,8 +64,12 @@ func LoggerMiddleware(log *logger.Logger) echo.MiddlewareFunc {
 
 // CORSMiddleware creates a CORS middleware
 func CORSMiddleware() echo.MiddlewareFunc {
+	origins := []string{"http://localhost:3000", "http://localhost:3001"}
+	if env := os.Getenv("CORS_ALLOWED_ORIGINS"); env != "" {
+		origins = strings.Split(env, ",")
+	}
 	return middleware.CORSWithConfig(middleware.CORSConfig{
-		AllowOrigins: []string{"*"},
+		AllowOrigins: origins,
 		AllowMethods: []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodDelete, http.MethodOptions},
 		AllowHeaders: []string{echo.HeaderOrigin, echo.HeaderContentType, echo.HeaderAccept, echo.HeaderAuthorization, "X-Tenant-ID"},
 	})
@@ -71,7 +77,11 @@ func CORSMiddleware() echo.MiddlewareFunc {
 
 // JWTMiddleware creates a JWT authentication middleware for operators
 func JWTMiddleware() echo.MiddlewareFunc {
-	return JWTMiddlewareWithSecret("your-admin-jwt-secret-key-change-in-production")
+	secret := os.Getenv("JWT_SECRET")
+	if secret == "" {
+		panic("JWT_SECRET environment variable is not set")
+	}
+	return JWTMiddlewareWithSecret(secret)
 }
 
 // JWTMiddlewareWithSecret creates a JWT authentication middleware with custom secret
@@ -90,6 +100,9 @@ func JWTMiddlewareWithSecret(secret string) echo.MiddlewareFunc {
 
 			// Parse token
 			token, err := jwt.ParseWithClaims(tokenString, &JWTClaims{}, func(token *jwt.Token) (interface{}, error) {
+				if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+					return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
+				}
 				return []byte(secret), nil
 			})
 
@@ -114,7 +127,11 @@ func JWTMiddlewareWithSecret(secret string) echo.MiddlewareFunc {
 
 // UserAuthMiddleware creates a JWT authentication middleware for end users
 func UserAuthMiddleware() echo.MiddlewareFunc {
-	return UserAuthMiddlewareWithSecret("your-user-jwt-secret-key-change-in-production")
+	secret := os.Getenv("JWT_USER_SECRET")
+	if secret == "" {
+		panic("JWT_USER_SECRET environment variable is not set")
+	}
+	return UserAuthMiddlewareWithSecret(secret)
 }
 
 // UserAuthMiddlewareWithSecret creates a JWT authentication middleware with custom secret
@@ -133,6 +150,9 @@ func UserAuthMiddlewareWithSecret(secret string) echo.MiddlewareFunc {
 
 			// Parse token
 			token, err := jwt.ParseWithClaims(tokenString, &JWTClaims{}, func(token *jwt.Token) (interface{}, error) {
+				if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+					return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
+				}
 				return []byte(secret), nil
 			})
 

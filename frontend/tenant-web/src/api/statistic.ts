@@ -242,10 +242,10 @@ const BASE_PATH = '/operator/statistic'
  * @param days - Number of days for trend data
  */
 export async function getSalesStatistics(days: number = 7): Promise<SalesStatistics> {
-  const res = await request.get<{ code: number; data: SalesStatistics }>(`${BASE_PATH}/sales`, {
+  const res = await request.get(`${BASE_PATH}/sales`, {
     params: { days }
   })
-  return (res as any).data || res
+  return (res as any).data ?? res
 }
 
 /**
@@ -254,10 +254,10 @@ export async function getSalesStatistics(days: number = 7): Promise<SalesStatist
  * @param days - Number of days for trend data
  */
 export async function getUserStatistics(days: number = 7): Promise<UserStatistics> {
-  const res = await request.get<{ code: number; data: UserStatistics }>(`${BASE_PATH}/users`, {
+  const res = await request.get(`${BASE_PATH}/users`, {
     params: { days }
   })
-  return (res as any).data || res
+  return (res as any).data ?? res
 }
 
 /**
@@ -265,8 +265,8 @@ export async function getUserStatistics(days: number = 7): Promise<UserStatistic
  * GET /api/v1/operator/statistic/products
  */
 export async function getProductStatistics(): Promise<ProductStatistics> {
-  const res = await request.get<{ code: number; data: ProductStatistics }>(`${BASE_PATH}/products`)
-  return (res as any).data || res
+  const res = await request.get(`${BASE_PATH}/products`)
+  return (res as any).data ?? res
 }
 
 /**
@@ -275,10 +275,10 @@ export async function getProductStatistics(): Promise<ProductStatistics> {
  * @param days - Number of days
  */
 export async function getSalesTrend(days: number = 30): Promise<DailyStatistic[]> {
-  const res = await request.get<{ code: number; data: DailyStatistic[] }>(`${BASE_PATH}/sales/trend`, {
+  const res = await request.get(`${BASE_PATH}/sales/trend`, {
     params: { days }
   })
-  return (res as any).data || res
+  return (res as any).data ?? res
 }
 
 /**
@@ -288,10 +288,10 @@ export async function getSalesTrend(days: number = 30): Promise<DailyStatistic[]
  * @param limit - Number of items to return
  */
 export async function getProductSalesRank(range: string = '30', limit: number = 10): Promise<ProductRanking[]> {
-  const res = await request.get<{ code: number; data: ProductRanking[] }>(`${BASE_PATH}/products/rank`, {
+  const res = await request.get(`${BASE_PATH}/products/rank`, {
     params: { range, limit }
   })
-  return (res as any).data || res
+  return (res as any).data ?? res
 }
 
 
@@ -303,10 +303,10 @@ export async function getProductSalesRank(range: string = '30', limit: number = 
  * @param data - 时间范围，格式：yyyy/MM/dd-yyyy/MM/dd
  */
 export async function getProductBasicStats(data: string): Promise<ProductBasicStats> {
-  const res = await request.get<{ code: number; data: ProductBasicStats }>(`${BASE_PATH}/product/basic`, {
+  const res = await request.get(`${BASE_PATH}/product/basic`, {
     params: { data }
   })
-  return (res as any).data || res
+  return (res as any).data ?? res
 }
 
 /**
@@ -315,10 +315,10 @@ export async function getProductBasicStats(data: string): Promise<ProductBasicSt
  * @param data - 时间范围
  */
 export async function getProductTrendData(data: string): Promise<ProductTrendData> {
-  const res = await request.get<{ code: number; data: ProductTrendData }>(`${BASE_PATH}/product/trend`, {
+  const res = await request.get(`${BASE_PATH}/product/trend`, {
     params: { data }
   })
-  return (res as any).data || res
+  return (res as any).data ?? res
 }
 
 /**
@@ -333,10 +333,10 @@ export async function getProductRankingList(params: {
   page?: number
   limit?: number
 }): Promise<ProductRankItem[]> {
-  const res = await request.get<{ code: number; data: ProductRankItem[] }>(`${BASE_PATH}/product/ranking`, {
+  const res = await request.get(`${BASE_PATH}/product/ranking`, {
     params
   })
-  return (res as any).data || res
+  return (res as any).data ?? res
 }
 
 /**
@@ -350,10 +350,10 @@ export async function exportProductStats(data: string): Promise<{
   header: string[]
   export: any[]
 }> {
-  const res = await request.get<{ code: number; data: { filename: string; filekey: string[]; header: string[]; export: any[] } }>(`${BASE_PATH}/product/export`, {
+  const res = await request.get(`${BASE_PATH}/product/export`, {
     params: { data }
   })
-  return (res as any).data || res
+  return (res as any).data ?? res
 }
 
 // ============ 交易统计API ============
@@ -364,10 +364,10 @@ export async function exportProductStats(data: string): Promise<{
  * @param time - 时间类型，如 'today'
  */
 export async function getTradeTopData(time: string = 'today'): Promise<TradeTopData> {
-  const res = await request.get<{ code: number; data: TradeTopData }>(`${BASE_PATH}/trade/top`, {
+  const res = await request.get(`${BASE_PATH}/trade/top`, {
     params: { time }
   })
-  return (res as any).data || res
+  return (res as any).data ?? res
 }
 
 /**
@@ -376,10 +376,10 @@ export async function getTradeTopData(time: string = 'today'): Promise<TradeTopD
  * @param data - 时间范围
  */
 export async function getTradeBottomData(data: string): Promise<TradeBottomData> {
-  const res = await request.get<{ code: number; data: TradeBottomData }>(`${BASE_PATH}/trade/bottom`, {
+  const res = await request.get(`${BASE_PATH}/trade/bottom`, {
     params: { data }
   })
-  return (res as any).data || res
+  return (res as any).data ?? res
 }
 
 // ============ 订单统计API ============
@@ -390,10 +390,10 @@ export async function getTradeBottomData(data: string): Promise<TradeBottomData>
  * @param time - 时间范围
  */
 export async function getOrderBasicStats(time: string): Promise<OrderBasicStats> {
-  const res = await request.get<{ code: number; data: OrderBasicStats }>(`${BASE_PATH}/order/basic`, {
+  const res = await request.get(`${BASE_PATH}/order/basic`, {
     params: { time }
   })
-  return (res as any).data || res
+  return (res as any).data ?? res
 }
 
 /**
@@ -402,10 +402,10 @@ export async function getOrderBasicStats(time: string): Promise<OrderBasicStats>
  * @param time - 时间范围
  */
 export async function getOrderTrendData(time: string): Promise<OrderTrendData> {
-  const res = await request.get<{ code: number; data: OrderTrendData }>(`${BASE_PATH}/order/trend`, {
+  const res = await request.get(`${BASE_PATH}/order/trend`, {
     params: { time }
   })
-  return (res as any).data || res
+  return (res as any).data ?? res
 }
 
 /**
@@ -414,10 +414,10 @@ export async function getOrderTrendData(time: string): Promise<OrderTrendData> {
  * @param time - 时间范围
  */
 export async function getOrderChannelData(time: string): Promise<OrderAnalysisData> {
-  const res = await request.get<{ code: number; data: OrderAnalysisData }>(`${BASE_PATH}/order/channel`, {
+  const res = await request.get(`${BASE_PATH}/order/channel`, {
     params: { time }
   })
-  return (res as any).data || res
+  return (res as any).data ?? res
 }
 
 /**
@@ -426,8 +426,8 @@ export async function getOrderChannelData(time: string): Promise<OrderAnalysisDa
  * @param time - 时间范围
  */
 export async function getOrderTypeData(time: string): Promise<OrderAnalysisData> {
-  const res = await request.get<{ code: number; data: OrderAnalysisData }>(`${BASE_PATH}/order/type`, {
+  const res = await request.get(`${BASE_PATH}/order/type`, {
     params: { time }
   })
-  return (res as any).data || res
+  return (res as any).data ?? res
 }

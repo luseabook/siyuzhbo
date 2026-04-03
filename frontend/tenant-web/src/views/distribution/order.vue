@@ -74,37 +74,37 @@
         </el-table-column>
         <el-table-column label="订单金额" width="120">
           <template #default="{ row }">
-            <span class="money">¥{{ row.order_amount?.toFixed(2) || '0.00' }}</span>
+            <span class="money">¥{{ formatMoney(getOrderAmount(row)) }}</span>
           </template>
         </el-table-column>
         <el-table-column label="买家" width="120">
           <template #default="{ row }">
-            <span>{{ row.buyer_name || '-' }}</span>
+            <span>{{ row.buyer_name || row.member_nickname || row.member_phone || '-' }}</span>
           </template>
         </el-table-column>
         <el-table-column label="推广员" min-width="150">
           <template #default="{ row }">
             <div class="promoter-info">
-              <span class="name">{{ row.promoter_name || '-' }}</span>
+              <span class="name">{{ getPromoterName(row) }}</span>
             </div>
           </template>
         </el-table-column>
         <el-table-column label="佣金等级" width="100">
           <template #default="{ row }">
-            <el-tag :type="row.commission_level === 1 ? 'primary' : 'success'" size="small">
-              {{ getCommissionLevelLabel(row.commission_level) }}
+            <el-tag :type="getOrderCommissionLevel(row) === 1 ? 'primary' : 'success'" size="small">
+              {{ getCommissionLevelLabel(getOrderCommissionLevel(row)) }}
             </el-tag>
           </template>
         </el-table-column>
         <el-table-column label="佣金金额" width="120">
           <template #default="{ row }">
-            <span class="money commission">¥{{ row.commission_amount?.toFixed(2) || '0.00' }}</span>
+            <span class="money commission">¥{{ formatMoney(getCommissionAmount(row)) }}</span>
           </template>
         </el-table-column>
         <el-table-column label="佣金状态" width="100">
           <template #default="{ row }">
-            <el-tag :type="getCommissionStatusType(row.commission_status)" size="small">
-              {{ getCommissionStatusLabel(row.commission_status) }}
+            <el-tag :type="getCommissionStatusType(row.commission_status || row.status)" size="small">
+              {{ getCommissionStatusLabel(row.commission_status || row.status) }}
             </el-tag>
           </template>
         </el-table-column>
@@ -140,6 +140,20 @@ import {
   type PromotionOrder
 } from '@/api/distribution'
 
+interface PromotionOrderCompat extends PromotionOrder {
+  member_nickname?: string
+  member_phone?: string
+  spread_uid?: string
+  spread_name?: string
+  spread_two_uid?: string
+  spread_two_name?: string
+  total_amount?: number | string
+  pay_amount?: number | string
+  one_brokerage?: number | string
+  two_brokerage?: number | string
+  status?: string
+}
+
 // Search form
 const searchForm = ref({
   order_no: '',
@@ -150,7 +164,7 @@ const searchForm = ref({
 const dateRange = ref<[string, string] | null>(null)
 
 // Data
-const orders = ref<PromotionOrder[]>([])
+const orders = ref<PromotionOrderCompat[]>([])
 const loading = ref(false)
 const exportLoading = ref(false)
 
@@ -160,6 +174,43 @@ const pagination = ref({
   pageSize: 20,
   total: 0
 })
+
+function toNumber(value: number | string | undefined): number {
+  const num = Number(value ?? 0)
+  return Number.isFinite(num) ? num : 0
+}
+
+function formatMoney(value: number | string | undefined): string {
+  return toNumber(value).toFixed(2)
+}
+
+function getOrderCommissionLevel(row: PromotionOrderCompat): number {
+  if (row.commission_level) {
+    return row.commission_level
+  }
+  if (toNumber(row.one_brokerage) > 0) {
+    return 1
+  }
+  if (toNumber(row.two_brokerage) > 0) {
+    return 2
+  }
+  return 1
+}
+
+function getCommissionAmount(row: PromotionOrderCompat): number {
+  if (row.commission_amount !== undefined) {
+    return toNumber(row.commission_amount)
+  }
+  return getOrderCommissionLevel(row) === 2 ? toNumber(row.two_brokerage) : toNumber(row.one_brokerage)
+}
+
+function getOrderAmount(row: PromotionOrderCompat): number {
+  return row.order_amount !== undefined ? toNumber(row.order_amount) : toNumber(row.pay_amount ?? row.total_amount)
+}
+
+function getPromoterName(row: PromotionOrderCompat): string {
+  return row.promoter_name || row.spread_name || row.spread_two_name || '-'
+}
 
 // Load orders
 async function loadOrders() {
@@ -188,8 +239,8 @@ async function loadOrders() {
     }
 
     const res = await getPromotionOrderList(params)
-    orders.value = res.items || []
-    pagination.value.total = res.total
+    orders.value = res.list || res.items || []
+    pagination.value.total = res.total || 0
   } catch (error: any) {
     ElMessage.error(error.message || '加载推广订单列表失败')
   } finally {

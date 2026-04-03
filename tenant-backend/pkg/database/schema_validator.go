@@ -6,8 +6,8 @@ import (
 )
 
 // schemaNamePattern validates tenant schema names
-// Only allows: tenant_ followed by digits
-var schemaNamePattern = regexp.MustCompile(`^tenant_\d+$`)
+// Only allows: tenant_ followed by hex characters (from generateID) or alphanumeric/underscores
+var schemaNamePattern = regexp.MustCompile(`^tenant_[a-f0-9_]+$`)
 
 // ValidateSchemaName validates that a schema name is safe to use in SQL queries
 // This prevents SQL injection attacks through schema name manipulation

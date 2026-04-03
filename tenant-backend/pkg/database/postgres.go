@@ -93,12 +93,15 @@ func (p *PostgresPool) WithTenant(ctx context.Context, tenantID string) (*Tenant
 		return nil, fmt.Errorf("tenant ID cannot be empty")
 	}
 
+	schemaName := GetSchemaName(tenantID)
+	if err := ValidateSchemaName(schemaName); err != nil {
+		return nil, fmt.Errorf("invalid schema name for tenant %s: %w", tenantID, err)
+	}
+
 	conn, err := p.pool.Acquire(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to acquire connection: %w", err)
 	}
-
-	schemaName := GetSchemaName(tenantID)
 
 	// Set search_path to tenant schema with public as fallback
 	_, err = conn.Exec(ctx, fmt.Sprintf("SET search_path TO %s, public", schemaName))

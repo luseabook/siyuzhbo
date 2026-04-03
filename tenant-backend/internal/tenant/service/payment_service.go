@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -129,7 +130,7 @@ func validateSchemaName(schemaName string) error {
 // getWechatConfig 获取微信支付配置
 func (s *PaymentService) getWechatConfig(ctx context.Context, tenantID string) (*WechatPayConfig, error) {
 	tenantSchema := "tenant_" + tenantID
-	config, err := s.paymentConfigService.GetConfig(ctx, tenantSchema)
+	config, err := s.paymentConfigService.GetConfigWithSecrets(ctx, tenantSchema)
 	if err != nil {
 		return nil, err
 	}
@@ -147,7 +148,7 @@ func (s *PaymentService) getHuifuConfig(ctx context.Context, tenantID string) (*
 	tenantSchema := "tenant_" + tenantID
 	s.log.Info("getHuifuConfig called", "tenant_id", tenantID, "tenant_schema", tenantSchema)
 
-	config, err := s.paymentConfigService.GetConfig(ctx, tenantSchema)
+	config, err := s.paymentConfigService.GetConfigWithSecrets(ctx, tenantSchema)
 	if err != nil {
 		s.log.Error("GetConfig failed", "error", err, "tenant_schema", tenantSchema)
 		return nil, err
@@ -181,7 +182,7 @@ func (s *PaymentService) CreatePayment(ctx context.Context, tenantID string, req
 
 	// 获取所有支付配置
 	tenantSchema := "tenant_" + tenantID
-	config, err := s.paymentConfigService.GetConfig(ctx, tenantSchema)
+	config, err := s.paymentConfigService.GetConfigWithSecrets(ctx, tenantSchema)
 	if err != nil {
 		s.log.Error("Failed to get payment config", "error", err, "tenant_id", tenantID)
 		return nil, fmt.Errorf("获取支付配置失败: %w", err)
@@ -878,7 +879,7 @@ func (s *PaymentService) createWechatJSAPIOrder(config *WechatPayConfig, orderNo
 		"out_trade_no": orderNo,
 		"notify_url":   config.NotifyURL,
 		"amount": map[string]interface{}{
-			"total":    int(amount * 100), // 转换为分
+			"total":    int(math.Round(amount * 100)), // 转换为分
 			"currency": "CNY",
 		},
 		"payer": map[string]string{
@@ -1102,15 +1103,21 @@ func (s *PaymentService) HandlePaymentNotify(ctx context.Context, tenantID strin
 	}
 
 	// Calculate and distribute commission if order has promoter
+	// Use paidAmount from callback (not stale order.PaidAmount) for accurate commission
 	if order.PromoterID != "" {
 		distributionSvc := NewDistributionService(s.db, s.log)
-		if _, err := distributionSvc.CalculateOrderBrokerage(ctx, tenantID, order.ID, order.PaidAmount, order.PromoterID); err != nil {
+		if _, err := distributionSvc.CalculateOrderBrokerage(ctx, tenantID, order.ID, paidAmount, order.PromoterID); err != nil {
 			s.log.Error("Failed to calculate commission", "error", err, "order_id", order.ID, "promoter_id", order.PromoterID)
 		}
 	}
 
 	// 上报订单信息到微信（满足小程序发货信息管理要求）
 	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				s.log.Error("panic in uploadOrderToWechat goroutine", "recover", r)
+			}
+		}()
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		s.uploadOrderToWechat(ctx, tenantID, order, payment.OpenID)
@@ -1449,15 +1456,21 @@ func (s *PaymentService) HandleHuifuNotify(ctx context.Context, tenantID string,
 	}
 
 	// Calculate and distribute commission if order has promoter
+	// Use paidAmount (not stale order.PaidAmount) for accurate commission
 	if order.PromoterID != "" {
 		distributionSvc := NewDistributionService(s.db, s.log)
-		if _, err := distributionSvc.CalculateOrderBrokerage(ctx, tenantID, order.ID, order.PaidAmount, order.PromoterID); err != nil {
+		if _, err := distributionSvc.CalculateOrderBrokerage(ctx, tenantID, order.ID, paidAmount, order.PromoterID); err != nil {
 			s.log.Error("Failed to calculate commission", "error", err, "order_id", order.ID, "promoter_id", order.PromoterID)
 		}
 	}
 
 	// 上报订单信息到微信（满足小程序发货信息管理要求）
 	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				s.log.Error("panic in uploadOrderToWechat goroutine", "recover", r)
+			}
+		}()
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		s.uploadOrderToWechat(ctx, tenantID, order, paymentRecord.OpenID)
@@ -1538,15 +1551,21 @@ func (s *PaymentService) processHuifuPaymentSuccess(ctx context.Context, tenantI
 	}
 
 	// Calculate and distribute commission if order has promoter
+	// Use paidAmount (not stale order.PaidAmount) for accurate commission
 	if order.PromoterID != "" {
 		distributionSvc := NewDistributionService(s.db, s.log)
-		if _, err := distributionSvc.CalculateOrderBrokerage(ctx, tenantID, order.ID, order.PaidAmount, order.PromoterID); err != nil {
+		if _, err := distributionSvc.CalculateOrderBrokerage(ctx, tenantID, order.ID, paidAmount, order.PromoterID); err != nil {
 			s.log.Error("Failed to calculate commission", "error", err, "order_id", order.ID, "promoter_id", order.PromoterID)
 		}
 	}
 
 	// 上报订单信息到微信（满足小程序发货信息管理要求）
 	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				s.log.Error("panic in uploadOrderToWechat goroutine", "recover", r)
+			}
+		}()
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		s.uploadOrderToWechat(ctx, tenantID, order, paymentRecord.OpenID)

@@ -3,8 +3,8 @@
  */
 
 // 静态资源 URL - 开发环境使用本地地址
-const STATIC_URL = process.env.NODE_ENV === 'development' 
-  ? 'http://localhost:8081' 
+const STATIC_URL = (import.meta as any).env?.DEV
+  ? 'http://localhost:8081'
   : '' // 生产环境使用相对路径或 CDN
 
 /**

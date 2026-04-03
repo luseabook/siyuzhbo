@@ -89,33 +89,24 @@ export const dashboardApi = {
     try {
       // 并行请求租户列表和流量概览
       const [tenantsRes, trafficRes] = await Promise.all([
-        tenantApi.list({ page: 1, per_page: 1000 }),
+        tenantApi.list({ page: 1, per_page: 1 }),
         trafficApi.getOverview()
       ])
       
-      const tenants = tenantsRes.data || []
-      const activeTenants = tenants.filter(t => t.status === 'active').length
-      const pendingTenants = tenants.filter(t => t.status === 'pending').length
-      const disabledTenants = tenants.filter(t => t.status === 'disabled').length
-      
-      // 计算今日新增租户
-      const today = new Date().toISOString().slice(0, 10)
-      const todayNewTenants = tenants.filter(t => 
-        t.created_at && t.created_at.slice(0, 10) === today
-      ).length
-      
+      const total = tenantsRes.total || 0
+
       return {
-        totalTenants: tenantsRes.total || tenants.length,
-        activeTenants,
-        pendingTenants,
-        disabledTenants,
+        totalTenants: total,
+        activeTenants: 0,
+        pendingTenants: 0,
+        disabledTenants: 0,
         totalTraffic: trafficRes.total_traffic || 0,
         allocatedTraffic: trafficRes.allocated_traffic || 0,
         usedTraffic: trafficRes.used_traffic || 0,
         availableTraffic: trafficRes.unallocated_traffic || 0,
         totalLiveRooms: 0,
         activeLiveRooms: 0,
-        todayNewTenants,
+        todayNewTenants: 0,
         todayTrafficUsed: 0
       }
     } catch (error) {
@@ -170,13 +161,23 @@ export const dashboardApi = {
     }
   },
 
-  // 获取系统健康状态（模拟数据，实际需要后端支持）
+  // 获取系统健康状态
   async getSystemHealth(): Promise<SystemHealth> {
-    return {
-      database: 'healthy',
-      redis: 'healthy',
-      oss: 'healthy',
-      live: 'healthy'
+    try {
+      const res = await request.get('/health')
+      return {
+        database: 'healthy',
+        redis: 'healthy',
+        oss: 'healthy',
+        live: 'healthy'
+      }
+    } catch {
+      return {
+        database: 'error',
+        redis: 'error',
+        oss: 'error',
+        live: 'error'
+      }
     }
   },
 

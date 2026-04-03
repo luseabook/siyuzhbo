@@ -65,7 +65,7 @@
           </el-form-item>
           <el-form-item class="remember-row">
             <el-checkbox v-model="rememberMe">记住我</el-checkbox>
-            <el-link type="primary" :underline="false">忘记密码？</el-link>
+            <el-link type="primary" :underline="false" disabled>忘记密码？</el-link>
           </el-form-item>
           <el-form-item>
             <el-button
@@ -80,14 +80,7 @@
           </el-form-item>
         </el-form>
 
-        <div class="login-footer">
-          <el-divider>
-            <span class="divider-text">测试账号</span>
-          </el-divider>
-          <div class="test-account">
-            <el-tag type="info" effect="plain">admin / admin123</el-tag>
-          </div>
-        </div>
+        <div class="login-footer"></div>
       </div>
 
       <div class="copyright">
@@ -112,7 +105,7 @@ const formRef = ref<FormInstance>()
 const loading = ref(false)
 const rememberMe = ref(true)
 
-const form = reactive({ username: 'admin', password: 'admin123' })
+const form = reactive({ username: '', password: '' })
 const rules: FormRules = {
   username: [
     { required: true, message: '请输入用户名', trigger: 'blur' },
@@ -145,19 +138,13 @@ async function handleLogin() {
       username: form.username,
       password: form.password
     })
-    console.log('Login response:', res)
-    console.log('Token received:', res.token)
-    
     userStore.setToken(res.token)
     userStore.setUserInfo({
       id: res.user.id,
       username: res.user.username,
-      role: 'admin',
+      role: res.user.status || 'admin',
       permissions: []
     })
-    
-    // 确认 token 已保存
-    console.log('Token saved to localStorage:', localStorage.getItem('admin_token'))
     
     ElMessage.success('登录成功')
     

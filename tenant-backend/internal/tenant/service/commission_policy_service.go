@@ -373,13 +373,13 @@ func (s *CommissionPolicyService) SetDefaultPolicy(ctx context.Context, tenantID
 
 // CommissionResult 佣金计算结果
 type CommissionResult struct {
-	OrderID          string                    `json:"order_id"`
-	OrderAmount      decimal.Decimal           `json:"order_amount"`
-	BuyerID          string                    `json:"buyer_id"`
-	Level1Commission *CommissionDetail         `json:"level1_commission,omitempty"` // 一级佣金
-	Level2Commission *CommissionDetail         `json:"level2_commission,omitempty"` // 二级佣金
-	TeamCommissions  []*TeamCommissionDetail   `json:"team_commissions,omitempty"`  // 团队佣金（多级）
-	TotalCommission  decimal.Decimal           `json:"total_commission"`            // 总佣金
+	OrderID          string                  `json:"order_id"`
+	OrderAmount      decimal.Decimal         `json:"order_amount"`
+	BuyerID          string                  `json:"buyer_id"`
+	Level1Commission *CommissionDetail       `json:"level1_commission,omitempty"` // 一级佣金
+	Level2Commission *CommissionDetail       `json:"level2_commission,omitempty"` // 二级佣金
+	TeamCommissions  []*TeamCommissionDetail `json:"team_commissions,omitempty"`  // 团队佣金（多级）
+	TotalCommission  decimal.Decimal         `json:"total_commission"`            // 总佣金
 }
 
 // CommissionDetail 佣金明细
@@ -410,12 +410,14 @@ type TeamCommissionDetail struct {
 func (s *CommissionPolicyService) CalculateOrderCommission(ctx context.Context, tenantID, orderID string) (*CommissionResult, error) {
 	schema := database.GetSchemaName(tenantID)
 
+	orderAmountExpr := "COALESCE(NULLIF(paid_amount, 0), pay_amount, 0)"
+
 	// 1. 获取订单信息
 	orderQuery := fmt.Sprintf(`
-		SELECT id, COALESCE(member_id, ''), COALESCE(pay_amount, 0), 
+		SELECT id, COALESCE(member_id, ''), %s,
 			COALESCE(spread_uid, ''), COALESCE(spread_two_uid, '')
 		FROM %s.orders WHERE id = $1
-	`, schema)
+	`, orderAmountExpr, schema)
 
 	var buyerID string
 	var orderAmount decimal.Decimal

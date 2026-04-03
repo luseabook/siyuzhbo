@@ -13,75 +13,75 @@ DO $$
 BEGIN
     -- 添加 amount 字段
     IF NOT EXISTS (
-        SELECT 1 FROM information_schema.columns 
+        SELECT 1 FROM information_schema.columns
         WHERE table_name = 'coupons' AND column_name = 'amount'
     ) THEN
         ALTER TABLE coupons ADD COLUMN amount DECIMAL(10,2) NOT NULL DEFAULT 0;
     END IF;
-    
+
     -- 添加 min_amount 字段
     IF NOT EXISTS (
-        SELECT 1 FROM information_schema.columns 
+        SELECT 1 FROM information_schema.columns
         WHERE table_name = 'coupons' AND column_name = 'min_amount'
     ) THEN
         ALTER TABLE coupons ADD COLUMN min_amount DECIMAL(10,2) NOT NULL DEFAULT 0;
     END IF;
-    
+
     -- 添加 start_time 字段
     IF NOT EXISTS (
-        SELECT 1 FROM information_schema.columns 
+        SELECT 1 FROM information_schema.columns
         WHERE table_name = 'coupons' AND column_name = 'start_time'
     ) THEN
         ALTER TABLE coupons ADD COLUMN start_time TIMESTAMP NOT NULL DEFAULT NOW();
     END IF;
-    
+
     -- 添加 end_time 字段
     IF NOT EXISTS (
-        SELECT 1 FROM information_schema.columns 
+        SELECT 1 FROM information_schema.columns
         WHERE table_name = 'coupons' AND column_name = 'end_time'
     ) THEN
         ALTER TABLE coupons ADD COLUMN end_time TIMESTAMP NOT NULL DEFAULT (NOW() + INTERVAL '30 days');
     END IF;
-    
+
     -- 如果有 value 字段但没有 amount，从 value 复制数据
     IF EXISTS (
-        SELECT 1 FROM information_schema.columns 
+        SELECT 1 FROM information_schema.columns
         WHERE table_name = 'coupons' AND column_name = 'value'
     ) AND EXISTS (
-        SELECT 1 FROM information_schema.columns 
+        SELECT 1 FROM information_schema.columns
         WHERE table_name = 'coupons' AND column_name = 'amount'
     ) THEN
         UPDATE coupons SET amount = value WHERE amount = 0 AND value > 0;
     END IF;
-    
+
     -- 如果有 min_price 字段但没有 min_amount，从 min_price 复制数据
     IF EXISTS (
-        SELECT 1 FROM information_schema.columns 
+        SELECT 1 FROM information_schema.columns
         WHERE table_name = 'coupons' AND column_name = 'min_price'
     ) AND EXISTS (
-        SELECT 1 FROM information_schema.columns 
+        SELECT 1 FROM information_schema.columns
         WHERE table_name = 'coupons' AND column_name = 'min_amount'
     ) THEN
         UPDATE coupons SET min_amount = min_price WHERE min_amount = 0 AND min_price > 0;
     END IF;
-    
+
     -- 如果有 use_start_time 字段但没有 start_time，从 use_start_time 复制数据
     IF EXISTS (
-        SELECT 1 FROM information_schema.columns 
+        SELECT 1 FROM information_schema.columns
         WHERE table_name = 'coupons' AND column_name = 'use_start_time'
     ) AND EXISTS (
-        SELECT 1 FROM information_schema.columns 
+        SELECT 1 FROM information_schema.columns
         WHERE table_name = 'coupons' AND column_name = 'start_time'
     ) THEN
         UPDATE coupons SET start_time = use_start_time WHERE start_time IS NULL OR start_time = NOW();
     END IF;
-    
+
     -- 如果有 use_end_time 字段但没有 end_time，从 use_end_time 复制数据
     IF EXISTS (
-        SELECT 1 FROM information_schema.columns 
+        SELECT 1 FROM information_schema.columns
         WHERE table_name = 'coupons' AND column_name = 'use_end_time'
     ) AND EXISTS (
-        SELECT 1 FROM information_schema.columns 
+        SELECT 1 FROM information_schema.columns
         WHERE table_name = 'coupons' AND column_name = 'end_time'
     ) THEN
         UPDATE coupons SET end_time = use_end_time WHERE end_time IS NULL;
@@ -95,25 +95,25 @@ DECLARE
     col_type TEXT;
 BEGIN
     SELECT data_type INTO col_type
-    FROM information_schema.columns 
+    FROM information_schema.columns
     WHERE table_name = 'products' AND column_name = 'images';
-    
+
     IF col_type = 'text' THEN
         -- 先备份数据
         ALTER TABLE products RENAME COLUMN images TO images_old;
         ALTER TABLE products ADD COLUMN images TEXT[];
-        
+
         -- 尝试转换数据（如果是 JSON 格式的字符串）
-        UPDATE products 
-        SET images = CASE 
+        UPDATE products
+        SET images = CASE
             WHEN images_old IS NULL THEN NULL
             WHEN images_old = '' THEN NULL
-            WHEN images_old LIKE '[%' THEN 
-                (SELECT ARRAY_AGG(elem::text) 
+            WHEN images_old LIKE '[%' THEN
+                (SELECT ARRAY_AGG(elem::text)
                  FROM jsonb_array_elements_text(images_old::jsonb) AS elem)
             ELSE ARRAY[images_old]
         END;
-        
+
         ALTER TABLE products DROP COLUMN images_old;
     END IF;
 END $$;

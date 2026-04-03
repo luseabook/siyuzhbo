@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"encoding/json"
 	"net/http"
 	"strconv"
 
@@ -60,57 +61,96 @@ func (h *DistributionHandler) GetSettings(c echo.Context) error {
 func (h *DistributionHandler) SaveSettings(c echo.Context) error {
 	tenantID := c.Get("tenant_id").(string)
 
-	// 尝试解析新格式
-	var settings service.DistributionSettings
-	if err := c.Bind(&settings); err != nil {
+	var req map[string]json.RawMessage
+	if err := json.NewDecoder(c.Request().Body).Decode(&req); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
 	}
 
-	// 如果是旧格式的请求，转换字段
-	var req map[string]interface{}
-	c.Bind(&req)
-	if mode, ok := req["mode"].(string); ok {
-		if mode == "two_level" {
-			settings.BrokerageLevel = 2
-		} else {
-			settings.BrokerageLevel = 1
-		}
-	}
-	if rate, ok := req["personal_commission_rate"].(float64); ok {
-		settings.OneBrokerageRate = rate
-	}
-	if rate, ok := req["team_commission_rate"].(float64); ok {
-		settings.TwoBrokerageRate = rate
-	}
-	if selfPurchase, ok := req["self_purchase"].(bool); ok {
-		settings.SelfBrokerage = selfPurchase
-	}
-	if bindingRule, ok := req["binding_rule"].(string); ok {
-		if bindingRule == "first_click" {
-			settings.BindingType = 1
-		} else {
-			settings.BindingType = 3
-		}
-	}
-	if needAudit, ok := req["need_audit"].(bool); ok {
-		settings.NeedAudit = needAudit
-	}
-	// 处理海报图片
-	if posterImage, ok := req["poster_image"].(string); ok {
-		settings.PosterImage = posterImage
-	}
-	// 处理二维码位置
-	if qrcodePos, ok := req["qrcode_position"].(map[string]interface{}); ok {
-		settings.QrcodePosition = &service.QRCodePosition{}
-		if x, ok := qrcodePos["x"].(float64); ok {
-			settings.QrcodePosition.X = int(x)
-		}
-		if y, ok := qrcodePos["y"].(float64); ok {
-			settings.QrcodePosition.Y = int(y)
-		}
+	present := make(map[string]bool, len(req))
+	for key := range req {
+		present[key] = true
 	}
 
-	if err := h.distributionSvc.SaveSettings(c.Request().Context(), tenantID, &settings); err != nil {
+	var settings service.DistributionSettings
+	if raw, ok := req["enabled"]; ok {
+		json.Unmarshal(raw, &settings.Enabled)
+	}
+	if raw, ok := req["brokerage_level"]; ok {
+		json.Unmarshal(raw, &settings.BrokerageLevel)
+	}
+	if raw, ok := req["one_brokerage_rate"]; ok {
+		json.Unmarshal(raw, &settings.OneBrokerageRate)
+	}
+	if raw, ok := req["two_brokerage_rate"]; ok {
+		json.Unmarshal(raw, &settings.TwoBrokerageRate)
+	}
+	if raw, ok := req["self_brokerage"]; ok {
+		json.Unmarshal(raw, &settings.SelfBrokerage)
+	}
+	if raw, ok := req["binding_type"]; ok {
+		json.Unmarshal(raw, &settings.BindingType)
+	} else if raw, ok := req["binding_rule"]; ok {
+		var bindingRule string
+		if err := json.Unmarshal(raw, &bindingRule); err == nil {
+			if bindingRule == "first_order" {
+				settings.BindingType = 3
+			} else {
+				settings.BindingType = 1
+			}
+		}
+	}
+	if raw, ok := req["binding_days"]; ok {
+		json.Unmarshal(raw, &settings.BindingDays)
+	}
+	if raw, ok := req["frozen_days"]; ok {
+		json.Unmarshal(raw, &settings.FrozenDays)
+	}
+	if raw, ok := req["extract_min_price"]; ok {
+		json.Unmarshal(raw, &settings.ExtractMinPrice)
+	}
+	if raw, ok := req["extract_max_price"]; ok {
+		json.Unmarshal(raw, &settings.ExtractMaxPrice)
+	}
+	if raw, ok := req["division_enabled"]; ok {
+		json.Unmarshal(raw, &settings.DivisionEnabled)
+	}
+	if raw, ok := req["need_audit"]; ok {
+		json.Unmarshal(raw, &settings.NeedAudit)
+	}
+	if raw, ok := req["become_condition"]; ok {
+		json.Unmarshal(raw, &settings.BecomeCondition)
+	}
+	if raw, ok := req["become_condition_value"]; ok {
+		json.Unmarshal(raw, &settings.BecomeConditionValue)
+	}
+	if raw, ok := req["poster_image"]; ok {
+		json.Unmarshal(raw, &settings.PosterImage)
+	}
+	if raw, ok := req["qrcode_position"]; ok {
+		json.Unmarshal(raw, &settings.QrcodePosition)
+	}
+
+	if raw, ok := req["mode"]; ok {
+		var mode string
+		if err := json.Unmarshal(raw, &mode); err == nil {
+			if mode == "two_level" {
+				settings.BrokerageLevel = 2
+			} else {
+				settings.BrokerageLevel = 1
+			}
+		}
+	}
+	if raw, ok := req["personal_commission_rate"]; ok {
+		json.Unmarshal(raw, &settings.OneBrokerageRate)
+	}
+	if raw, ok := req["team_commission_rate"]; ok {
+		json.Unmarshal(raw, &settings.TwoBrokerageRate)
+	}
+	if raw, ok := req["self_purchase"]; ok {
+		json.Unmarshal(raw, &settings.SelfBrokerage)
+	}
+
+	if err := h.distributionSvc.SaveSettings(c.Request().Context(), tenantID, &settings, present); err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
 	}
 
@@ -122,7 +162,7 @@ func (h *DistributionHandler) GetPromoterList(c echo.Context) error {
 	tenantID := c.Get("tenant_id").(string)
 	keyword := c.QueryParam("keyword")
 	parentID := c.QueryParam("parent_id") // 获取某个推广员的下级
-	
+
 	// 支持字符串状态和整数状态
 	// is_promoter: 0=未申请, 1=已通过(active), 2=待审核(pending), 3=已拒绝(disabled)
 	statusStr := c.QueryParam("status")
@@ -137,7 +177,7 @@ func (h *DistributionHandler) GetPromoterList(c echo.Context) error {
 	default:
 		status, _ = strconv.Atoi(statusStr)
 	}
-	
+
 	page, _ := strconv.Atoi(c.QueryParam("page"))
 	pageSize, _ := strconv.Atoi(c.QueryParam("page_size"))
 
@@ -546,7 +586,6 @@ func (h *DistributionHandler) GetSpreadUserList(c echo.Context) error {
 	})
 }
 
-
 // GetPromoterDetail 获取推广员详情
 func (h *DistributionHandler) GetPromoterDetail(c echo.Context) error {
 	tenantID := c.Get("tenant_id").(string)
@@ -634,7 +673,6 @@ func (h *DistributionHandler) DisablePromoter(c echo.Context) error {
 
 	return c.JSON(http.StatusOK, map[string]string{"message": "清退成功"})
 }
-
 
 // GetDistributionOverview 获取分销统计概览
 func (h *DistributionHandler) GetDistributionOverview(c echo.Context) error {

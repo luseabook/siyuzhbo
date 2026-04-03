@@ -243,7 +243,13 @@ func (h *UploadHandler) DeleteFile(c echo.Context) error {
 		}
 	} else {
 		if strings.HasPrefix(req.URL, "/uploads/") {
-			localPath := filepath.Join("storage", strings.TrimPrefix(req.URL, "/"))
+			localPath := filepath.Clean(filepath.Join("storage", strings.TrimPrefix(req.URL, "/")))
+			if !strings.HasPrefix(localPath, filepath.Clean("storage"+string(filepath.Separator)+"uploads")) {
+				return c.JSON(http.StatusBadRequest, map[string]interface{}{
+					"code":    1,
+					"message": "invalid file path",
+				})
+			}
 			os.Remove(localPath)
 		}
 	}

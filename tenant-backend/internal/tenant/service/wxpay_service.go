@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"math/big"
 	"net/http"
 	"os"
@@ -106,7 +107,7 @@ func (s *WxPayService) TransferToWallet(ctx context.Context, openID string, amou
 	}
 
 	// Convert amount to cents
-	amountCents := int(amount * 100)
+	amountCents := int(math.Round(amount * 100))
 	if amountCents < 30 {
 		return errors.New("minimum transfer amount is 0.30 yuan")
 	}

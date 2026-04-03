@@ -238,7 +238,17 @@ func (h *AfterSaleHandler) UserGetByID(c echo.Context) error {
 // UserSubmitReturn handles POST /user/after-sales/:id/return - user submits return tracking
 func (h *AfterSaleHandler) UserSubmitReturn(c echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
+	memberID := middleware.GetUserID(c)
 	afterSaleID := c.Param("id")
+
+	// Verify ownership
+	afterSale, err := h.service.GetByID(c.Request().Context(), tenantID, afterSaleID)
+	if err != nil {
+		return c.JSON(http.StatusNotFound, map[string]string{"error": "After-sale not found"})
+	}
+	if afterSale.MemberID != memberID {
+		return c.JSON(http.StatusForbidden, map[string]string{"error": "no permission"})
+	}
 
 	req := &models.SubmitReturnShipmentRequest{}
 	if err := c.Bind(req); err != nil {

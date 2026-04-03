@@ -271,4 +271,25 @@ const router = createRouter({
   routes
 })
 
+// Authentication guard
+router.beforeEach((to, _from, next) => {
+  const token = localStorage.getItem('admin_token')
+
+  if (to.path === '/login') {
+    // Already logged in, redirect to dashboard
+    if (token) {
+      next('/dashboard')
+    } else {
+      next()
+    }
+  } else {
+    // Requires auth
+    if (token) {
+      next()
+    } else {
+      next('/login')
+    }
+  }
+})
+
 export default router

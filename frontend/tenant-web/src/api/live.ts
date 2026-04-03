@@ -1268,10 +1268,10 @@ export interface InteractionTrendItem {
 
 /**
  * Get live overview statistics
- * GET /api/v1/operator/stats/live
+ * GET /api/v1/operator/statistics/live
  */
 export function getLiveStatistics(days?: number): Promise<LiveOverviewStatistics> {
-  return request.get('/operator/stats/live', { params: { days } })
+  return request.get('/operator/statistics/live', { params: { days } })
 }
 
 /**

@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -76,6 +75,39 @@ type UpdateOperatorRequest struct {
 	Status int    `json:"status"`
 }
 
+func operatorStatusToDB(status int) string {
+	switch status {
+	case 1:
+		return "active"
+	case 0:
+		return "disabled"
+	default:
+		return "disabled"
+	}
+}
+
+func operatorHasLegacyAccess(role, permission string) bool {
+	if role == "admin" || role == "owner" {
+		return true
+	}
+
+	switch permission {
+	case "operator:view":
+		return role == "operator"
+	default:
+		return false
+	}
+}
+
+func operatorStatusFromDB(status string) int {
+	switch status {
+	case "active", "1":
+		return 1
+	default:
+		return 0
+	}
+}
+
 
 // CreateOperator creates a new operator with hashed password
 // **Validates: Requirements 3.1**
@@ -125,8 +157,8 @@ func (s *OperatorPermissionService) CreateOperator(ctx context.Context, tenantID
 
 	// Insert operator
 	query := fmt.Sprintf(`
-		INSERT INTO %s.operators (id, tenant_id, username, password, name, phone, email, role_id, status, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 1, $9, $10)
+		INSERT INTO %s.operators (id, tenant_id, username, password, name, phone, email, role, role_id, status, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, 'operator', $8, 'active', $9, $10)
 	`, schema)
 
 	var roleID interface{} = nil
@@ -182,6 +214,9 @@ func (s *OperatorPermissionService) UpdateOperator(ctx context.Context, tenantID
 			return fmt.Errorf("角色不存在")
 		}
 	}
+	if req.Status != 0 && req.Status != 1 {
+		return fmt.Errorf("状态值无效")
+	}
 
 	now := time.Now()
 
@@ -196,7 +231,7 @@ func (s *OperatorPermissionService) UpdateOperator(ctx context.Context, tenantID
 		WHERE id = $7
 	`, schema)
 
-	_, err = s.db.Pool().Exec(ctx, query, req.Name, req.Phone, req.Email, roleID, req.Status, now, operatorID)
+	_, err = s.db.Pool().Exec(ctx, query, req.Name, req.Phone, req.Email, roleID, operatorStatusToDB(req.Status), now, operatorID)
 	if err != nil {
 		return fmt.Errorf("更新操作员失败: %w", err)
 	}
@@ -286,39 +321,31 @@ func (s *OperatorPermissionService) AssignPermissions(ctx context.Context, tenan
 func (s *OperatorPermissionService) CheckPermission(ctx context.Context, tenantID, operatorID, permission string) bool {
 	schema := database.GetSchemaName(tenantID)
 
-	// Get operator's role_id and status
 	var roleID sql.NullString
-	var status int
-	query := fmt.Sprintf(`SELECT role_id, status FROM %s.operators WHERE id = $1`, schema)
-	err := s.db.Pool().QueryRow(ctx, query, operatorID).Scan(&roleID, &status)
+	var role string
+	var status string
+	query := fmt.Sprintf(`SELECT role_id, COALESCE(role, ''), status FROM %s.operators WHERE id = $1`, schema)
+	err := s.db.Pool().QueryRow(ctx, query, operatorID).Scan(&roleID, &role, &status)
 	if err != nil {
 		s.log.Error("Failed to get operator", "error", err, "operator_id", operatorID)
 		return false
 	}
 
 	// Check if operator is disabled
-	if status != 1 {
+	if status != "active" && status != "1" {
 		return false
 	}
 
-	// If no role assigned, no permissions
 	if !roleID.Valid || roleID.String == "" {
-		return false
+		return operatorHasLegacyAccess(role, permission)
 	}
 
 	// Get role's permissions
-	var permissionsJSON []byte
+	var permissions []string
 	roleQuery := fmt.Sprintf(`SELECT permissions FROM %s.roles WHERE id = $1`, schema)
-	err = s.db.Pool().QueryRow(ctx, roleQuery, roleID.String).Scan(&permissionsJSON)
+	err = s.db.Pool().QueryRow(ctx, roleQuery, roleID.String).Scan(&permissions)
 	if err != nil {
 		s.log.Error("Failed to get role permissions", "error", err, "role_id", roleID.String)
-		return false
-	}
-
-	// Parse permissions JSON
-	var permissions []string
-	if err := json.Unmarshal(permissionsJSON, &permissions); err != nil {
-		s.log.Error("Failed to parse permissions", "error", err)
 		return false
 	}
 
@@ -338,16 +365,10 @@ func (s *OperatorPermissionService) CheckPermissionWithRole(ctx context.Context,
 	schema := database.GetSchemaName(tenantID)
 
 	// Get role's permissions
-	var permissionsJSON []byte
-	roleQuery := fmt.Sprintf(`SELECT permissions FROM %s.roles WHERE id = $1`, schema)
-	err := s.db.Pool().QueryRow(ctx, roleQuery, roleID).Scan(&permissionsJSON)
-	if err != nil {
-		return false
-	}
-
-	// Parse permissions JSON
 	var permissions []string
-	if err := json.Unmarshal(permissionsJSON, &permissions); err != nil {
+	roleQuery := fmt.Sprintf(`SELECT permissions FROM %s.roles WHERE id = $1`, schema)
+	err := s.db.Pool().QueryRow(ctx, roleQuery, roleID).Scan(&permissions)
+	if err != nil {
 		return false
 	}
 
@@ -378,7 +399,7 @@ func (s *OperatorPermissionService) DisableOperator(ctx context.Context, tenantI
 	now := time.Now()
 
 	// Disable operator
-	query := fmt.Sprintf(`UPDATE %s.operators SET status = 0, updated_at = $1 WHERE id = $2`, schema)
+	query := fmt.Sprintf(`UPDATE %s.operators SET status = 'disabled', updated_at = $1 WHERE id = $2`, schema)
 	_, err = s.db.Pool().Exec(ctx, query, now, operatorID)
 	if err != nil {
 		return fmt.Errorf("禁用操作员失败: %w", err)
@@ -409,7 +430,7 @@ func (s *OperatorPermissionService) EnableOperator(ctx context.Context, tenantID
 	now := time.Now()
 
 	// Enable operator
-	query := fmt.Sprintf(`UPDATE %s.operators SET status = 1, updated_at = $1 WHERE id = $2`, schema)
+	query := fmt.Sprintf(`UPDATE %s.operators SET status = 'active', updated_at = $1 WHERE id = $2`, schema)
 	_, err = s.db.Pool().Exec(ctx, query, now, operatorID)
 	if err != nil {
 		return fmt.Errorf("启用操作员失败: %w", err)
@@ -427,7 +448,7 @@ func (s *OperatorPermissionService) GetOperatorPermissions(ctx context.Context, 
 
 	// Get operator's role_id
 	var roleID sql.NullString
-	var status int
+	var status string
 	query := fmt.Sprintf(`SELECT role_id, status FROM %s.operators WHERE id = $1`, schema)
 	err := s.db.Pool().QueryRow(ctx, query, operatorID).Scan(&roleID, &status)
 	if err != nil {
@@ -438,7 +459,7 @@ func (s *OperatorPermissionService) GetOperatorPermissions(ctx context.Context, 
 	}
 
 	// Check if operator is disabled
-	if status != 1 {
+	if status != "active" && status != "1" {
 		return []string{}, nil // Disabled operators have no permissions
 	}
 
@@ -448,20 +469,14 @@ func (s *OperatorPermissionService) GetOperatorPermissions(ctx context.Context, 
 	}
 
 	// Get role's permissions
-	var permissionsJSON []byte
+	var permissions []string
 	roleQuery := fmt.Sprintf(`SELECT permissions FROM %s.roles WHERE id = $1`, schema)
-	err = s.db.Pool().QueryRow(ctx, roleQuery, roleID.String).Scan(&permissionsJSON)
+	err = s.db.Pool().QueryRow(ctx, roleQuery, roleID.String).Scan(&permissions)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return []string{}, nil
 		}
 		return nil, fmt.Errorf("查询角色权限失败: %w", err)
-	}
-
-	// Parse permissions JSON
-	var permissions []string
-	if err := json.Unmarshal(permissionsJSON, &permissions); err != nil {
-		return nil, fmt.Errorf("解析权限失败: %w", err)
 	}
 
 	return permissions, nil
@@ -473,9 +488,9 @@ func (s *OperatorPermissionService) GetOperatorByID(ctx context.Context, tenantI
 	schema := database.GetSchemaName(tenantID)
 
 	query := fmt.Sprintf(`
-		SELECT o.id, o.tenant_id, o.username, COALESCE(o.name, ''), COALESCE(o.phone, ''), 
-			COALESCE(o.email, ''), COALESCE(o.avatar, ''), COALESCE(o.role_id::text, ''), 
-			COALESCE(r.name, '') as role_name, o.status, o.last_login_at, 
+		SELECT o.id, o.tenant_id, o.username, COALESCE(o.name, ''), COALESCE(o.phone, ''),
+			COALESCE(o.email, ''), COALESCE(o.avatar, ''), COALESCE(o.role_id::text, ''),
+			COALESCE(r.name, '') as role_name, COALESCE(o.status, 'disabled'), o.last_login_at,
 			COALESCE(o.last_login_ip, ''), o.created_at, o.updated_at
 		FROM %s.operators o
 		LEFT JOIN %s.roles r ON o.role_id = r.id
@@ -484,9 +499,10 @@ func (s *OperatorPermissionService) GetOperatorByID(ctx context.Context, tenantI
 
 	var op OperatorEntity
 	var lastLoginAt sql.NullTime
+	var status string
 	err := s.db.Pool().QueryRow(ctx, query, operatorID).Scan(
 		&op.ID, &op.TenantID, &op.Username, &op.Name, &op.Phone, &op.Email, &op.Avatar,
-		&op.RoleID, &op.RoleName, &op.Status, &lastLoginAt, &op.LastLoginIP, &op.CreatedAt, &op.UpdatedAt,
+		&op.RoleID, &op.RoleName, &status, &lastLoginAt, &op.LastLoginIP, &op.CreatedAt, &op.UpdatedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -498,6 +514,7 @@ func (s *OperatorPermissionService) GetOperatorByID(ctx context.Context, tenantI
 	if lastLoginAt.Valid {
 		op.LastLoginAt = &lastLoginAt.Time
 	}
+	op.Status = operatorStatusFromDB(status)
 
 	return &op, nil
 }
@@ -517,14 +534,16 @@ func (s *OperatorPermissionService) GetOperatorList(ctx context.Context, tenantI
 	}
 	if status >= 0 {
 		where += fmt.Sprintf(" AND o.status = $%d", argIndex)
-		args = append(args, status)
+		args = append(args, operatorStatusToDB(status))
 		argIndex++
 	}
 
 	// Count total
 	countQuery := fmt.Sprintf(`SELECT COUNT(*) FROM %s.operators o %s`, schema, where)
 	var total int64
-	s.db.Pool().QueryRow(ctx, countQuery, args...).Scan(&total)
+	if err := s.db.Pool().QueryRow(ctx, countQuery, args...).Scan(&total); err != nil {
+		return nil, 0, err
+	}
 
 	// Pagination
 	if page < 1 {
@@ -536,9 +555,9 @@ func (s *OperatorPermissionService) GetOperatorList(ctx context.Context, tenantI
 	offset := (page - 1) * pageSize
 
 	query := fmt.Sprintf(`
-		SELECT o.id, o.tenant_id, o.username, COALESCE(o.name, ''), COALESCE(o.phone, ''), 
-			COALESCE(o.email, ''), COALESCE(o.avatar, ''), COALESCE(o.role_id::text, ''), 
-			COALESCE(r.name, '') as role_name, o.status, o.last_login_at, 
+		SELECT o.id, COALESCE(o.tenant_id, ''), o.username, COALESCE(o.name, ''), COALESCE(o.phone, ''),
+			COALESCE(o.email, ''), COALESCE(o.avatar, ''), COALESCE(o.role_id::text, ''),
+			COALESCE(r.name, '') as role_name, COALESCE(o.status, 'disabled'), o.last_login_at,
 			COALESCE(o.last_login_ip, ''), o.created_at, o.updated_at
 		FROM %s.operators o
 		LEFT JOIN %s.roles r ON o.role_id = r.id
@@ -558,13 +577,15 @@ func (s *OperatorPermissionService) GetOperatorList(ctx context.Context, tenantI
 	for rows.Next() {
 		var op OperatorEntity
 		var lastLoginAt sql.NullTime
+		var status string
 		if err := rows.Scan(&op.ID, &op.TenantID, &op.Username, &op.Name, &op.Phone, &op.Email, &op.Avatar,
-			&op.RoleID, &op.RoleName, &op.Status, &lastLoginAt, &op.LastLoginIP, &op.CreatedAt, &op.UpdatedAt); err != nil {
+			&op.RoleID, &op.RoleName, &status, &lastLoginAt, &op.LastLoginIP, &op.CreatedAt, &op.UpdatedAt); err != nil {
 			continue
 		}
 		if lastLoginAt.Valid {
 			op.LastLoginAt = &lastLoginAt.Time
 		}
+		op.Status = operatorStatusFromDB(status)
 		list = append(list, &op)
 	}
 
@@ -655,18 +676,12 @@ func (s *OperatorPermissionService) CreateRole(ctx context.Context, tenantID str
 	id := uuid.New().String()
 	now := time.Now()
 
-	// Convert permissions to JSON
-	permissionsJSON, err := json.Marshal(req.Permissions)
-	if err != nil {
-		return nil, fmt.Errorf("序列化权限失败: %w", err)
-	}
-
 	query := fmt.Sprintf(`
 		INSERT INTO %s.roles (id, tenant_id, name, description, permissions, is_system, created_at, updated_at)
 		VALUES ($1, $2, $3, $4, $5, false, $6, $7)
 	`, schema)
 
-	_, err = s.db.Pool().Exec(ctx, query, id, tenantID, req.Name, req.Description, permissionsJSON, now, now)
+	_, err = s.db.Pool().Exec(ctx, query, id, tenantID, req.Name, req.Description, req.Permissions, now, now)
 	if err != nil {
 		return nil, fmt.Errorf("创建角色失败: %w", err)
 	}
@@ -706,18 +721,12 @@ func (s *OperatorPermissionService) UpdateRole(ctx context.Context, tenantID, ro
 
 	now := time.Now()
 
-	// Convert permissions to JSON
-	permissionsJSON, err := json.Marshal(req.Permissions)
-	if err != nil {
-		return fmt.Errorf("序列化权限失败: %w", err)
-	}
-
 	query := fmt.Sprintf(`
 		UPDATE %s.roles SET name = $1, description = $2, permissions = $3, updated_at = $4
 		WHERE id = $5
 	`, schema)
 
-	_, err = s.db.Pool().Exec(ctx, query, req.Name, req.Description, permissionsJSON, now, roleID)
+	_, err = s.db.Pool().Exec(ctx, query, req.Name, req.Description, req.Permissions, now, roleID)
 	if err != nil {
 		return fmt.Errorf("更新角色失败: %w", err)
 	}
@@ -773,9 +782,9 @@ func (s *OperatorPermissionService) GetRoleByID(ctx context.Context, tenantID, r
 	`, schema)
 
 	var role Role
-	var permissionsJSON []byte
+	var permissions []string
 	err := s.db.Pool().QueryRow(ctx, query, roleID).Scan(
-		&role.ID, &role.TenantID, &role.Name, &role.Description, &permissionsJSON, &role.IsSystem, &role.CreatedAt, &role.UpdatedAt,
+		&role.ID, &role.TenantID, &role.Name, &role.Description, &permissions, &role.IsSystem, &role.CreatedAt, &role.UpdatedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -784,9 +793,7 @@ func (s *OperatorPermissionService) GetRoleByID(ctx context.Context, tenantID, r
 		return nil, fmt.Errorf("查询角色失败: %w", err)
 	}
 
-	if err := json.Unmarshal(permissionsJSON, &role.Permissions); err != nil {
-		role.Permissions = []string{}
-	}
+	role.Permissions = permissions
 
 	return &role, nil
 }
@@ -810,13 +817,11 @@ func (s *OperatorPermissionService) GetRoleList(ctx context.Context, tenantID st
 	var list []*Role
 	for rows.Next() {
 		var role Role
-		var permissionsJSON []byte
-		if err := rows.Scan(&role.ID, &role.TenantID, &role.Name, &role.Description, &permissionsJSON, &role.IsSystem, &role.CreatedAt, &role.UpdatedAt); err != nil {
+		var permissions []string
+		if err := rows.Scan(&role.ID, &role.TenantID, &role.Name, &role.Description, &permissions, &role.IsSystem, &role.CreatedAt, &role.UpdatedAt); err != nil {
 			continue
 		}
-		if err := json.Unmarshal(permissionsJSON, &role.Permissions); err != nil {
-			role.Permissions = []string{}
-		}
+		role.Permissions = permissions
 		list = append(list, &role)
 	}
 

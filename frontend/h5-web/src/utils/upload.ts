@@ -10,7 +10,7 @@ function getBaseUrl(): string {
   // #endif
   // #ifndef H5
   // 小程序环境使用固定地址
-  return 'https://h5.hezechenxiu.cn/api/v1/user'
+  return 'https://zsh5.hezechenxiu.cn/api/v1/user'
   // #endif
 }
 

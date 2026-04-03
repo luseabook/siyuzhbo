@@ -421,12 +421,18 @@ func (s *CouponService) DistributeCoupons(ctx context.Context, tenantID, couponI
 		}
 	}
 
-	// Update coupon receive count and remain
+	// Update coupon receive count and remain (atomic check to prevent negative remain)
 	if successCount > 0 {
 		updateQuery := fmt.Sprintf(`
-			UPDATE %s.coupons SET receive_count = receive_count + $1, remain = remain - $1, updated_at = $2 WHERE id = $3
+			UPDATE %s.coupons SET receive_count = receive_count + $1, remain = remain - $1, updated_at = $2 WHERE id = $3 AND remain >= $1
 		`, schema)
-		s.db.Pool().Exec(ctx, updateQuery, successCount, now, couponID)
+		result, err := s.db.Pool().Exec(ctx, updateQuery, successCount, now, couponID)
+		if err != nil {
+			return successCount, failedCount, failedUsers, fmt.Errorf("failed to update coupon counts: %w", err)
+		}
+		if result.RowsAffected() == 0 {
+			return 0, len(userIDs), nil, fmt.Errorf("coupon stock insufficient")
+		}
 	}
 
 	return successCount, failedCount, failedUsers, nil

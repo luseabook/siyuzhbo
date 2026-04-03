@@ -10,6 +10,7 @@ import (
 	"live-commerce-tenant/pkg/database"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 // OrderRepository handles order data operations
@@ -68,6 +69,36 @@ func (r *OrderRepository) Create(ctx context.Context, tenantID string, order *mo
 	return err
 }
 
+// CreateWithTx creates a new order within a transaction
+func (r *OrderRepository) CreateWithTx(ctx context.Context, tx pgx.Tx, tenantID string, order *models.Order) error {
+	schema := getSchemaName(tenantID)
+	if order.ID == "" {
+		order.ID = uuid.New().String()
+	}
+	if order.OrderNo == "" {
+		order.OrderNo = generateOrderNo()
+	}
+	order.CreatedAt = time.Now()
+	order.UpdatedAt = time.Now()
+
+	query := fmt.Sprintf(`
+		INSERT INTO %s.orders (
+			id, order_no, member_id, status, total_amount, freight_amount,
+			discount_amount, paid_amount, receiver_name, receiver_phone,
+			receiver_address, source, room_id, promoter_id, remark, created_at, updated_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+	`, schema)
+
+	_, err := tx.Exec(ctx, query,
+		order.ID, order.OrderNo, order.MemberID, order.Status,
+		order.TotalAmount, order.FreightAmount, order.DiscountAmount, order.PaidAmount,
+		order.ReceiverName, order.ReceiverPhone, order.ReceiverAddress,
+		order.Source, order.RoomID, order.PromoterID, order.Remark,
+		order.CreatedAt, order.UpdatedAt,
+	)
+	return err
+}
+
 // CreateItem creates an order item
 func (r *OrderRepository) CreateItem(ctx context.Context, tenantID string, item *models.OrderItem) error {
 	schema := getSchemaName(tenantID)
@@ -86,6 +117,67 @@ func (r *OrderRepository) CreateItem(ctx context.Context, tenantID string, item 
 	_, err := r.db.Pool().Exec(ctx, query,
 		item.ID, item.OrderID, item.ProductID, item.SKUID,
 		item.ProductName, item.ProductImg, item.SKUSpec, item.Price, item.Quantity, item.IsVirtual, item.CreatedAt,
+	)
+	return err
+}
+
+// CreateItemWithTx creates an order item within a transaction
+func (r *OrderRepository) CreateItemWithTx(ctx context.Context, tx pgx.Tx, tenantID string, item *models.OrderItem) error {
+	schema := getSchemaName(tenantID)
+	if item.ID == "" {
+		item.ID = uuid.New().String()
+	}
+	item.CreatedAt = time.Now()
+
+	query := fmt.Sprintf(`
+		INSERT INTO %s.order_items (
+			id, order_id, product_id, sku_id, product_name, product_img, sku_spec,
+			price, quantity, is_virtual, created_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+	`, schema)
+
+	_, err := tx.Exec(ctx, query,
+		item.ID, item.OrderID, item.ProductID, item.SKUID,
+		item.ProductName, item.ProductImg, item.SKUSpec, item.Price, item.Quantity, item.IsVirtual, item.CreatedAt,
+	)
+	return err
+}
+
+// CreateStockLockWithTx creates a stock lock within a transaction
+func (r *OrderRepository) CreateStockLockWithTx(ctx context.Context, tx pgx.Tx, tenantID string, lock *models.StockLock) error {
+	schema := getSchemaName(tenantID)
+	if lock.ID == "" {
+		lock.ID = uuid.New().String()
+	}
+	lock.CreatedAt = time.Now()
+	lock.Status = "locked"
+
+	query := fmt.Sprintf(`
+		INSERT INTO %s.stock_locks (id, order_id, product_id, sku_id, quantity, status, created_at, expire_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+	`, schema)
+
+	_, err := tx.Exec(ctx, query,
+		lock.ID, lock.OrderID, lock.ProductID, lock.SKUID, lock.Quantity, lock.Status, lock.CreatedAt, lock.ExpireAt,
+	)
+	return err
+}
+
+// CreateStatusLogWithTx creates an order status change log within a transaction
+func (r *OrderRepository) CreateStatusLogWithTx(ctx context.Context, tx pgx.Tx, tenantID string, log *models.OrderStatusLog) error {
+	schema := getSchemaName(tenantID)
+	if log.ID == "" {
+		log.ID = uuid.New().String()
+	}
+	log.CreatedAt = time.Now()
+
+	query := fmt.Sprintf(`
+		INSERT INTO %s.order_status_logs (id, order_id, from_status, to_status, operator, remark, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
+	`, schema)
+
+	_, err := tx.Exec(ctx, query,
+		log.ID, log.OrderID, log.FromStatus, log.ToStatus, log.Operator, log.Remark, log.CreatedAt,
 	)
 	return err
 }

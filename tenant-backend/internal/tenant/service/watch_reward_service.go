@@ -341,9 +341,9 @@ func (s *WatchRewardService) ClaimReward(ctx context.Context, tenantID, memberID
 		return nil, err
 	}
 
-	// Check budget
-	if reward.UsedBudget+record.Amount > reward.TotalBudget {
-		return nil, errors.New("reward budget exhausted")
+	// Atomically increment used budget (checks budget limit in SQL)
+	if err := s.repo.IncrementUsedBudget(ctx, schema, rewardID, record.Amount); err != nil {
+		return nil, fmt.Errorf("reward budget exhausted or update failed: %w", err)
 	}
 
 	// Update record status
@@ -353,11 +353,6 @@ func (s *WatchRewardService) ClaimReward(ctx context.Context, tenantID, memberID
 
 	if err := s.repo.UpdateRecord(ctx, schema, record); err != nil {
 		return nil, err
-	}
-
-	// Increment used budget
-	if err := s.repo.IncrementUsedBudget(ctx, schema, rewardID, record.Amount); err != nil {
-		s.log.Error("Failed to increment used budget", "error", err)
 	}
 
 	// Distribute reward to user account

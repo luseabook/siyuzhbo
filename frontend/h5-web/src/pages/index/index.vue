@@ -287,7 +287,14 @@ function onScroll(e: any) {
 const goSearch = () => uni.navigateTo({ url: '/pages/goods/search' })
 const goMessage = () => uni.navigateTo({ url: '/pages/users/message/list' })
 const onBannerClick = (item: any) => { if (item.link) uni.navigateTo({ url: item.link }) }
-const onMenuClick = (menu: any) => uni.navigateTo({ url: menu.path })
+const TAB_BAR_PAGES = ['/pages/index/index', '/pages/category/index', '/pages/cart/index', '/pages/user/index']
+const onMenuClick = (menu: any) => {
+  if (TAB_BAR_PAGES.includes(menu.path)) {
+    uni.switchTab({ url: menu.path })
+  } else {
+    uni.navigateTo({ url: menu.path })
+  }
+}
 const goLiveList = () => uni.navigateTo({ url: '/pages/live/list' })
 const goLiveRoom = (room: any) => uni.navigateTo({ url: `/pages/live/room?room_id=${room.id}` })
 const goProductDetail = (product: any) => uni.navigateTo({ url: `/pages/goods/detail?id=${product.id}` })

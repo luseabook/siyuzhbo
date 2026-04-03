@@ -7,10 +7,10 @@ RETURNS void AS $
 BEGIN
     -- 添加 use_rts 字段
     EXECUTE format('
-        ALTER TABLE %I.live_rooms 
+        ALTER TABLE %I.live_rooms
         ADD COLUMN IF NOT EXISTS use_rts BOOLEAN DEFAULT false
     ', schema_name);
-    
+
     RAISE NOTICE 'Added use_rts column to live_rooms in schema: %', schema_name;
 END;
 $ LANGUAGE plpgsql;
@@ -20,8 +20,8 @@ DO $
 DECLARE
     schema_rec RECORD;
 BEGIN
-    FOR schema_rec IN 
-        SELECT schema_name FROM information_schema.schemata 
+    FOR schema_rec IN
+        SELECT schema_name FROM information_schema.schemata
         WHERE schema_name LIKE 'tenant_%'
     LOOP
         PERFORM add_use_rts_column(schema_rec.schema_name);

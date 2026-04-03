@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -43,6 +44,9 @@ func DynamicJWTMiddleware(provider JWTSecretProvider, defaultSecret string) echo
 
 			// Parse token with OperatorClaims
 			token, err := jwt.ParseWithClaims(tokenString, &OperatorClaims{}, func(token *jwt.Token) (interface{}, error) {
+				if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+					return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
+				}
 				return []byte(secret), nil
 			})
 
@@ -92,6 +96,9 @@ func DynamicUserAuthMiddleware(provider JWTSecretProvider, defaultSecret string)
 
 			// Parse token using MapClaims for flexibility
 			token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
+				if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+					return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
+				}
 				return []byte(secret), nil
 			})
 
@@ -168,6 +175,9 @@ func DynamicUserAuthMiddlewareOptional(provider JWTSecretProvider, defaultSecret
 			}
 
 			token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
+				if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+					return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
+				}
 				return []byte(secret), nil
 			})
 

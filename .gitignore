@@ -46,6 +46,31 @@ tmp/
 temp/
 .cache/
 
+# Config files with credentials
+**/config/config.yaml
+deploy/k8s/secrets.yaml
+
+# Local tool / AI agent state (not for repo)
+.claude/
+.omc/
+.deploy-artifacts/
+.deploy-build/
+
+# Temp files
+nul
+
+# Scripts with server credentials
+scripts/server_conn.py
+scripts/reset_admin_db.py
+scripts/reset_admin.go
+scripts/reset_admin_ssh.py
+
+# Build zip archives
+*.zip
+*.tar.gz
+*-dist.zip
+*-linux
+
 # Database
 *.sql.bak
 

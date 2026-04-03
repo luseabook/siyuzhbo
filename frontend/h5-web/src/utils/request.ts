@@ -28,8 +28,7 @@ function getBaseUrl(): string {
   return (import.meta as any).env?.VITE_API_BASE_URL || '/api/v1/user'
   // #endif
   // #ifndef H5
-  // 小程序环境使用固定地址
-  return 'https://h5.hezechenxiu.cn/api/v1/user'
+  return (import.meta as any).env?.VITE_API_BASE_URL || '/api/v1/user'
   // #endif
 }
 
@@ -38,8 +37,7 @@ function getPublicBaseUrl(): string {
   return (import.meta as any).env?.VITE_API_PUBLIC_URL || '/api/v1/public'
   // #endif
   // #ifndef H5
-  // 小程序环境使用固定地址
-  return 'https://h5.hezechenxiu.cn/api/v1/public'
+  return (import.meta as any).env?.VITE_API_PUBLIC_URL || '/api/v1/public'
   // #endif
 }
 
@@ -119,7 +117,7 @@ export function request<T = unknown>(options: RequestOptions): Promise<T> {
         handleResponse(res, options, isSilent, resolve, reject)
       },
       fail: (err: UniApp.GeneralCallbackResult) => {
-        handleRequestFail(err, options, isSilent, reject)
+        handleRequestFail(err, options, isSilent, resolve, reject)
       },
     })
   })
@@ -159,10 +157,10 @@ function handleResponse<T>(
       data.details
     )
     
-    handleApiError(apiError, options, isSilent, reject)
+    handleApiError(apiError, options, isSilent, resolve, reject)
     return
   }
-  
+
   // HTTP错误
   const apiError = new ApiError(
     httpStatusToErrorCode(statusCode),
@@ -170,21 +168,22 @@ function handleResponse<T>(
     statusCode,
     data.details
   )
-  
-  handleApiError(apiError, options, isSilent, reject)
+
+  handleApiError(apiError, options, isSilent, resolve, reject)
 }
 
 /**
  * 处理请求失败
  */
-function handleRequestFail(
+function handleRequestFail<T>(
   err: UniApp.GeneralCallbackResult,
   options: RequestOptions,
   isSilent: boolean,
+  resolve: (value: T) => void,
   reject: (reason: unknown) => void
 ): void {
   let apiError: ApiError
-  
+
   if (err.errMsg?.includes('timeout')) {
     apiError = new ApiError(ErrorCode.TIMEOUT, '请求超时')
   } else if (err.errMsg?.includes('fail')) {
@@ -192,60 +191,56 @@ function handleRequestFail(
   } else {
     apiError = new ApiError(ErrorCode.UNKNOWN, err.errMsg || '请求失败')
   }
-  
+
   logError(apiError, 'error', { url: options.url, method: options.method })
-  
+
   // 尝试重试
   if (shouldRetry(options, apiError)) {
-    retryRequest(options)
-      .then((result) => {
-        // 重试成功，但这里无法直接resolve，需要重新处理
-        // 实际上重试会创建新的Promise
-      })
+    retryRequest<T>(options)
+      .then(resolve)
       .catch(reject)
     return
   }
-  
+
   if (!isSilent) {
     showError(apiError)
   }
-  
+
   reject(apiError)
 }
 
 /**
  * 处理API错误
  */
-function handleApiError(
+function handleApiError<T>(
   apiError: ApiError,
   options: RequestOptions,
   isSilent: boolean,
+  resolve: (value: T) => void,
   reject: (reason: unknown) => void
 ): void {
   logError(apiError, 'error', { url: options.url, method: options.method })
-  
+
   switch (apiError.code) {
     case ErrorCode.UNAUTHORIZED:
     case ErrorCode.TOKEN_EXPIRED:
     case ErrorCode.TOKEN_INVALID:
       handleAuthError(apiError)
       break
-      
+
     case ErrorCode.VALIDATION_ERROR:
       if (!isSilent && apiError.details) {
         showValidationErrors(apiError.details)
       }
       break
-      
+
     case ErrorCode.NETWORK_ERROR:
     case ErrorCode.TIMEOUT:
     case ErrorCode.SERVICE_UNAVAILABLE:
       // 尝试重试
       if (shouldRetry(options, apiError)) {
-        retryRequest(options)
-          .then(() => {
-            // 重试成功
-          })
+        retryRequest<T>(options)
+          .then(resolve)
           .catch(reject)
         return
       }
@@ -253,13 +248,13 @@ function handleApiError(
         showError(apiError)
       }
       break
-      
+
     default:
       if (!isSilent) {
         showError(apiError)
       }
   }
-  
+
   reject(apiError)
 }
 

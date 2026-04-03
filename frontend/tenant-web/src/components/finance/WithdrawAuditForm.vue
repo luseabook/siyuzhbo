@@ -208,7 +208,7 @@ const payForm = reactive({
 // Upload config
 const uploadAction = '/api/v1/operator/upload/image'
 const uploadHeaders = computed(() => {
-  const token = localStorage.getItem('token')
+  const token = localStorage.getItem('tenant_token')
   return token ? { Authorization: `Bearer ${token}` } : {}
 })
 

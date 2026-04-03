@@ -150,14 +150,14 @@ func (r *MerchantAccountRepository) Update(ctx context.Context, tenantID string,
 	schemaName := r.getSchemaName(tenantID)
 	query := fmt.Sprintf(`
 		UPDATE %s.wechat_merchant_accounts SET
-			name = $1, app_id = $2, api_key = $3, api_key_v3 = $4, serial_no = $5,
-			private_key = $6, certificate = $7, notify_url = $8, weight = $9,
-			enabled = $10, updated_at = $11
-		WHERE id = $12 AND is_deleted = false
+			name = $1, app_id = $2, mch_id = $3, api_key = $4, api_key_v3 = $5, serial_no = $6,
+			private_key = $7, certificate = $8, notify_url = $9, weight = $10,
+			enabled = $11, updated_at = $12
+		WHERE id = $13 AND is_deleted = false
 	`, schemaName)
 
 	result, err := r.db.Pool().Exec(ctx, query,
-		encryptedAccount.Name, encryptedAccount.AppID, encryptedAccount.APIKey,
+		encryptedAccount.Name, encryptedAccount.AppID, encryptedAccount.MchID, encryptedAccount.APIKey,
 		encryptedAccount.APIKeyV3, encryptedAccount.SerialNo, encryptedAccount.PrivateKey,
 		encryptedAccount.Certificate, encryptedAccount.NotifyURL, encryptedAccount.Weight,
 		encryptedAccount.Enabled, encryptedAccount.UpdatedAt, encryptedAccount.ID,
@@ -200,7 +200,7 @@ func (r *MerchantAccountRepository) GetByID(ctx context.Context, tenantID, id st
 			COALESCE(private_key, ''), COALESCE(certificate, ''), COALESCE(notify_url, ''),
 			weight, enabled, is_deleted, created_at, updated_at, deleted_at
 		FROM %s.wechat_merchant_accounts
-		WHERE id = $1
+		WHERE id = $1 AND is_deleted = false
 	`, schemaName)
 
 	account := &models.WechatMerchantAccount{}
@@ -231,7 +231,7 @@ func (r *MerchantAccountRepository) GetByMchID(ctx context.Context, tenantID, mc
 			COALESCE(private_key, ''), COALESCE(certificate, ''), COALESCE(notify_url, ''),
 			weight, enabled, is_deleted, created_at, updated_at, deleted_at
 		FROM %s.wechat_merchant_accounts
-		WHERE mch_id = $1
+		WHERE mch_id = $1 AND is_deleted = false
 	`, schemaName)
 
 	account := &models.WechatMerchantAccount{}

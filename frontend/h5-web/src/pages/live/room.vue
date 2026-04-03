@@ -326,10 +326,10 @@ const connectWebSocket = () => {
   if (wsConnected.value) return
   
   // #ifdef H5
-  const wsBaseUrl = (import.meta as any).env?.VITE_WS_URL || 'wss://h5.hezechenxiu.cn'
+  const wsBaseUrl = (import.meta as any).env?.VITE_WS_URL || 'wss://zsh5.hezechenxiu.cn'
   // #endif
   // #ifndef H5
-  const wsBaseUrl = 'wss://h5.hezechenxiu.cn'
+  const wsBaseUrl = 'wss://zsh5.hezechenxiu.cn'
   // #endif
   
   const wsUrl = `${wsBaseUrl}/ws/live/${roomId.value}`

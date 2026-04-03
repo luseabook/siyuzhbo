@@ -180,6 +180,13 @@ func (h *OperatorHandler) UpdateOperator(c echo.Context) error {
 		})
 	}
 
+	if req.Status != 0 && req.Status != 1 {
+		return c.JSON(http.StatusBadRequest, map[string]interface{}{
+			"code":    400,
+			"message": "状态值无效",
+		})
+	}
+
 	serviceReq := &service.UpdateOperatorRequest{
 		Name:   req.Name,
 		Phone:  req.Phone,

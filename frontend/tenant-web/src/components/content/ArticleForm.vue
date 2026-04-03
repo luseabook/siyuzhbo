@@ -143,7 +143,7 @@ const isEdit = computed(() => !!props.article)
 // Upload config
 const uploadUrl = '/api/v1/operator/upload/image'
 const uploadHeaders = computed(() => ({
-  Authorization: `Bearer ${localStorage.getItem('token') || ''}`
+  Authorization: `Bearer ${localStorage.getItem('tenant_token') || ''}`
 }))
 
 // Form data

@@ -186,30 +186,24 @@ function getTenantId(): string {
 
 async function handleLogin() {
   await formRef.value?.validate()
-  
+
   loading.value = true
   try {
     const res = await authApi.login({
       username: form.username,
       password: form.password
     })
-    
-    console.log('Login response:', res)
-    console.log('Token:', res.token)
-    
+
     // 保存租户ID（如果有）
     const tenantId = getTenantId()
     if (tenantId) {
       localStorage.setItem('tenant_id', tenantId)
     }
-    
+
     if (res.token) {
       userStore.setToken(res.token)
-      console.log('Token saved to store')
-    } else {
-      console.error('No token in response!')
     }
-    
+
     userStore.setUserInfo({
       id: res.operator.id,
       name: res.operator.name,
@@ -218,14 +212,10 @@ async function handleLogin() {
       role: res.operator.role,
       tenantId: tenantId || res.tenant_id
     })
-    
-    // 验证token是否保存成功
-    console.log('Saved token:', localStorage.getItem('tenant_token'))
-    
+
     ElMessage.success('登录成功')
     router.push('/dashboard')
   } catch (error: any) {
-    console.error('Login failed:', error)
     // Error already handled by request interceptor
   } finally {
     loading.value = false

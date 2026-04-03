@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { post, publicPost, put } from '../utils/request'
+import { get, post, publicPost, put } from '../utils/request'
 
 export interface UserInfo {
   id: string
@@ -73,7 +73,7 @@ export const useUserStore = defineStore('user', () => {
     const baseUrl = (import.meta as any).env?.VITE_STATIC_URL || ''
     // #endif
     // #ifndef H5
-    const baseUrl = 'https://h5.hezechenxiu.cn'
+    const baseUrl = 'https://zsh5.hezechenxiu.cn'
     // #endif
     const url = `${baseUrl}/api/v1/auth/wx-login`
     
@@ -122,7 +122,7 @@ export const useUserStore = defineStore('user', () => {
   const fetchUserInfo = async () => {
     if (!token.value) return null
     try {
-      const res = await post<UserInfo>('/profile')
+      const res = await get<UserInfo>('/profile')
       if (res) {
         setUserInfo(res)
       }

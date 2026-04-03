@@ -26,10 +26,10 @@ func NewSpreadRebindService(db *database.PostgresPool, log *logger.Logger) *Spre
 type RebindOperationType string
 
 const (
-	RebindCustomer  RebindOperationType = "rebind_customer"
-	ClearCustomer   RebindOperationType = "clear_customer"
-	RebindPromoter  RebindOperationType = "rebind_promoter"
-	ClearPromoter   RebindOperationType = "clear_promoter"
+	RebindCustomer RebindOperationType = "rebind_customer"
+	ClearCustomer  RebindOperationType = "clear_customer"
+	RebindPromoter RebindOperationType = "rebind_promoter"
+	ClearPromoter  RebindOperationType = "clear_promoter"
 )
 
 // RebindLog 换绑日志
@@ -208,7 +208,6 @@ func (s *SpreadRebindService) BatchClearCustomerBindings(ctx context.Context, te
 	s.log.Info("Batch customer bindings cleared", "count", affectedCount)
 	return affectedCount, nil
 }
-
 
 // RebindPromoterParent 推广员换绑上级
 func (s *SpreadRebindService) RebindPromoterParent(ctx context.Context, tenantID, promoterID, newParentID, operatorID, operatorName, remark string) error {
@@ -423,7 +422,7 @@ func (s *SpreadRebindService) GetSpreadCustomerList(ctx context.Context, tenantI
 	query := fmt.Sprintf(`
 		SELECT m.id, COALESCE(m.nickname, ''), COALESCE(m.avatar, ''), COALESCE(m.phone, ''),
 			COALESCE(m.spread_uid, ''), COALESCE(p.nickname, '') as spread_name, m.spread_time,
-			COALESCE((SELECT SUM(pay_amount) FROM %s.orders WHERE member_id = m.id AND status IN ('paid', 'completed', 'shipped')), 0) as total_consume,
+			COALESCE((SELECT SUM(COALESCE(NULLIF(paid_amount, 0), pay_amount, 0)) FROM %s.orders WHERE member_id = m.id AND status IN ('paid', 'completed', 'shipped')), 0) as total_consume,
 			m.created_at
 		FROM %s.members m
 		LEFT JOIN %s.members p ON m.spread_uid = p.id

@@ -32,22 +32,22 @@ type QRCodePosition struct {
 
 // DistributionSettings 分销配置
 type DistributionSettings struct {
-	Enabled              bool            `json:"enabled"`                 // 分销功能开关
-	BrokerageLevel       int             `json:"brokerage_level"`         // 分销层级 1一级 2二级
-	OneBrokerageRate     float64         `json:"one_brokerage_rate"`      // 一级佣金比例(%)
-	TwoBrokerageRate     float64         `json:"two_brokerage_rate"`      // 二级佣金比例(%)
-	SelfBrokerage        bool            `json:"self_brokerage"`          // 自购返佣
-	BindingType          int             `json:"binding_type"`            // 绑定类型 1永久 2时间段 3下单绑定
-	BindingDays          int             `json:"binding_days"`            // 绑定时间(天)
-	FrozenDays           int             `json:"frozen_days"`             // 佣金冻结时间(天)
-	ExtractMinPrice      float64         `json:"extract_min_price"`       // 最低提现金额
-	ExtractMaxPrice      float64         `json:"extract_max_price"`       // 最高提现金额
-	DivisionEnabled      bool            `json:"division_enabled"`        // 代理商功能开关
-	NeedAudit            bool            `json:"need_audit"`              // 成为推广员是否需要审核
-	BecomeCondition      int             `json:"become_condition"`        // 成为推广员条件 0无条件 1消费金额 2消费次数
-	BecomeConditionValue float64         `json:"become_condition_value"`  // 条件值
-	PosterImage          string          `json:"poster_image"`            // 推广海报背景图
-	QrcodePosition       *QRCodePosition `json:"qrcode_position"`         // 二维码位置
+	Enabled              bool            `json:"enabled"`                // 分销功能开关
+	BrokerageLevel       int             `json:"brokerage_level"`        // 分销层级 1一级 2二级
+	OneBrokerageRate     float64         `json:"one_brokerage_rate"`     // 一级佣金比例(%)
+	TwoBrokerageRate     float64         `json:"two_brokerage_rate"`     // 二级佣金比例(%)
+	SelfBrokerage        bool            `json:"self_brokerage"`         // 自购返佣
+	BindingType          int             `json:"binding_type"`           // 绑定类型 1永久 2时间段 3下单绑定
+	BindingDays          int             `json:"binding_days"`           // 绑定时间(天)
+	FrozenDays           int             `json:"frozen_days"`            // 佣金冻结时间(天)
+	ExtractMinPrice      float64         `json:"extract_min_price"`      // 最低提现金额
+	ExtractMaxPrice      float64         `json:"extract_max_price"`      // 最高提现金额
+	DivisionEnabled      bool            `json:"division_enabled"`       // 代理商功能开关
+	NeedAudit            bool            `json:"need_audit"`             // 成为推广员是否需要审核
+	BecomeCondition      int             `json:"become_condition"`       // 成为推广员条件 0无条件 1消费金额 2消费次数
+	BecomeConditionValue float64         `json:"become_condition_value"` // 条件值
+	PosterImage          string          `json:"poster_image"`           // 推广海报背景图
+	QrcodePosition       *QRCodePosition `json:"qrcode_position"`        // 二维码位置
 }
 
 // BrokerageType 佣金类型
@@ -82,6 +82,18 @@ type UserBrokerage struct {
 	CreatedAt  time.Time       `json:"created_at"`
 }
 
+func distributionOrderAmountExpr(alias string) string {
+	column := "paid_amount"
+	if alias != "" {
+		column = alias + ".paid_amount"
+	}
+	fallback := "pay_amount"
+	if alias != "" {
+		fallback = alias + ".pay_amount"
+	}
+	return fmt.Sprintf("COALESCE(NULLIF(%s, 0), %s, 0)", column, fallback)
+}
+
 // GetSettings 获取分销配置
 func (s *DistributionService) GetSettings(ctx context.Context, tenantID string) (*DistributionSettings, error) {
 	schema, err := database.GetSafeSchemaName(tenantID)
@@ -114,9 +126,74 @@ func (s *DistributionService) GetSettings(ctx context.Context, tenantID string) 
 }
 
 // SaveSettings 保存分销配置
-func (s *DistributionService) SaveSettings(ctx context.Context, tenantID string, settings *DistributionSettings) error {
-	schema := database.GetSchemaName(tenantID)
-	configJSON, _ := json.Marshal(settings)
+func (s *DistributionService) SaveSettings(ctx context.Context, tenantID string, settings *DistributionSettings, present map[string]bool) error {
+	schema, err := database.GetSafeSchemaName(tenantID)
+	if err != nil {
+		return fmt.Errorf("invalid tenant ID: %w", err)
+	}
+
+	existing, err := s.GetSettings(ctx, tenantID)
+	if err != nil {
+		return err
+	}
+
+	merged := *existing
+	if present["enabled"] {
+		merged.Enabled = settings.Enabled
+	}
+	if present["brokerage_level"] || present["mode"] {
+		merged.BrokerageLevel = settings.BrokerageLevel
+	}
+	if present["one_brokerage_rate"] || present["personal_commission_rate"] {
+		merged.OneBrokerageRate = settings.OneBrokerageRate
+	}
+	if present["two_brokerage_rate"] || present["team_commission_rate"] {
+		merged.TwoBrokerageRate = settings.TwoBrokerageRate
+	}
+	if present["self_brokerage"] || present["self_purchase"] {
+		merged.SelfBrokerage = settings.SelfBrokerage
+	}
+	if present["binding_type"] {
+		merged.BindingType = settings.BindingType
+	} else if present["binding_rule"] {
+		if settings.BindingType == 1 && existing.BindingType == 2 {
+			merged.BindingType = 2
+		} else {
+			merged.BindingType = settings.BindingType
+		}
+	}
+	if present["binding_days"] {
+		merged.BindingDays = settings.BindingDays
+	}
+	if present["frozen_days"] {
+		merged.FrozenDays = settings.FrozenDays
+	}
+	if present["extract_min_price"] {
+		merged.ExtractMinPrice = settings.ExtractMinPrice
+	}
+	if present["extract_max_price"] {
+		merged.ExtractMaxPrice = settings.ExtractMaxPrice
+	}
+	if present["division_enabled"] {
+		merged.DivisionEnabled = settings.DivisionEnabled
+	}
+	if present["need_audit"] {
+		merged.NeedAudit = settings.NeedAudit
+	}
+	if present["become_condition"] {
+		merged.BecomeCondition = settings.BecomeCondition
+	}
+	if present["become_condition_value"] {
+		merged.BecomeConditionValue = settings.BecomeConditionValue
+	}
+	if present["poster_image"] {
+		merged.PosterImage = settings.PosterImage
+	}
+	if present["qrcode_position"] {
+		merged.QrcodePosition = settings.QrcodePosition
+	}
+
+	configJSON, _ := json.Marshal(&merged)
 	now := time.Now()
 
 	query := fmt.Sprintf(`
@@ -124,10 +201,9 @@ func (s *DistributionService) SaveSettings(ctx context.Context, tenantID string,
 		VALUES ('distribution_settings', $1, $2, $3)
 		ON CONFLICT (key) DO UPDATE SET value = $1, updated_at = $3
 	`, schema)
-	_, err := s.db.Pool().Exec(ctx, query, string(configJSON), now, now)
+	_, err = s.db.Pool().Exec(ctx, query, string(configJSON), now, now)
 	return err
 }
-
 
 // GetSpreadUID 获取用户的推广人ID
 func (s *DistributionService) GetSpreadUID(ctx context.Context, tenantID, uid string) (string, error) {
@@ -259,7 +335,6 @@ func (s *DistributionService) GetSpreadInfo(ctx context.Context, tenantID, uid s
 
 	return spreadUID, spreadTwoUID, nil
 }
-
 
 // CalculateOrderBrokerage 计算订单佣金
 // 在订单支付成功时调用，计算各级佣金金额并保存到订单
@@ -464,7 +539,6 @@ func (s *DistributionService) saveOrderBrokerage(ctx context.Context, schema, or
 	)
 }
 
-
 // DistributeBrokerage 发放佣金
 // 在订单收货/完成时调用，将佣金发放给各级推广人
 func (s *DistributionService) DistributeBrokerage(ctx context.Context, tenantID, orderID string) error {
@@ -477,12 +551,12 @@ func (s *DistributionService) DistributeBrokerage(ctx context.Context, tenantID,
 
 	// 获取订单佣金信息
 	query := fmt.Sprintf(`
-		SELECT id, uid, pay_amount, spread_uid, one_brokerage, spread_two_uid, two_brokerage,
+		SELECT id, uid, %s, spread_uid, one_brokerage, spread_two_uid, two_brokerage,
 			COALESCE(staff_id, ''), COALESCE(staff_brokerage, 0),
 			COALESCE(agent_id, ''), COALESCE(agent_brokerage, 0),
 			COALESCE(division_id, ''), COALESCE(division_brokerage, 0)
 		FROM %s.orders WHERE id = $1
-	`, schema)
+	`, distributionOrderAmountExpr(""), schema)
 
 	var orderUID string
 	var payPrice, oneBrokerage, twoBrokerage, staffBrokerage, agentBrokerage, divisionBrokerage decimal.Decimal
@@ -671,7 +745,6 @@ func (s *DistributionService) RefundBrokerage(ctx context.Context, tenantID, ord
 	s.log.Info("Brokerage refunded", "order_id", orderID)
 	return nil
 }
-
 
 // GetUserBrokerageInfo 获取用户佣金信息
 func (s *DistributionService) GetUserBrokerageInfo(ctx context.Context, tenantID, uid string) (*UserBrokerageInfo, error) {
@@ -880,32 +953,31 @@ type SpreadUser struct {
 	CreatedAt  time.Time  `json:"created_at"`
 }
 
-
 // DistributionPromoterInfo 推广员信息（分销系统）
 type DistributionPromoterInfo struct {
-	ID                string          `json:"id"`
-	MemberID          string          `json:"member_id"`
-	Nickname          string          `json:"nickname"`
-	Name              string          `json:"name"`              // 别名，兼容前端
-	MemberName        string          `json:"member_name"`       // 别名，兼容前端
-	Avatar            string          `json:"avatar"`
-	MemberAvatar      string          `json:"member_avatar"`     // 别名，兼容前端
-	Phone             string          `json:"phone"`
-	MemberPhone       string          `json:"member_phone"`      // 别名，兼容前端
-	IsPromoter        int             `json:"is_promoter"`
-	Status            string          `json:"status"`            // pending/active/disabled
-	AgentLevel        string          `json:"agent_level"`
-	AgentLevelName    string          `json:"agent_level_name"`
-	LevelName         string          `json:"level_name"`        // 别名，兼容前端
-	SpreadUID         string          `json:"spread_uid"`
-	SpreadName        string          `json:"spread_name"`
-	BrokeragePrice    decimal.Decimal `json:"brokerage_price"`
-	SpreadCount       int             `json:"spread_count"`
-	SpreadOrderCount  int             `json:"spread_order_count"`
-	TotalBrokerage    decimal.Decimal `json:"total_brokerage"`
-	TotalCommission   decimal.Decimal `json:"total_commission"`  // 别名，兼容前端
-	PromoterTime      *time.Time      `json:"promoter_time"`
-	CreatedAt         time.Time       `json:"created_at"`
+	ID               string          `json:"id"`
+	MemberID         string          `json:"member_id"`
+	Nickname         string          `json:"nickname"`
+	Name             string          `json:"name"`        // 别名，兼容前端
+	MemberName       string          `json:"member_name"` // 别名，兼容前端
+	Avatar           string          `json:"avatar"`
+	MemberAvatar     string          `json:"member_avatar"` // 别名，兼容前端
+	Phone            string          `json:"phone"`
+	MemberPhone      string          `json:"member_phone"` // 别名，兼容前端
+	IsPromoter       int             `json:"is_promoter"`
+	Status           string          `json:"status"` // pending/active/disabled
+	AgentLevel       string          `json:"agent_level"`
+	AgentLevelName   string          `json:"agent_level_name"`
+	LevelName        string          `json:"level_name"` // 别名，兼容前端
+	SpreadUID        string          `json:"spread_uid"`
+	SpreadName       string          `json:"spread_name"`
+	BrokeragePrice   decimal.Decimal `json:"brokerage_price"`
+	SpreadCount      int             `json:"spread_count"`
+	SpreadOrderCount int             `json:"spread_order_count"`
+	TotalBrokerage   decimal.Decimal `json:"total_brokerage"`
+	TotalCommission  decimal.Decimal `json:"total_commission"` // 别名，兼容前端
+	PromoterTime     *time.Time      `json:"promoter_time"`
+	CreatedAt        time.Time       `json:"created_at"`
 }
 
 // mapIsPromoterToStatus converts is_promoter int to status string
@@ -1027,7 +1099,6 @@ func (s *DistributionService) GetPromoterList(ctx context.Context, tenantID stri
 	return list, total, nil
 }
 
-
 // GetPromoterByID 获取推广员详情
 func (s *DistributionService) GetPromoterByID(ctx context.Context, tenantID, uid string) (*DistributionPromoterInfo, error) {
 	schema := database.GetSchemaName(tenantID)
@@ -1116,21 +1187,20 @@ func (s *DistributionService) DisablePromoter(ctx context.Context, tenantID, uid
 	return err
 }
 
-
 // DistributionOverview 分销统计概览
 type DistributionOverview struct {
-	TotalPromoters        int64           `json:"total_promoters"`
-	TodayNewPromoters     int64           `json:"today_new_promoters"`
-	ActivePromoters       int64           `json:"active_promoters"`
-	PendingPromoters      int64           `json:"pending_promoters"`
-	TotalCommission       decimal.Decimal `json:"total_commission"`
-	PendingCommission     decimal.Decimal `json:"pending_commission"`
-	SettledCommission     decimal.Decimal `json:"settled_commission"`
-	WithdrawnCommission   decimal.Decimal `json:"withdrawn_commission"`
-	TotalPromotionOrders  int64           `json:"total_promotion_orders"`
-	TodayPromotionOrders  int64           `json:"today_promotion_orders"`
-	TotalPromotionAmount  decimal.Decimal `json:"total_promotion_amount"`
-	TodayPromotionAmount  decimal.Decimal `json:"today_promotion_amount"`
+	TotalPromoters       int64           `json:"total_promoters"`
+	TodayNewPromoters    int64           `json:"today_new_promoters"`
+	ActivePromoters      int64           `json:"active_promoters"`
+	PendingPromoters     int64           `json:"pending_promoters"`
+	TotalCommission      decimal.Decimal `json:"total_commission"`
+	PendingCommission    decimal.Decimal `json:"pending_commission"`
+	SettledCommission    decimal.Decimal `json:"settled_commission"`
+	WithdrawnCommission  decimal.Decimal `json:"withdrawn_commission"`
+	TotalPromotionOrders int64           `json:"total_promotion_orders"`
+	TodayPromotionOrders int64           `json:"today_promotion_orders"`
+	TotalPromotionAmount decimal.Decimal `json:"total_promotion_amount"`
+	TodayPromotionAmount decimal.Decimal `json:"today_promotion_amount"`
 }
 
 // GetDistributionOverview 获取分销统计概览
@@ -1158,8 +1228,9 @@ func (s *DistributionService) GetDistributionOverview(ctx context.Context, tenan
 	// 推广订单统计 - 使用 status 字段
 	s.db.Pool().QueryRow(ctx, fmt.Sprintf(`SELECT COUNT(*) FROM %s.orders WHERE (spread_uid IS NOT NULL OR spread_two_uid IS NOT NULL) AND status IN ('paid', 'completed', 'shipped')`, schema)).Scan(&overview.TotalPromotionOrders)
 	s.db.Pool().QueryRow(ctx, fmt.Sprintf(`SELECT COUNT(*) FROM %s.orders WHERE (spread_uid IS NOT NULL OR spread_two_uid IS NOT NULL) AND status IN ('paid', 'completed', 'shipped') AND paid_at::date = $1`, schema), today).Scan(&overview.TodayPromotionOrders)
-	s.db.Pool().QueryRow(ctx, fmt.Sprintf(`SELECT COALESCE(SUM(pay_amount), 0) FROM %s.orders WHERE (spread_uid IS NOT NULL OR spread_two_uid IS NOT NULL) AND status IN ('paid', 'completed', 'shipped')`, schema)).Scan(&overview.TotalPromotionAmount)
-	s.db.Pool().QueryRow(ctx, fmt.Sprintf(`SELECT COALESCE(SUM(pay_amount), 0) FROM %s.orders WHERE (spread_uid IS NOT NULL OR spread_two_uid IS NOT NULL) AND status IN ('paid', 'completed', 'shipped') AND paid_at::date = $1`, schema), today).Scan(&overview.TodayPromotionAmount)
+	amountExpr := "COALESCE(SUM(" + distributionOrderAmountExpr("") + "), 0)"
+	s.db.Pool().QueryRow(ctx, fmt.Sprintf(`SELECT %s FROM %s.orders WHERE (spread_uid IS NOT NULL OR spread_two_uid IS NOT NULL) AND status IN ('paid', 'completed', 'shipped')`, amountExpr, schema)).Scan(&overview.TotalPromotionAmount)
+	s.db.Pool().QueryRow(ctx, fmt.Sprintf(`SELECT %s FROM %s.orders WHERE (spread_uid IS NOT NULL OR spread_two_uid IS NOT NULL) AND status IN ('paid', 'completed', 'shipped') AND paid_at::date = $1`, amountExpr, schema), today).Scan(&overview.TodayPromotionAmount)
 
 	return overview, nil
 }
@@ -1214,7 +1285,7 @@ func (s *DistributionService) GetDistributionRank(ctx context.Context, tenantID,
 	case "sales":
 		query = fmt.Sprintf(`
 			SELECT m.id, COALESCE(m.nickname, ''), COALESCE(m.avatar, ''), COALESCE(al.name, '普通推广员'),
-				COALESCE(SUM(o.pay_amount), 0) as value
+				COALESCE(SUM(%s), 0) as value
 			FROM %s.members m
 			LEFT JOIN %s.agent_levels al ON m.agent_level = al.id
 			LEFT JOIN %s.orders o ON (m.id = o.spread_uid OR m.id = o.spread_two_uid) AND o.status IN ('paid', 'completed', 'shipped')
@@ -1222,7 +1293,7 @@ func (s *DistributionService) GetDistributionRank(ctx context.Context, tenantID,
 			GROUP BY m.id, m.nickname, m.avatar, al.name
 			ORDER BY value DESC
 			LIMIT $1
-		`, schema, schema, schema)
+		`, distributionOrderAmountExpr("o"), schema, schema, schema)
 		args = []interface{}{limit}
 	case "team":
 		query = fmt.Sprintf(`
@@ -1299,20 +1370,20 @@ func (s *DistributionService) GetDistributionTrend(ctx context.Context, tenantID
 		interval = "1 day"
 	}
 
-	// 使用 status 字段而不是 pay_status
+	amountExpr := distributionOrderAmountExpr("")
 	query := fmt.Sprintf(`
 		WITH date_series AS (
 			SELECT generate_series($1::date, $2::date, $3::interval)::date as date
 		)
-		SELECT 
+		SELECT
 			to_char(ds.date, '%s') as date_str,
 			COALESCE((SELECT COUNT(*) FROM %s.members WHERE is_promoter = 1 AND promoter_time::date = ds.date), 0) as new_promoters,
 			COALESCE((SELECT SUM(number) FROM %s.user_brokerages WHERE pm = 1 AND status = 1 AND created_at::date = ds.date), 0) as new_commission,
 			COALESCE((SELECT COUNT(*) FROM %s.orders WHERE (spread_uid IS NOT NULL OR spread_two_uid IS NOT NULL) AND status IN ('paid', 'completed', 'shipped') AND paid_at::date = ds.date), 0) as new_orders,
-			COALESCE((SELECT SUM(pay_amount) FROM %s.orders WHERE (spread_uid IS NOT NULL OR spread_two_uid IS NOT NULL) AND status IN ('paid', 'completed', 'shipped') AND paid_at::date = ds.date), 0) as new_order_amount
+			COALESCE((SELECT SUM(%s) FROM %s.orders WHERE (spread_uid IS NOT NULL OR spread_two_uid IS NOT NULL) AND status IN ('paid', 'completed', 'shipped') AND paid_at::date = ds.date), 0) as new_order_amount
 		FROM date_series ds
 		ORDER BY ds.date
-	`, dateFormat, schema, schema, schema, schema)
+	`, dateFormat, schema, schema, schema, amountExpr, schema)
 
 	rows, err := s.db.Pool().Query(ctx, query, start, end, interval)
 	if err != nil {
@@ -1406,7 +1477,7 @@ func (s *DistributionService) GetPromotionOrderList(ctx context.Context, tenantI
 
 	query := fmt.Sprintf(`
 		SELECT o.id, o.order_no, COALESCE(o.member_id, ''), COALESCE(m.nickname, ''), COALESCE(m.phone, ''),
-			o.total_amount, COALESCE(o.pay_amount, 0), o.status,
+			o.total_amount, %s, o.status,
 			COALESCE(o.spread_uid, ''), COALESCE(s1.nickname, ''),
 			COALESCE(o.spread_two_uid, ''), COALESCE(s2.nickname, ''),
 			COALESCE(o.one_brokerage, 0), COALESCE(o.two_brokerage, 0),
@@ -1418,7 +1489,7 @@ func (s *DistributionService) GetPromotionOrderList(ctx context.Context, tenantI
 		%s
 		ORDER BY o.created_at DESC
 		LIMIT $%d OFFSET $%d
-	`, schema, schema, schema, schema, where, argIndex, argIndex+1)
+	`, distributionOrderAmountExpr("o"), schema, schema, schema, schema, where, argIndex, argIndex+1)
 	args = append(args, pageSize, offset)
 
 	rows, err := s.db.Pool().Query(ctx, query, args...)

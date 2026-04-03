@@ -1,24 +1,28 @@
+# WARNING: Do NOT put real credentials in this file.
+# Use environment variables for all secrets in production.
+# See .env.example for the list of required environment variables.
+
 server:
   host: "0.0.0.0"
   port: "8081"
   mode: "release"
 
 database:
-  host: "pgm-bp1srt41c0ppoe1kqo.pg.rds.aliyuncs.com"
+  host: "${DB_HOST:-localhost}"
   port: 5432
-  user: "live_user"
-  password: "***REMOVED***"
-  dbname: "live_commerce"
-  sslmode: "disable"
+  user: "${DB_USER:-postgres}"
+  password: "${DB_PASSWORD:-postgres}"
+  dbname: "${DB_NAME:-live_commerce}"
+  sslmode: "${DB_SSLMODE:-require}"
   max_open_conns: 50
   max_idle_conns: 10
   max_lifetime: 1800
 
 redis:
-  host: "r-bp1tpkt4z5vsf7vt01pd.redis.rds.aliyuncs.com"
+  host: "${REDIS_HOST:-localhost}"
   port: 6379
-  password: "BLzeoasDA3SUpU8R!6eAOyk0"
-  db: 2  # 每个商户分配不同的 db 号
+  password: "${REDIS_PASSWORD:-}"
+  db: 2
   pool_size: 20
   min_idle_conns: 5
   dial_timeout: 5
@@ -33,26 +37,26 @@ redis:
 log:
   level: "info"
   format: "json"
-  output_path: "/www/wwwlogs/tenant-backend.log"
+  output_path: "stdout"
 
 jwt:
-  secret: "***REMOVED***"
-  expire_time: 168
+  secret: "${JWT_SECRET}"
+  expire_time: 24
 
 # 管理端地址
 admin:
-  url: "https://adminlive.hezechenxiu.cn"
+  url: "${ADMIN_URL:-http://localhost:8080}"
   heartbeat_interval: 300
 
 # 租户身份
-tenant_id: "4a77e4f78bac30fe161dcb2d50936567"
-secret_key: "6a713638402a54f6f893ee9bc981d2f21983dec3fbe7fffdb32f0c12a03cb395"
+tenant_id: "${TENANT_ID}"
+secret_key: "${TENANT_SECRET_KEY}"
 
 # OSS 配置
 oss:
   enabled: true
-  endpoint: "oss-cn-hangzhou.aliyuncs.com"
-  access_key_id: "***REMOVED***"
-  access_key_secret: "***REMOVED***"
-  bucket_name: "live-commerce-xxx"
-  base_url: "https://live-commerce-xxx.oss-cn-hangzhou.aliyuncs.com"
+  endpoint: "${OSS_ENDPOINT:-oss-cn-hangzhou.aliyuncs.com}"
+  access_key_id: "${OSS_ACCESS_KEY_ID}"
+  access_key_secret: "${OSS_ACCESS_KEY_SECRET}"
+  bucket_name: "${OSS_BUCKET_NAME}"
+  base_url: "${OSS_BASE_URL}"

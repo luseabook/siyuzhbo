@@ -1,4 +1,4 @@
-﻿package service
+package service
 
 import (
 	"bytes"
@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"time"
 
@@ -461,7 +462,7 @@ type HuifuRefundResult struct {
 func (s *RefundService) executeHuifuRefund(ctx context.Context, tenantID string, paymentRecord *models.PaymentRecord, refund *models.Refund) (*HuifuRefundResult, error) {
 	// 获取汇付配置
 	tenantSchema := "tenant_" + tenantID
-	config, err := s.paymentConfigService.GetConfig(ctx, tenantSchema)
+	config, err := s.paymentConfigService.GetConfigWithSecrets(ctx, tenantSchema)
 	if err != nil {
 		return nil, fmt.Errorf("get payment config failed: %w", err)
 	}
@@ -771,8 +772,8 @@ func (s *RefundService) callWechatRefundAPIWithMerchant(ctx context.Context, pay
 		Reason:        refund.Reason,
 		NotifyURL:     merchantConfig.NotifyURL,
 		Amount: wechatRefundAmount{
-			Refund:   int(refundAmount * 100), // 转换为分（使用计算后的退款金额）
-			Total:    int(totalAmount * 100),  // 转换为分（使用实际支付金额）
+			Refund:   int(math.Round(refundAmount * 100)), // 转换为分（使用计算后的退款金额）
+			Total:    int(math.Round(totalAmount * 100)),  // 转换为分（使用实际支付金额）
 			Currency: "CNY",
 		},
 	}
@@ -824,8 +825,8 @@ func (s *RefundService) callWechatRefundAPIWithAmount(ctx context.Context, payme
 		Reason:        refund.Reason,
 		NotifyURL:     s.wechatPayConfig.NotifyURL,
 		Amount: wechatRefundAmount{
-			Refund:   int(refundAmount * 100), // 转换为分（使用计算后的退款金额）
-			Total:    int(totalAmount * 100),  // 转换为分（使用实际支付金额）
+			Refund:   int(math.Round(refundAmount * 100)), // 转换为分（使用计算后的退款金额）
+			Total:    int(math.Round(totalAmount * 100)),  // 转换为分（使用实际支付金额）
 			Currency: "CNY",
 		},
 	}

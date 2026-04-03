@@ -215,13 +215,12 @@ function handleAuthError(error: ApiError): void {
   const userStore = useUserStore()
   userStore.logout()
   ElMessage.error(error.message)
-  
-  // 开发模式下不自动跳转登录页，方便调试
-  // 如需启用认证跳转，取消下面注释
-  // const currentPath = window.location.pathname
-  // if (currentPath !== '/login') {
-  //   window.location.href = `/login?redirect=${encodeURIComponent(currentPath)}`
-  // }
+
+  // 跳转到登录页
+  const currentPath = window.location.pathname
+  if (currentPath !== '/login') {
+    window.location.href = `/login?redirect=${encodeURIComponent(currentPath)}`
+  }
 }
 
 function shouldRetry(

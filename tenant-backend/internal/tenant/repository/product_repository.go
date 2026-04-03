@@ -739,6 +739,28 @@ func (r *ProductRepository) UpdateSKUStock(ctx context.Context, tenantID, skuID 
 	return newStock, nil
 }
 
+// UpdateSKUStockWithTx updates SKU stock within a transaction
+// Requirements 9.6, 9.18: Stock management
+func (r *ProductRepository) UpdateSKUStockWithTx(ctx context.Context, tx pgx.Tx, tenantID, skuID string, delta int) (int, error) {
+	schema := database.GetSchemaName(tenantID)
+
+	query := fmt.Sprintf(`
+		UPDATE %s.product_skus SET stock = stock + $1
+		WHERE id = $2 AND stock + $1 >= 0
+		RETURNING stock
+	`, schema)
+
+	var newStock int
+	err := tx.QueryRow(ctx, query, delta, skuID).Scan(&newStock)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return 0, ErrInsufficientStock
+		}
+		return 0, fmt.Errorf("failed to update SKU stock: %w", err)
+	}
+	return newStock, nil
+}
+
 // SetSKUStock sets SKU stock to a specific value
 func (r *ProductRepository) SetSKUStock(ctx context.Context, tenantID, skuID string, stock int) error {
 	if stock < 0 {
@@ -770,6 +792,27 @@ func (r *ProductRepository) UpdateProductStock(ctx context.Context, tenantID, pr
 
 	var newStock int
 	err := r.db.Pool().QueryRow(ctx, query, delta, time.Now(), productID).Scan(&newStock)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return 0, ErrInsufficientStock
+		}
+		return 0, fmt.Errorf("failed to update product stock: %w", err)
+	}
+	return newStock, nil
+}
+
+// UpdateProductStockWithTx updates product stock within a transaction (for products without SKUs)
+func (r *ProductRepository) UpdateProductStockWithTx(ctx context.Context, tx pgx.Tx, tenantID, productID string, delta int) (int, error) {
+	schema := database.GetSchemaName(tenantID)
+
+	query := fmt.Sprintf(`
+		UPDATE %s.products SET stock = stock + $1, updated_at = $2
+		WHERE id = $3 AND stock + $1 >= 0 AND status != 'deleted'
+		RETURNING stock
+	`, schema)
+
+	var newStock int
+	err := tx.QueryRow(ctx, query, delta, time.Now(), productID).Scan(&newStock)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return 0, ErrInsufficientStock

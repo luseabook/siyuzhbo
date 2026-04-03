@@ -296,10 +296,16 @@ func (r *WatchRewardRepository) IncrementParticipants(ctx context.Context, schem
 func (r *WatchRewardRepository) IncrementUsedBudget(ctx context.Context, schema, id string, amount float64) error {
 	query := fmt.Sprintf(`
 		UPDATE %s.watch_rewards SET used_budget = used_budget + $1, updated_at = $2
-		WHERE id = $3
+		WHERE id = $3 AND used_budget + $1 <= total_budget
 	`, schema)
-	_, err := r.db.Pool().Exec(ctx, query, amount, time.Now(), id)
-	return err
+	result, err := r.db.Pool().Exec(ctx, query, amount, time.Now(), id)
+	if err != nil {
+		return err
+	}
+	if result.RowsAffected() == 0 {
+		return fmt.Errorf("reward budget exhausted or not found")
+	}
+	return nil
 }
 
 // CreateRecord creates a new watch reward record

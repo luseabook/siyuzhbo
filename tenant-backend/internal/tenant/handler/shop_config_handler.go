@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 
 	"live-commerce-tenant/internal/tenant/service"
 	"live-commerce-tenant/pkg/middleware"
@@ -22,6 +23,28 @@ func NewShopConfigHandler(svc *service.ShopConfigService) *ShopConfigHandler {
 	return &ShopConfigHandler{service: svc}
 }
 
+func sanitizePublicSettings(raw json.RawMessage) json.RawMessage {
+	if len(raw) == 0 {
+		return json.RawMessage("{}")
+	}
+
+	settings := map[string]interface{}{}
+	if err := json.Unmarshal(raw, &settings); err != nil {
+		return json.RawMessage("{}")
+	}
+
+	delete(settings, "articles")
+	delete(settings, "article_categories")
+	delete(settings, "user_agreement")
+	delete(settings, "privacy_policy")
+
+	filtered, err := json.Marshal(settings)
+	if err != nil {
+		return json.RawMessage("{}")
+	}
+	return filtered
+}
+
 // GetConfig returns the shop configuration
 // GET /api/v1/operator/shop/config or GET /api/v1/public/shop/config
 func (h *ShopConfigHandler) GetConfig(c echo.Context) error {
@@ -33,6 +56,10 @@ func (h *ShopConfigHandler) GetConfig(c echo.Context) error {
 			"code":    1,
 			"message": "failed to get shop config: " + err.Error(),
 		})
+	}
+
+	if strings.Contains(c.Request().URL.Path, "/public/") {
+		config.Settings = sanitizePublicSettings(config.Settings)
 	}
 
 	return c.JSON(http.StatusOK, map[string]interface{}{
@@ -91,6 +118,88 @@ func (h *ShopConfigHandler) UpdateConfig(c echo.Context) error {
 	return c.JSON(http.StatusOK, map[string]interface{}{
 		"code":    0,
 		"message": "保存成功",
+	})
+}
+
+// GetAgreementConfig returns agreement configuration
+// GET /api/v1/operator/agreement/config
+func (h *ShopConfigHandler) GetAgreementConfig(c echo.Context) error {
+	tenantSchema := middleware.GetSchema(c)
+
+	config, err := h.service.GetConfig(c.Request().Context(), tenantSchema)
+	if err != nil {
+		return c.JSON(http.StatusInternalServerError, map[string]interface{}{
+			"code":    1,
+			"message": "failed to get agreement config: " + err.Error(),
+		})
+	}
+
+	settings := map[string]interface{}{}
+	if len(config.Settings) > 0 {
+		_ = json.Unmarshal(config.Settings, &settings)
+	}
+
+	return c.JSON(http.StatusOK, map[string]interface{}{
+		"config": map[string]interface{}{
+			"user_agreement": settings["user_agreement"],
+			"privacy_policy": settings["privacy_policy"],
+		},
+	})
+}
+
+// UpdateAgreementConfig updates agreement configuration
+// PUT /api/v1/operator/agreement/config
+func (h *ShopConfigHandler) UpdateAgreementConfig(c echo.Context) error {
+	tenantSchema := middleware.GetSchema(c)
+
+	var req struct {
+		UserAgreement string `json:"user_agreement"`
+		PrivacyPolicy string `json:"privacy_policy"`
+	}
+	if err := c.Bind(&req); err != nil {
+		return c.JSON(http.StatusBadRequest, map[string]interface{}{
+			"code":    1,
+			"message": "invalid request: " + err.Error(),
+		})
+	}
+
+	config, err := h.service.GetConfig(c.Request().Context(), tenantSchema)
+	if err != nil {
+		return c.JSON(http.StatusInternalServerError, map[string]interface{}{
+			"code":    1,
+			"message": "failed to load shop config: " + err.Error(),
+		})
+	}
+
+	settings := map[string]interface{}{}
+	if len(config.Settings) > 0 {
+		_ = json.Unmarshal(config.Settings, &settings)
+	}
+	settings["user_agreement"] = req.UserAgreement
+	settings["privacy_policy"] = req.PrivacyPolicy
+
+	settingsBytes, err := json.Marshal(settings)
+	if err != nil {
+		return c.JSON(http.StatusInternalServerError, map[string]interface{}{
+			"code":    1,
+			"message": "failed to encode agreement config: " + err.Error(),
+		})
+	}
+
+	config.Settings = settingsBytes
+	if err := h.service.UpdateConfig(c.Request().Context(), tenantSchema, config); err != nil {
+		return c.JSON(http.StatusInternalServerError, map[string]interface{}{
+			"code":    1,
+			"message": "failed to update agreement config: " + err.Error(),
+		})
+	}
+
+	return c.JSON(http.StatusOK, map[string]interface{}{
+		"message": "保存成功",
+		"config": map[string]interface{}{
+			"user_agreement": req.UserAgreement,
+			"privacy_policy": req.PrivacyPolicy,
+		},
 	})
 }
 

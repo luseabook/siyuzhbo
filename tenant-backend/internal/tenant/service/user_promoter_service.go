@@ -27,13 +27,13 @@ type PromoterInfo struct {
 
 // CommissionRecord represents a commission record
 type CommissionRecord struct {
-	ID         string          `json:"id"`
-	OrderNo    string          `json:"orderNo"`
-	Amount     decimal.Decimal `json:"amount"`
-	Status     string          `json:"status"` // pending, settled, withdrawn, rollback
-	Level      int             `json:"level"`  // 1 or 2
-	CreatedAt  time.Time       `json:"createdAt"`
-	SettledAt  *time.Time      `json:"settledAt"`
+	ID        string          `json:"id"`
+	OrderNo   string          `json:"orderNo"`
+	Amount    decimal.Decimal `json:"amount"`
+	Status    string          `json:"status"` // pending, settled, withdrawn, rollback
+	Level     int             `json:"level"`  // 1 or 2
+	CreatedAt time.Time       `json:"createdAt"`
+	SettledAt *time.Time      `json:"settledAt"`
 }
 
 // TeamMember represents a team member
@@ -68,7 +68,7 @@ func NewUserPromoterService(db *database.PostgresPool, log *logger.Logger) *User
 // GetPromoterInfo returns promoter info for a user
 func (s *UserPromoterService) GetPromoterInfo(ctx context.Context, userID string) (*PromoterInfo, error) {
 	schema := ctx.Value("tenant_schema").(string)
-	
+
 	// 从 members 表查询推广员信息
 	// is_promoter: 0=未申请, 1=已通过, 2=待审核, 3=已拒绝
 	query := fmt.Sprintf(`
@@ -122,7 +122,7 @@ func (s *UserPromoterService) GetPromoterInfo(ctx context.Context, userID string
 // GetUserBasicInfo returns basic user info for promoter application form
 func (s *UserPromoterService) GetUserBasicInfo(ctx context.Context, userID string) (map[string]interface{}, error) {
 	schema := ctx.Value("tenant_schema").(string)
-	
+
 	query := fmt.Sprintf(`
 		SELECT COALESCE(nickname, ''), COALESCE(avatar, ''), COALESCE(phone, ''), COALESCE(is_promoter, 0)
 		FROM %s.members WHERE id = $1
@@ -140,11 +140,11 @@ func (s *UserPromoterService) GetUserBasicInfo(ctx context.Context, userID strin
 	status := statusMap[isPromoter]
 
 	return map[string]interface{}{
-		"nickname":   nickname,
-		"avatar":     avatar,
-		"phone":      phone,
+		"nickname":    nickname,
+		"avatar":      avatar,
+		"phone":       phone,
 		"is_promoter": isPromoter,
-		"status":     status,
+		"status":      status,
 	}, nil
 }
 
@@ -152,7 +152,7 @@ func (s *UserPromoterService) GetUserBasicInfo(ctx context.Context, userID strin
 // 使用 user_brokerages 表获取佣金记录
 func (s *UserPromoterService) GetCommissionList(ctx context.Context, userID, status string, page, pageSize int) ([]*CommissionRecord, int, error) {
 	schema := ctx.Value("tenant_schema").(string)
-	
+
 	if page < 1 {
 		page = 1
 	}
@@ -174,7 +174,7 @@ func (s *UserPromoterService) GetCommissionList(ctx context.Context, userID, sta
 	where := "WHERE ub.uid = $1 AND ub.pm = 1" // pm=1 表示收入
 	args := []interface{}{userID}
 	argIndex := 2
-	
+
 	if status == "pending" {
 		// 冻结中：frozen_time > 0 且还在冻结期内
 		where += " AND ub.frozen_time > 0 AND ub.created_at + (ub.frozen_time || ' seconds')::interval > NOW()"
@@ -234,7 +234,7 @@ func (s *UserPromoterService) GetCommissionList(ctx context.Context, userID, sta
 // 使用 members 表的 spread_uid 字段获取推广的用户
 func (s *UserPromoterService) GetTeamList(ctx context.Context, userID string, level, page, pageSize int) ([]*TeamMember, int, error) {
 	schema := ctx.Value("tenant_schema").(string)
-	
+
 	if page < 1 {
 		page = 1
 	}
@@ -253,7 +253,7 @@ func (s *UserPromoterService) GetTeamList(ctx context.Context, userID string, le
 
 	var where string
 	var args []interface{}
-	
+
 	if level == 1 {
 		// 一级团队：直接推广的用户
 		where = "WHERE m.spread_uid = $1"
@@ -276,7 +276,7 @@ func (s *UserPromoterService) GetTeamList(ctx context.Context, userID string, le
 	// 获取列表
 	query := fmt.Sprintf(`
 		SELECT m.id, COALESCE(m.nickname, ''), COALESCE(m.avatar, ''), m.spread_time,
-			   COALESCE((SELECT SUM(pay_amount) FROM %s.orders WHERE member_id = m.id AND status IN ('paid', 'completed', 'shipped')), 0) as contribution
+			   COALESCE((SELECT SUM(COALESCE(NULLIF(paid_amount, 0), pay_amount, 0)) FROM %s.orders WHERE member_id = m.id AND status IN ('paid', 'completed', 'shipped')), 0) as contribution
 		FROM %s.members m
 		%s
 		ORDER BY m.spread_time DESC NULLS LAST
@@ -333,15 +333,15 @@ func (s *UserPromoterService) ApplyWithdraw(ctx context.Context, userID string, 
 	// Create withdraw record in user_extracts table
 	id := uuid.New().String()
 	now := time.Now()
-	
+
 	// 获取用户信息
 	var realName, phone string
 	userQuery := fmt.Sprintf(`SELECT COALESCE(nickname, ''), COALESCE(phone, '') FROM %s.members WHERE id = $1`, schema)
 	s.db.Pool().QueryRow(ctx, userQuery, userID).Scan(&realName, &phone)
-	
+
 	// 获取当前余额
 	balance := info.AvailableCommission.Sub(amount)
-	
+
 	insertQuery := fmt.Sprintf(`
 		INSERT INTO %s.user_extracts (id, uid, real_name, extract_type, extract_price, balance, status, created_at)
 		VALUES ($1, $2, $3, 'weixin', $4, $5, 0, $6)
@@ -363,7 +363,7 @@ func (s *UserPromoterService) ApplyWithdraw(ctx context.Context, userID string, 
 // 使用 user_extracts 表获取提现记录
 func (s *UserPromoterService) GetWithdrawRecords(ctx context.Context, userID string, page, pageSize int) ([]*WithdrawRecord, int, error) {
 	schema := ctx.Value("tenant_schema").(string)
-	
+
 	if page < 1 {
 		page = 1
 	}
@@ -386,7 +386,7 @@ func (s *UserPromoterService) GetWithdrawRecords(ctx context.Context, userID str
 	s.db.Pool().QueryRow(ctx, countQuery, userID).Scan(&total)
 
 	// 获取列表 - user_extracts 表结构:
-	// id, uid, real_name, extract_type, bank_code, bank_address, alipay_code, 
+	// id, uid, real_name, extract_type, bank_code, bank_address, alipay_code,
 	// extract_price, mark, balance, fail_msg, fail_time, status, wechat, created_at
 	// status: -1=未通过, 0=审核中, 1=已提现
 	query := fmt.Sprintf(`
@@ -432,7 +432,6 @@ func (s *UserPromoterService) GetWithdrawRecords(ctx context.Context, userID str
 	return records, total, nil
 }
 
-
 // ApplyPromoter applies to become a promoter
 func (s *UserPromoterService) ApplyPromoter(ctx context.Context, userID, name, phone, inviteCode string) (map[string]interface{}, error) {
 	schema := ctx.Value("tenant_schema").(string)
@@ -445,7 +444,7 @@ func (s *UserPromoterService) ApplyPromoter(ctx context.Context, userID, name, p
 	if err != nil {
 		return nil, fmt.Errorf("用户不存在")
 	}
-	
+
 	if isPromoter == 1 {
 		return nil, fmt.Errorf("您已经是推广员")
 	}
@@ -498,7 +497,7 @@ func (s *UserPromoterService) ApplyPromoter(ctx context.Context, userID, name, p
 // GenerateInviteCode generates a unique invite code for a promoter
 func (s *UserPromoterService) GenerateInviteCode(ctx context.Context, userID string) (string, error) {
 	schema := ctx.Value("tenant_schema").(string)
-	
+
 	// 检查是否已有邀请码
 	checkQuery := fmt.Sprintf(`SELECT COALESCE(invite_code, '') FROM %s.members WHERE id = $1`, schema)
 	var existingCode string
@@ -509,7 +508,7 @@ func (s *UserPromoterService) GenerateInviteCode(ctx context.Context, userID str
 
 	// 生成6位邀请码
 	code := s.generateUniqueCode(ctx, schema)
-	
+
 	// 保存邀请码
 	updateQuery := fmt.Sprintf(`UPDATE %s.members SET invite_code = $1, updated_at = $2 WHERE id = $3`, schema)
 	_, err := s.db.Pool().Exec(ctx, updateQuery, code, time.Now(), userID)
@@ -523,13 +522,13 @@ func (s *UserPromoterService) GenerateInviteCode(ctx context.Context, userID str
 // generateUniqueCode generates a unique 6-character invite code
 func (s *UserPromoterService) generateUniqueCode(ctx context.Context, schema string) string {
 	const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789" // 排除容易混淆的字符
-	for i := 0; i < 10; i++ { // 最多尝试10次
+	for i := 0; i < 10; i++ {                        // 最多尝试10次
 		code := ""
 		for j := 0; j < 6; j++ {
 			code += string(chars[time.Now().UnixNano()%int64(len(chars))])
 			time.Sleep(time.Nanosecond)
 		}
-		
+
 		// 检查是否已存在
 		checkQuery := fmt.Sprintf(`SELECT COUNT(*) FROM %s.members WHERE invite_code = $1`, schema)
 		var count int
