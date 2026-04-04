@@ -1,4 +1,4 @@
-﻿package repository
+package repository
 
 import (
 	"context"
@@ -727,7 +727,7 @@ func (r *LiveScreenRepository) ListScreenProducts(ctx context.Context, tenantID,
 			   COALESCE(rp.live_price, p.price) as live_price,
 			   COALESCE(p.stock, 0) as stock, rp.sales_count,
 			   COALESCE(SUM(oi.total_amount), 0) as sales_amount,
-			   rp.sort_order, rp.is_online, rp.is_sold_out, rp.is_explaining,
+			   rp.sort, rp.is_online, rp.is_sold_out, rp.is_explaining,
 			   rp.created_at
 		FROM %s.room_products rp
 		LEFT JOIN %s.products p ON rp.product_id = p.id
@@ -735,9 +735,9 @@ func (r *LiveScreenRepository) ListScreenProducts(ctx context.Context, tenantID,
 		LEFT JOIN %s.orders o ON oi.order_id = o.id AND o.room_id = $1 AND o.status != 'cancelled'
 		%s
 		GROUP BY rp.id, rp.product_id, p.name, p.main_image, p.price, p.stock, 
-				 rp.live_price, rp.sales_count, rp.sort_order, rp.is_online, 
+				 rp.live_price, rp.sales_count, rp.sort, rp.is_online, 
 				 rp.is_sold_out, rp.is_explaining, rp.created_at
-		ORDER BY rp.sort_order ASC, rp.created_at DESC
+		ORDER BY rp.sort ASC, rp.created_at DESC
 		LIMIT $%d OFFSET $%d
 	`, schema, schema, schema, schema, whereClause, argIndex, argIndex+1)
 
@@ -817,7 +817,7 @@ func (r *LiveScreenRepository) GetScreenProductDetail(ctx context.Context, tenan
 			   COALESCE(rp.live_price, p.price) as live_price,
 			   COALESCE(p.stock, 0) as stock, rp.sales_count,
 			   COALESCE(SUM(oi.total_amount), 0) as sales_amount,
-			   rp.sort_order, rp.is_online, rp.is_sold_out, rp.is_explaining,
+			   rp.sort, rp.is_online, rp.is_sold_out, rp.is_explaining,
 			   p.description
 		FROM %s.room_products rp
 		LEFT JOIN %s.products p ON rp.product_id = p.id
@@ -825,7 +825,7 @@ func (r *LiveScreenRepository) GetScreenProductDetail(ctx context.Context, tenan
 		LEFT JOIN %s.orders o ON oi.order_id = o.id AND o.room_id = $1 AND o.status != 'cancelled'
 		WHERE rp.room_id = $1 AND rp.product_id = $2
 		GROUP BY rp.id, rp.product_id, p.name, p.main_image, p.images, p.price, p.stock,
-				 rp.live_price, rp.sales_count, rp.sort_order, rp.is_online,
+				 rp.live_price, rp.sales_count, rp.sort, rp.is_online,
 				 rp.is_sold_out, rp.is_explaining, p.description
 	`, schema, schema, schema, schema)
 
