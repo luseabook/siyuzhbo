@@ -1,5 +1,31 @@
 // store/user.js - 用户状态管理
 
+// base64 解码（小程序兼容，替代 atob）
+function base64Decode(str) {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/='
+  let output = ''
+  let i = 0
+  str = str.replace(/[^A-Za-z0-9+/=]/g, '')
+  while (i < str.length) {
+    const a = chars.indexOf(str.charAt(i++))
+    const b = chars.indexOf(str.charAt(i++))
+    const c = chars.indexOf(str.charAt(i++))
+    const d = chars.indexOf(str.charAt(i++))
+    const n1 = (a << 2) | (b >> 4)
+    const n2 = ((b & 15) << 4) | (c >> 2)
+    const n3 = ((c & 3) << 6) | d
+    output += String.fromCharCode(n1)
+    if (c !== 64) output += String.fromCharCode(n2)
+    if (d !== 64) output += String.fromCharCode(n3)
+  }
+  // 处理 UTF-8 多字节字符
+  try {
+    return decodeURIComponent(escape(output))
+  } catch (e) {
+    return output
+  }
+}
+
 // 简化版用户 store，不依赖 mobx
 const userStore = {
   // 状态
@@ -69,7 +95,7 @@ const userStore = {
       const parts = this.token.split('.')
       if (parts.length !== 3) return false
       
-      const payload = JSON.parse(atob(parts[1]))
+      const payload = JSON.parse(base64Decode(parts[1]))
       const exp = payload.exp
       
       if (!exp) return true
@@ -89,7 +115,7 @@ const userStore = {
       const parts = this.token.split('.')
       if (parts.length !== 3) return false
       
-      const payload = JSON.parse(atob(parts[1]))
+      const payload = JSON.parse(base64Decode(parts[1]))
       const exp = payload.exp
       
       if (!exp) return false
@@ -106,3 +132,4 @@ const userStore = {
 }
 
 module.exports = { userStore }
+

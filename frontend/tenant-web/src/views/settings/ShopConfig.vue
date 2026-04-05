@@ -214,96 +214,14 @@
           </el-form>
         </el-tab-pane>
 
-        <!-- 小程序/公众号 Tab -->
-        <el-tab-pane label="小程序/公众号" name="wechat">
+        <!-- 分享配置 Tab -->
+        <el-tab-pane label="分享配置" name="share">
           <el-form 
-            ref="wechatFormRef"
             :model="form" 
-            :rules="wechatRules"
             label-width="140px" 
             class="config-form"
           >
-            <el-divider content-position="left">微信小程序配置</el-divider>
-            
-            <el-alert 
-              type="info" 
-              :closable="false" 
-              style="margin-bottom: 20px"
-            >
-              <template #title>
-                配置说明：请在 <a href="https://mp.weixin.qq.com" target="_blank">微信公众平台</a> 获取小程序的 AppID 和 AppSecret
-              </template>
-            </el-alert>
-
-            <el-form-item label="小程序 AppID" prop="mini_app_id">
-              <el-input 
-                v-model="form.mini_app_id" 
-                placeholder="请输入微信小程序 AppID"
-                maxlength="50"
-              />
-              <div class="form-tip">在微信公众平台 - 开发管理 - 开发设置中获取</div>
-            </el-form-item>
-
-            <el-form-item label="小程序 AppSecret" prop="mini_app_secret">
-              <el-input 
-                v-model="form.mini_app_secret" 
-                type="password"
-                show-password
-                :placeholder="miniSecretConfigured ? '已配置，留空则不修改' : '请输入微信小程序 AppSecret'"
-                maxlength="100"
-              />
-              <div class="form-tip">
-                <span v-if="miniSecretConfigured" class="configured-tip">✓ 已配置</span>
-                <span v-else>AppSecret 需要妥善保管，不要泄露</span>
-              </div>
-            </el-form-item>
-
-            <el-form-item label="配置验证">
-              <el-button 
-                type="primary" 
-                plain 
-                @click="testMiniProgramConfig" 
-                :loading="testingMiniProgram"
-              >
-                测试连接
-              </el-button>
-              <div class="form-tip">验证小程序 AppID 和 AppSecret 是否正确配置</div>
-            </el-form-item>
-
-            <el-divider content-position="left">微信公众号配置（H5登录）</el-divider>
-
-            <el-alert 
-              type="info" 
-              :closable="false" 
-              style="margin-bottom: 20px"
-            >
-              <template #title>
-                如果需要在 H5 页面使用微信授权登录，请配置公众号信息
-              </template>
-            </el-alert>
-
-            <el-form-item label="公众号 AppID" prop="wechat_app_id">
-              <el-input 
-                v-model="form.wechat_app_id" 
-                placeholder="请输入微信公众号 AppID"
-                maxlength="50"
-              />
-            </el-form-item>
-
-            <el-form-item label="公众号 AppSecret" prop="wechat_app_secret">
-              <el-input 
-                v-model="form.wechat_app_secret" 
-                type="password"
-                show-password
-                :placeholder="wechatSecretConfigured ? '已配置，留空则不修改' : '请输入微信公众号 AppSecret'"
-                maxlength="100"
-              />
-              <div class="form-tip">
-                <span v-if="wechatSecretConfigured" class="configured-tip">✓ 已配置</span>
-              </div>
-            </el-form-item>
-
-            <el-divider content-position="left">分享配置</el-divider>
+            <el-divider content-position="left">分享配置（适用于小程序和H5）</el-divider>
 
             <el-form-item label="默认分享标题">
               <el-input 
@@ -431,11 +349,7 @@ interface ShopConfigForm {
   business_hours: string
   service_phone: string
   wechat_qrcode: string
-  // 小程序/公众号
-  mini_app_id: string
-  mini_app_secret: string
-  wechat_app_id: string
-  wechat_app_secret: string
+  // 分享设置
   share_title: string
   share_desc: string
   share_image: string
@@ -452,12 +366,8 @@ const showShareImagePicker = ref(false)
 const editingBannerIndex = ref(-1)
 
 const basicFormRef = ref<FormInstance>()
-const wechatFormRef = ref<FormInstance>()
 const loading = ref(false)
 const saving = ref(false)
-const miniSecretConfigured = ref(false)
-const wechatSecretConfigured = ref(false)
-const testingMiniProgram = ref(false)
 
 const form = reactive<ShopConfigForm>({
   name: '',
@@ -473,10 +383,6 @@ const form = reactive<ShopConfigForm>({
   business_hours: '',
   service_phone: '',
   wechat_qrcode: '',
-  mini_app_id: '',
-  mini_app_secret: '',
-  wechat_app_id: '',
-  wechat_app_secret: '',
   share_title: '',
   share_desc: '',
   share_image: '',
@@ -488,15 +394,6 @@ const rules: FormRules = {
   name: [
     { required: true, message: '请输入店铺名称', trigger: 'blur' },
     { min: 2, max: 50, message: '店铺名称长度为2-50个字符', trigger: 'blur' }
-  ]
-}
-
-const wechatRules: FormRules = {
-  mini_app_id: [
-    { pattern: /^wx[a-z0-9]{16}$/i, message: 'AppID 格式不正确', trigger: 'blur' }
-  ],
-  wechat_app_id: [
-    { pattern: /^wx[a-z0-9]{16}$/i, message: 'AppID 格式不正确', trigger: 'blur' }
   ]
 }
 
@@ -567,18 +464,10 @@ async function loadConfig() {
       form.address = data.contact_address || ''
       form.business_hours = data.business_hours || ''
       
-      // 小程序/公众号
-      form.mini_app_id = data.mini_app_id || ''
-      form.mini_app_secret = ''
-      form.wechat_app_id = data.wechat_app_id || ''
-      form.wechat_app_secret = ''
+      // 分享配置
       form.share_title = data.share_title || ''
       form.share_desc = data.share_desc || ''
       form.share_image = data.share_image || ''
-      
-      // 检查密钥是否已配置
-      miniSecretConfigured.value = data.mini_app_secret === '******'
-      wechatSecretConfigured.value = data.wechat_app_secret === '******'
       
       // 从 settings 中读取扩展字段
       const settings = data.settings || {}
@@ -614,17 +503,6 @@ async function handleSave() {
     }
   }
 
-  // 验证小程序配置表单
-  if (wechatFormRef.value) {
-    try {
-      await wechatFormRef.value.validate()
-    } catch {
-      activeTab.value = 'wechat'
-      ElMessage.warning('请检查小程序配置填写是否正确')
-      return
-    }
-  }
-
   saving.value = true
   try {
     // 过滤掉没有图片的 banner
@@ -632,8 +510,13 @@ async function handleSave() {
     // 过滤掉空的公告
     const validNotices = form.notices.filter(n => n.trim())
     
+    // 先获取最新的完整配置，避免覆盖其他页面（如小程序配置）设置的字段
+    const existingRes = await request.get<any>('/operator/shop/config')
+    const existingData = existingRes?.data || {}
+    
     // 构建请求数据
     const data: any = {
+      ...existingData,
       shop_name: form.name,
       shop_slogan: form.slogan,
       shop_logo: form.logo,
@@ -643,14 +526,13 @@ async function handleSave() {
       contact_email: form.contact_email,
       contact_address: form.address,
       business_hours: form.business_hours,
-      // 小程序/公众号
-      mini_app_id: form.mini_app_id,
-      wechat_app_id: form.wechat_app_id,
+      // 分享配置
       share_title: form.share_title,
       share_desc: form.share_desc,
       share_image: form.share_image,
       service_qr_code: form.wechat_qrcode,
       settings: {
+        ...(existingData.settings || {}),
         banners: validBanners,
         contact_name: form.contact_name,
         service_phone: form.service_phone,
@@ -660,14 +542,7 @@ async function handleSave() {
       }
     }
     
-    // 只有填写了密钥才发送
-    if (form.mini_app_secret) {
-      data.mini_app_secret = form.mini_app_secret
-    }
-    if (form.wechat_app_secret) {
-      data.wechat_app_secret = form.wechat_app_secret
-    }
-    
+    // 发送请求保存配置
     await request.put('/operator/shop/config', data)
     ElMessage.success('配置保存成功')
     
@@ -691,23 +566,6 @@ async function handleSave() {
     ElMessage.error(error.message || '保存失败')
   } finally {
     saving.value = false
-  }
-}
-
-async function testMiniProgramConfig() {
-  testingMiniProgram.value = true
-  try {
-    const res = await request.post<any>('/operator/shop/miniprogram/test')
-    if (res.success) {
-      ElMessage.success(res.message || '小程序配置验证成功')
-    } else {
-      ElMessage.error(res.message || '验证失败')
-    }
-  } catch (error: any) {
-    console.error('Test mini program config failed:', error)
-    ElMessage.error(error.message || '测试失败')
-  } finally {
-    testingMiniProgram.value = false
   }
 }
 

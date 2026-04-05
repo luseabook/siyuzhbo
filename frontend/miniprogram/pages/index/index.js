@@ -7,6 +7,7 @@
 const app = getApp()
 const { get } = require('../../services/request')
 const { featureSwitchStore } = require('../../store/featureSwitch')
+const { shopStore } = require('../../store/shop')
 const { 
   createSetDataOptimizer, 
   preloadManager, 
@@ -186,9 +187,7 @@ Page({
       const res = await get('/public/diy/home', {}, { showError: false })
       const diyConfig = res.data || res
       
-      // 调试日志
-      console.log('DIY配置原始数据:', JSON.stringify(diyConfig))
-      console.log('组件数量:', diyConfig.components ? diyConfig.components.length : 0)
+
       
       // 缓存DIY配置
       preloadManager.set('diy_home', diyConfig, 10 * 60 * 1000) // 10分钟
@@ -197,11 +196,6 @@ Page({
       
       // 处理组件配置
       const components = this.processComponents(diyConfig.components || [])
-      
-      console.log('处理后组件数量:', components.length)
-      if (components.length > 0) {
-        console.log('第一个组件:', JSON.stringify(components[0]))
-      }
       
       this.setDataOptimized({
         diyConfig,
@@ -303,8 +297,6 @@ Page({
       case 'banner':
         // 转换轮播图配置: images -> list
         const bannerList = config.images || config.list || []
-        console.log('[DIY] Banner raw config:', JSON.stringify(config))
-        console.log('[DIY] Banner list before transform:', JSON.stringify(bannerList))
         const transformedList = bannerList.map(img => {
           // 处理多种可能的数据格式
           if (typeof img === 'string') {
@@ -323,7 +315,6 @@ Page({
             title: img.title || ''
           }
         })
-        console.log('[DIY] Banner list after transform:', JSON.stringify(transformedList))
         return {
           ...config,
           list: transformedList,
@@ -693,10 +684,10 @@ Page({
     const { item } = e.detail || {}
     if (item && item.id) {
       // 跳转到优惠券详情或领取
-      wx.navigateTo({ url: `/packageMarketing/pages/coupon/detail?id=${item.id}` })
+      wx.navigateTo({ url: `/packageUser/pages/coupon/index?id=${item.id}` })
     } else {
       // 跳转到优惠券列表
-      wx.navigateTo({ url: '/packageMarketing/pages/coupon/list' })
+      wx.navigateTo({ url: '/packageUser/pages/coupon/index' })
     }
   },
 
@@ -708,7 +699,7 @@ Page({
     if (item && item.id) {
       wx.navigateTo({ url: `/packageGoods/pages/detail/index?id=${item.id}&type=seckill` })
     } else {
-      wx.navigateTo({ url: '/packageMarketing/pages/seckill/list' })
+      wx.navigateTo({ url: '/packageGoods/pages/list/index?type=seckill' })
     }
   },
 
@@ -720,7 +711,7 @@ Page({
     if (item && item.id) {
       wx.navigateTo({ url: `/packageGoods/pages/detail/index?id=${item.id}&type=combination` })
     } else {
-      wx.navigateTo({ url: '/packageMarketing/pages/combination/list' })
+      wx.navigateTo({ url: '/packageGoods/pages/list/index?type=combination' })
     }
   },
 
@@ -762,7 +753,7 @@ Page({
   onShareAppMessage() {
     const promoterId = app.globalData.promoterId || ''
     return {
-      title: '欢迎来到直播商城',
+      title: (shopStore.config && shopStore.config.shop_name) || '欢迎来到直播商城',
       path: '/pages/index/index' + (promoterId ? '?spread_id=' + promoterId : ''),
       imageUrl: (this.data.diyConfig && this.data.diyConfig.shareImage) || ''
     }
@@ -774,7 +765,7 @@ Page({
   onShareTimeline() {
     const promoterId = app.globalData.promoterId || ''
     return {
-      title: '欢迎来到直播商城',
+      title: (shopStore.config && shopStore.config.shop_name) || '欢迎来到直播商城',
       query: promoterId ? 'spread_id=' + promoterId : '',
       imageUrl: (this.data.diyConfig && this.data.diyConfig.shareImage) || ''
     }

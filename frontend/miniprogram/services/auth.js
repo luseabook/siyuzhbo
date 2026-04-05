@@ -31,7 +31,8 @@ async function wxLogin() {
   const loginRes = await getWxLoginCode()
   
   const res = await post(apiConfig.paths.auth.login, {
-    code: loginRes.code
+    code: loginRes.code,
+    source: 'miniprogram'
   })
   
   const data = res.data || res

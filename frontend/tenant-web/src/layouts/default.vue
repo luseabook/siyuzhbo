@@ -151,6 +151,10 @@
               <span>系统管理</span>
             </template>
             <el-menu-item index="/settings/shop">店铺设置</el-menu-item>
+            <el-menu-item index="/settings/miniprogram">
+              <el-icon><Iphone /></el-icon>
+              小程序配置
+            </el-menu-item>
             <el-menu-item index="/settings/payment">支付配置</el-menu-item>
             <el-menu-item index="/settings/feature-switch">功能开关</el-menu-item>
             <el-menu-item index="/settings/operator">操作员管理</el-menu-item>
@@ -223,7 +227,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/store/user'
 import { authApi } from '@/api/auth'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
-import { SwitchButton, UserFilled, Key, Brush, Present, Warning } from '@element-plus/icons-vue'
+import { SwitchButton, UserFilled, Key, Brush, Present, Warning, Iphone } from '@element-plus/icons-vue'
 import { useComplaintStore } from '@/store/complaint'
 import { NotificationIcon } from '@/components/complaint'
 import { onMounted } from 'vue'
@@ -318,6 +322,7 @@ const pageTitle = computed(() => {
     '/statistic/sales': '销售统计',
     '/statistic/user': '用户统计',
     '/settings/shop': '店铺设置',
+    '/settings/miniprogram': '小程序配置',
     '/settings/payment': '支付配置',
     '/settings/feature-switch': '功能开关',
     '/settings/operator': '操作员管理',

@@ -1,0 +1,9 @@
+<view class="webview-page">
+  <custom-loading wx:if="{{loading}}" text="页面加载中..." />
+  <web-view
+    wx:if="{{url}}"
+    src="{{url}}"
+    bindload="onWebviewLoad"
+    binderror="onWebviewError"
+  />
+</view>

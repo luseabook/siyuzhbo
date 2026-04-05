@@ -208,7 +208,7 @@ function handleError(error, options = {}) {
   const statusCode = error.statusCode
   
   if (statusCode === 401) {
-    handleUnauthorized()
+    // 401 已在 request 函数中处理（带 Token 刷新重试），此处不重复触发
     return
   }
   

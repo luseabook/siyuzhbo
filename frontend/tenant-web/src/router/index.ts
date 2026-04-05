@@ -96,6 +96,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'marketing/combination', name: 'CombinationList', component: () => import('@/views/marketing/CombinationList.vue'), meta: { title: '拼团活动管理' } },
       // 系统设置
       { path: 'settings/shop', name: 'ShopSettings', component: () => import('@/views/settings/ShopConfig.vue'), meta: { title: '店铺设置', icon: 'Setting' } },
+      { path: 'settings/miniprogram', name: 'MiniProgramConfig', component: () => import('@/views/settings/MiniProgramConfig.vue'), meta: { title: '小程序配置', icon: 'Iphone' } },
       { path: 'settings/payment', name: 'PaymentSettings', component: () => import('@/views/settings/PaymentConfig.vue'), meta: { title: '支付配置' } },
       { path: 'settings/feature-switch', name: 'FeatureSwitchConfig', component: () => import('@/views/settings/featureSwitch.vue'), meta: { title: '功能开关配置' } },
       { path: 'settings/operator', name: 'OperatorList', component: () => import('@/views/settings/operator-list.vue'), meta: { title: '操作员管理' } },

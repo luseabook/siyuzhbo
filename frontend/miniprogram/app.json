@@ -4,7 +4,8 @@
     "pages/category/index",
     "pages/cart/index",
     "pages/user/index",
-    "pages/login/index"
+    "pages/login/index",
+    "pages/webview/index"
   ],
   "subpackages": [
     {
