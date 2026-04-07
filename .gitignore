@@ -29,11 +29,17 @@ logs/
 .env
 .env.local
 .env.*.local
+frontend/h5-web/.env.development
+frontend/h5-web/.env.production
+!frontend/h5-web/.env.example
 
 # Go
 *.test
 *.out
 coverage.txt
+**/admin-server
+**/tenant-server
+**/tenant-linux*
 
 # Vue/Vite
 *.local
@@ -45,10 +51,17 @@ unpackage/
 tmp/
 temp/
 .cache/
+__pycache__/
+*.pyc
+/test.png
+/tenant_*.sql
 
 # Config files with credentials
 **/config/config.yaml
 deploy/k8s/secrets.yaml
+weipay/
+*.pem
+*.p12
 
 # Local tool / AI agent state (not for repo)
 .claude/
