@@ -46,6 +46,7 @@
         <draggable
           v-model="components"
           item-key="id"
+          :group="{ name: 'diy-components', pull: true, put: true }"
           handle=".drag-handle"
           ghost-class="ghost"
           chosen-class="chosen"
@@ -200,11 +201,20 @@ const previewComponents: Record<string, any> = {
   liveEntry: defineAsyncComponent(() => import('./preview/LivePreview.vue')),
   // 媒体组件
   video: defineAsyncComponent(() => import('./preview/VideoPreview.vue')),
+  // 商品组件
+  ranking: defineAsyncComponent(() => import('./preview/RankingPreview.vue')),
   // 布局组件
   magicCube: defineAsyncComponent(() => import('./preview/MagicCubePreview.vue')),
   navMenu: defineAsyncComponent(() => import('./preview/NavMenuPreview.vue')),
+  tabNav: defineAsyncComponent(() => import('./preview/TabNavPreview.vue')),
+  hotspot: defineAsyncComponent(() => import('./preview/HotspotPreview.vue')),
   divider: defineAsyncComponent(() => import('./preview/DividerPreview.vue')),
-  blank: defineAsyncComponent(() => import('./preview/BlankPreview.vue'))
+  blank: defineAsyncComponent(() => import('./preview/BlankPreview.vue')),
+  // 互动组件
+  signIn: defineAsyncComponent(() => import('./preview/SignInPreview.vue')),
+  newsRoll: defineAsyncComponent(() => import('./preview/NewsRollPreview.vue')),
+  userInfo: defineAsyncComponent(() => import('./preview/UserInfoPreview.vue')),
+  floatService: defineAsyncComponent(() => import('./preview/FloatServicePreview.vue'))
 }
 
 // 底部导航图标映射

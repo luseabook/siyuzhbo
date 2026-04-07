@@ -62,11 +62,20 @@ const propertyEditors: Record<string, any> = {
   liveEntry: defineAsyncComponent(() => import('./props/LiveProps.vue')),
   // 媒体组件
   video: defineAsyncComponent(() => import('./props/VideoProps.vue')),
+  // 商品组件
+  ranking: defineAsyncComponent(() => import('./props/RankingProps.vue')),
   // 布局组件
   magicCube: defineAsyncComponent(() => import('./props/MagicCubeProps.vue')),
   navMenu: defineAsyncComponent(() => import('./props/NavMenuProps.vue')),
+  tabNav: defineAsyncComponent(() => import('./props/TabNavProps.vue')),
+  hotspot: defineAsyncComponent(() => import('./props/HotspotProps.vue')),
   divider: defineAsyncComponent(() => import('./props/DividerProps.vue')),
-  blank: defineAsyncComponent(() => import('./props/BlankProps.vue'))
+  blank: defineAsyncComponent(() => import('./props/BlankProps.vue')),
+  // 互动组件
+  signIn: defineAsyncComponent(() => import('./props/SignInProps.vue')),
+  newsRoll: defineAsyncComponent(() => import('./props/NewsRollProps.vue')),
+  userInfo: defineAsyncComponent(() => import('./props/UserInfoProps.vue')),
+  floatService: defineAsyncComponent(() => import('./props/FloatServiceProps.vue'))
 }
 
 const props = defineProps<{

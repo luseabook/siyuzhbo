@@ -227,4 +227,150 @@ func migrateSchema(db *sql.DB, schema string) {
 	db.Exec(`CREATE INDEX IF NOT EXISTS idx_groupon_members_group_id ON groupon_members(group_id)`)
 	
 	fmt.Println("✓ Indexes created")
+
+	// ===== P0 模块迁移 =====
+
+	// 操作日志表
+	_, err = db.Exec(`
+		CREATE TABLE IF NOT EXISTS admin_operation_logs (
+			id BIGSERIAL PRIMARY KEY,
+			operator_id VARCHAR(100) NOT NULL,
+			operator_name VARCHAR(100) NOT NULL DEFAULT '',
+			action VARCHAR(50) NOT NULL,
+			module VARCHAR(50) NOT NULL,
+			target_id VARCHAR(100) DEFAULT '',
+			target_type VARCHAR(50) DEFAULT '',
+			summary VARCHAR(500) DEFAULT '',
+			detail JSONB DEFAULT '{}',
+			ip VARCHAR(50) DEFAULT '',
+			user_agent TEXT DEFAULT '',
+			created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+		)
+	`)
+	if err != nil {
+		log.Printf("Failed to create admin_operation_logs: %v", err)
+	} else {
+		fmt.Println("✓ admin_operation_logs table ready")
+	}
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_op_logs_operator ON admin_operation_logs(operator_id)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_op_logs_module ON admin_operation_logs(module)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_op_logs_action ON admin_operation_logs(action)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_op_logs_created ON admin_operation_logs(created_at DESC)`)
+
+	// 促销活动表
+	_, err = db.Exec(`
+		CREATE TABLE IF NOT EXISTS promotions (
+			id VARCHAR(36) NOT NULL PRIMARY KEY,
+			name VARCHAR(200) NOT NULL,
+			type VARCHAR(30) NOT NULL,
+			rules JSONB NOT NULL DEFAULT '[]',
+			scope VARCHAR(20) DEFAULT 'all',
+			scope_ids TEXT[] DEFAULT '{}',
+			status VARCHAR(20) DEFAULT 'draft',
+			start_time TIMESTAMP WITH TIME ZONE,
+			end_time TIMESTAMP WITH TIME ZONE,
+			priority INT DEFAULT 0,
+			stackable BOOLEAN DEFAULT false,
+			created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+			updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+		)
+	`)
+	if err != nil {
+		log.Printf("Failed to create promotions: %v", err)
+	} else {
+		fmt.Println("✓ promotions table ready")
+	}
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_promotions_status ON promotions(status, start_time, end_time)`)
+
+	// 促销参与记录
+	_, err = db.Exec(`
+		CREATE TABLE IF NOT EXISTS promotion_records (
+			id BIGSERIAL PRIMARY KEY,
+			promotion_id VARCHAR(36) NOT NULL,
+			order_id VARCHAR(36),
+			member_id VARCHAR(100),
+			discount_amount DECIMAL(10,2) DEFAULT 0,
+			created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+		)
+	`)
+	if err != nil {
+		log.Printf("Failed to create promotion_records: %v", err)
+	} else {
+		fmt.Println("✓ promotion_records table ready")
+	}
+
+	// 附件分类
+	_, err = db.Exec(`
+		CREATE TABLE IF NOT EXISTS attachment_categories (
+			id VARCHAR(36) NOT NULL PRIMARY KEY,
+			name VARCHAR(100) NOT NULL,
+			parent_id VARCHAR(36),
+			sort INT DEFAULT 0,
+			created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+		)
+	`)
+	if err != nil {
+		log.Printf("Failed to create attachment_categories: %v", err)
+	} else {
+		fmt.Println("✓ attachment_categories table ready")
+	}
+
+	// 附件
+	_, err = db.Exec(`
+		CREATE TABLE IF NOT EXISTS attachments (
+			id VARCHAR(36) NOT NULL PRIMARY KEY,
+			category_id VARCHAR(36),
+			name VARCHAR(200) NOT NULL,
+			url TEXT NOT NULL,
+			file_type VARCHAR(20) NOT NULL,
+			file_size BIGINT DEFAULT 0,
+			mime_type VARCHAR(100) DEFAULT '',
+			width INT DEFAULT 0,
+			height INT DEFAULT 0,
+			created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+		)
+	`)
+	if err != nil {
+		log.Printf("Failed to create attachments: %v", err)
+	} else {
+		fmt.Println("✓ attachments table ready")
+	}
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_attachments_category ON attachments(category_id)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_attachments_type ON attachments(file_type)`)
+
+	// 新人福利
+	_, err = db.Exec(`
+		CREATE TABLE IF NOT EXISTS newcomer_benefits (
+			id VARCHAR(36) NOT NULL PRIMARY KEY,
+			type VARCHAR(30) NOT NULL,
+			name VARCHAR(200) NOT NULL,
+			config JSONB NOT NULL DEFAULT '{}',
+			is_enabled BOOLEAN DEFAULT true,
+			valid_days INT DEFAULT 7,
+			created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+			updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+		)
+	`)
+	if err != nil {
+		log.Printf("Failed to create newcomer_benefits: %v", err)
+	} else {
+		fmt.Println("✓ newcomer_benefits table ready")
+	}
+
+	// 新人领取记录
+	_, err = db.Exec(`
+		CREATE TABLE IF NOT EXISTS newcomer_records (
+			id BIGSERIAL PRIMARY KEY,
+			member_id VARCHAR(100) NOT NULL,
+			benefit_id VARCHAR(36) NOT NULL,
+			received_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+			used_at TIMESTAMP WITH TIME ZONE
+		)
+	`)
+	if err != nil {
+		log.Printf("Failed to create newcomer_records: %v", err)
+	} else {
+		fmt.Println("✓ newcomer_records table ready")
+	}
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_newcomer_records_member ON newcomer_records(member_id)`)
 }

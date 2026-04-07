@@ -35,17 +35,31 @@
         </view>
       </view>
       
-      <!-- 顶部信息栏 -->
+      <!-- 顶部信息栏（升级版） -->
       <view class="top-bar">
         <view class="room-info" @click="showAnchorInfo">
-          <image :src="roomInfo.anchor_avatar || '/static/default-avatar.png'" class="anchor-avatar" />
+          <!-- LIVE 脉冲标签 -->
+          <view class="live-badge">
+            <view class="live-dot"></view>
+            <text class="live-text">LIVE</text>
+          </view>
+          <!-- 主播头像（动态渐变边框） -->
+          <view class="avatar-ring">
+            <image :src="roomInfo.anchor_avatar || '/static/default-avatar.png'" class="anchor-avatar" />
+          </view>
           <view class="room-text">
             <text class="room-name">{{ roomInfo.name }}</text>
-            <text class="viewer-count">👁 {{ formatNumber(roomInfo.view_count) }}人观看</text>
+            <text class="viewer-count">{{ formatNumber(roomInfo.view_count) }}人在看</text>
           </view>
-          <view class="follow-btn" v-if="!isFollowed" @click.stop="followAnchor">关注</view>
+          <view class="follow-btn" v-if="!isFollowed" @click.stop="followAnchor">+关注</view>
+          <view class="follow-btn followed" v-else>✓</view>
         </view>
         <view class="top-actions">
+          <!-- 在线用户头像列 -->
+          <view class="online-users" v-if="onlineUsers.length > 0">
+            <image v-for="(u, idx) in onlineUsers.slice(0, 3)" :key="u.id || idx" class="online-avatar" :src="u.avatar || '/static/default-avatar.png'" />
+            <text class="online-count">{{ formatNumber(roomInfo.view_count) }}</text>
+          </view>
           <view class="action-icon" @click="toggleMute">{{ isMuted ? '🔇' : '🔊' }}</view>
           <view class="close-btn" @click="closeLive">✕</view>
         </view>
@@ -71,14 +85,37 @@
       </view>
     </view>
 
-    <!-- 弹幕区域 -->
+    <!-- 弹幕区域（升级版） -->
     <scroll-view scroll-y class="danmaku-area" :scroll-top="danmakuScrollTop" :scroll-with-animation="true">
       <view class="system-message" v-if="systemMessage"><text>{{ systemMessage }}</text></view>
-      <view class="danmaku-item" v-for="(item, index) in danmakuList" :key="item.id || index" :class="{ 'is-self': item.is_self, 'is-official': item.is_official }">
-        <image v-if="item.avatar" :src="item.avatar" class="danmaku-avatar" />
-        <view class="danmaku-content-wrap">
-          <text class="danmaku-nickname" :class="{ 'is-anchor': item.is_anchor }">{{ item.nickname }}<text v-if="item.is_anchor" class="anchor-tag">主播</text></text>
-          <text class="danmaku-text">{{ item.content }}</text>
+      <view v-for="(item, index) in danmakuList" :key="item.id || index" class="danmaku-item-wrap">
+        <!-- VIP 进场横幅 -->
+        <view v-if="item.type === 'vip_enter'" class="vip-enter-banner">
+          <text class="vip-enter-text">🌟 {{ item.nickname }} 进入直播间</text>
+        </view>
+        <!-- 订单播报 -->
+        <view v-else-if="item.type === 'order'" class="order-feed">
+          <text class="order-text">🛒 {{ item.nickname }} 购买了 {{ item.product_name }}</text>
+        </view>
+        <!-- 系统消息 -->
+        <view v-else-if="item.is_official || item.type === 'system'" class="system-bubble">
+          <text class="system-text">{{ item.content }}</text>
+        </view>
+        <!-- 进场消息 -->
+        <view v-else-if="item.type === 'enter'" class="enter-message">
+          <text class="enter-text">{{ item.nickname }} 进入直播间</text>
+        </view>
+        <!-- 普通弹幕（气泡样式） -->
+        <view v-else class="danmaku-item" :class="{ 'is-self': item.is_self }">
+          <image v-if="item.avatar" :src="item.avatar" class="danmaku-avatar" />
+          <view class="danmaku-content-wrap">
+            <view class="danmaku-meta">
+              <text v-if="item.level" class="level-badge" :style="{ background: getLevelColor(item.level) }">Lv.{{ item.level }}</text>
+              <text class="danmaku-nickname" :class="{ 'is-anchor': item.is_anchor }">{{ item.nickname }}</text>
+              <text v-if="item.is_anchor" class="anchor-tag">主播</text>
+            </view>
+            <text class="danmaku-text">{{ item.content }}</text>
+          </view>
         </view>
       </view>
       <view class="new-message-tip" v-if="hasNewMessage" @click="scrollToBottom"><text>有新消息 ↓</text></view>
@@ -238,7 +275,7 @@ import { getRTCStatus, type RTCStatusResponse } from '../../api/rtc'
 // Feature switch check (Requirements 16.2: Hide live features in review mode)
 const featureSwitchStore = useFeatureSwitchStore()
 
-interface DanmakuItem { id: string; nickname: string; avatar?: string; content: string; is_self?: boolean; is_official?: boolean; is_anchor?: boolean }
+interface DanmakuItem { id: string; nickname: string; avatar?: string; content: string; is_self?: boolean; is_official?: boolean; is_anchor?: boolean; type?: 'chat' | 'enter' | 'vip_enter' | 'system' | 'order'; level?: number; product_name?: string }
 interface RoomProduct { id: string; product_id: string; product_name: string; product_image: string; product_price: number; sales_count?: number; is_explaining?: boolean; stock?: number; is_sold_out?: boolean }
 interface LiveRoomInfo { id: string; name: string; cover?: string; status: string; play_url?: string; view_count: number; like_count: number; anchor_avatar?: string; enable_playback?: boolean; features?: { enable_marquee?: boolean; enableSignIn?: boolean; enable_sign_in?: boolean }; marquee?: { content?: string; speed?: number; color?: string } }
 
@@ -263,6 +300,9 @@ const hasNewMessage = ref(false)
 const systemMessage = ref('')
 const canSendDanmaku = ref(true)
 const likeAnimations = ref<{ id: number; x: number; delay: number }[]>([])
+const onlineUsers = ref<{ id: string; avatar: string; nickname?: string }[]>([])
+const likeCombo = ref(0)
+let likeComboTimer: ReturnType<typeof setTimeout> | null = null
 const showRewardPanel = ref(false)
 const showSignInPanel = ref(false)
 const liveRewardRef = ref<InstanceType<typeof LiveReward> | null>(null)
@@ -654,6 +694,18 @@ const closeRedPacketResult = () => {
   redPacketClaimResult.value = null
 }
 
+// 等级徽章颜色
+const getLevelColor = (level: number): string => {
+  const colors: Record<number, string> = {
+    1: 'linear-gradient(135deg, #a5b4fc, #818cf8)',
+    2: 'linear-gradient(135deg, #6ee7b7, #34d399)',
+    3: 'linear-gradient(135deg, #fbbf24, #f59e0b)',
+    4: 'linear-gradient(135deg, #fb923c, #f97316)',
+    5: 'linear-gradient(135deg, #f87171, #ef4444)',
+  }
+  return colors[Math.min(level, 5)] || colors[1]
+}
+
 const addDanmaku = (item: DanmakuItem) => { danmakuList.value.push(item); if (danmakuList.value.length > 100) danmakuList.value = danmakuList.value.slice(-100); nextTick(() => { danmakuScrollTop.value = 99999 }) }
 const addSystemMessage = (content: string) => { systemMessage.value = content; setTimeout(() => { if (systemMessage.value === content) systemMessage.value = '' }, 3000) }
 const sendDanmaku = async () => {
@@ -728,15 +780,29 @@ onShareTimeline(() => { const shareParams = getShareParams(`/pages/live/room?roo
 .ended-text { color: #fff; font-size: 36rpx; display: block; margin-bottom: 30rpx; }
 .ended-btn { background: linear-gradient(135deg, #ff4d4f, #ff7875); color: #fff; padding: 20rpx 60rpx; border-radius: 40rpx; font-size: 28rpx; }
 .top-bar { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 60rpx 20rpx 20rpx; background: linear-gradient(to bottom, rgba(0, 0, 0, 0.6), transparent); z-index: 5; }
-.room-info { display: flex; align-items: center; background: rgba(0, 0, 0, 0.4); border-radius: 40rpx; padding: 8rpx 16rpx 8rpx 8rpx; }
-.anchor-avatar { width: 64rpx; height: 64rpx; border-radius: 50%; border: 2rpx solid rgba(255, 255, 255, 0.5); }
-.room-text { display: flex; flex-direction: column; margin-left: 12rpx; margin-right: 16rpx; }
-.room-name { color: #fff; font-size: 26rpx; font-weight: 500; max-width: 200rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.viewer-count { color: rgba(255, 255, 255, 0.8); font-size: 22rpx; }
-.follow-btn { background: #ff4d4f; color: #fff; font-size: 22rpx; padding: 8rpx 20rpx; border-radius: 20rpx; }
+.room-info { display: flex; align-items: center; background: rgba(0, 0, 0, 0.45); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-radius: 40rpx; padding: 8rpx 16rpx 8rpx 8rpx; }
+/* LIVE 脉冲标签 */
+.live-badge { display: flex; align-items: center; background: linear-gradient(135deg, #ff4757, #ff6348); border-radius: 8rpx; padding: 4rpx 10rpx; margin-right: 8rpx; }
+.live-dot { width: 12rpx; height: 12rpx; background: #fff; border-radius: 50%; margin-right: 6rpx; animation: livePulse 1.5s ease-in-out infinite; }
+@keyframes livePulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.7); } }
+.live-text { color: #fff; font-size: 20rpx; font-weight: bold; letter-spacing: 2rpx; }
+/* 主播头像动态渐变边框 */
+.avatar-ring { width: 72rpx; height: 72rpx; border-radius: 50%; padding: 4rpx; background: linear-gradient(135deg, #ff4757, #ffa502, #ff6348, #ff4757); background-size: 300% 300%; animation: avatarRingRotate 3s ease infinite; }
+@keyframes avatarRingRotate { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+.anchor-avatar { width: 100%; height: 100%; border-radius: 50%; border: 2rpx solid #000; }
+.room-text { display: flex; flex-direction: column; margin-left: 12rpx; margin-right: 16rpx; max-width: 160rpx; }
+.room-name { color: #fff; font-size: 26rpx; font-weight: 500; max-width: 160rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.viewer-count { color: rgba(255, 255, 255, 0.75); font-size: 22rpx; }
+.follow-btn { background: linear-gradient(135deg, #ff4757, #ff6348); color: #fff; font-size: 22rpx; padding: 8rpx 20rpx; border-radius: 20rpx; font-weight: 500; }
+.follow-btn.followed { background: rgba(255, 255, 255, 0.2); padding: 8rpx 14rpx; }
 .top-actions { display: flex; align-items: center; }
+/* 在线用户头像列 */
+.online-users { display: flex; align-items: center; background: rgba(0, 0, 0, 0.4); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-radius: 30rpx; padding: 6rpx 12rpx 6rpx 6rpx; margin-right: 12rpx; }
+.online-avatar { width: 44rpx; height: 44rpx; border-radius: 50%; border: 2rpx solid rgba(255, 255, 255, 0.5); margin-left: -12rpx; }
+.online-avatar:first-child { margin-left: 0; }
+.online-count { color: rgba(255, 255, 255, 0.9); font-size: 22rpx; margin-left: 8rpx; font-weight: 500; }
 .action-icon { font-size: 36rpx; margin-left: 20rpx; color: #fff; }
-.close-btn { color: #fff; font-size: 40rpx; padding: 10rpx 16rpx; background: rgba(0, 0, 0, 0.4); border-radius: 50%; margin-left: 16rpx; }
+.close-btn { color: #fff; font-size: 40rpx; padding: 10rpx 16rpx; background: rgba(0, 0, 0, 0.4); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-radius: 50%; margin-left: 16rpx; }
 .marquee-container { position: absolute; top: 140rpx; left: 0; right: 0; overflow: hidden; z-index: 4; }
 .marquee-content { white-space: nowrap; font-size: 24rpx; padding: 8rpx 20rpx; background: rgba(0, 0, 0, 0.5); animation: marquee 20s linear infinite; }
 @keyframes marquee { 0% { transform: translateX(100%); } 100% { transform: translateX(-100%); } }
@@ -751,26 +817,44 @@ onShareTimeline(() => { const shareParams = getShareParams(`/pages/live/room?roo
 .explaining-btn { background: linear-gradient(135deg, #ff4d4f, #ff7875); color: #fff; padding: 14rpx 24rpx; border-radius: 24rpx; font-size: 24rpx; flex-shrink: 0; font-weight: 500; }
 .explaining-btn.is-disabled { background: #ccc; }
 .explaining-product.is-sold-out .explaining-image { opacity: 0.6; }
-.danmaku-area { position: absolute; bottom: 140rpx; left: 0; right: 0; height: 360rpx; padding: 0 20rpx; z-index: 3; }
+/* 弹幕区域（升级版） */
+.danmaku-area { position: absolute; bottom: 140rpx; left: 0; width: 72%; height: 400rpx; padding: 0 20rpx; z-index: 3; }
 .system-message { background: rgba(255, 193, 7, 0.9); color: #333; font-size: 24rpx; padding: 8rpx 20rpx; border-radius: 20rpx; margin-bottom: 12rpx; display: inline-block; }
-.danmaku-item { display: flex; align-items: flex-start; margin-bottom: 12rpx; animation: fadeIn 0.3s ease; }
-@keyframes fadeIn { from { opacity: 0; transform: translateY(10rpx); } to { opacity: 1; transform: translateY(0); } }
-.danmaku-avatar { width: 48rpx; height: 48rpx; border-radius: 50%; margin-right: 12rpx; flex-shrink: 0; }
-.danmaku-content-wrap { background: rgba(0, 0, 0, 0.5); border-radius: 16rpx; padding: 10rpx 16rpx; max-width: 80%; }
-.danmaku-item.is-self .danmaku-content-wrap { background: rgba(255, 77, 79, 0.8); }
-.danmaku-item.is-official .danmaku-content-wrap { background: rgba(255, 193, 7, 0.9); }
-.danmaku-nickname { color: #ffc107; font-size: 22rpx; margin-right: 8rpx; }
-.danmaku-nickname.is-anchor { color: #ff4d4f; }
-.anchor-tag { background: #ff4d4f; color: #fff; font-size: 18rpx; padding: 2rpx 8rpx; border-radius: 8rpx; margin-left: 8rpx; }
-.danmaku-text { color: #fff; font-size: 26rpx; word-break: break-all; }
+.danmaku-item-wrap { margin-bottom: 10rpx; animation: fadeIn 0.35s ease-out; }
+.danmaku-item { display: flex; align-items: flex-start; }
+@keyframes fadeIn { from { opacity: 0; transform: translateX(-30rpx); } to { opacity: 1; transform: translateX(0); } }
+.danmaku-avatar { width: 48rpx; height: 48rpx; border-radius: 50%; margin-right: 10rpx; flex-shrink: 0; border: 1rpx solid rgba(255,255,255,0.3); }
+.danmaku-content-wrap { background: rgba(0, 0, 0, 0.45); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); border-radius: 16rpx; padding: 10rpx 16rpx; max-width: 90%; }
+.danmaku-item.is-self .danmaku-content-wrap { background: rgba(255, 77, 79, 0.6); }
+.danmaku-meta { display: flex; align-items: center; margin-bottom: 4rpx; }
+.level-badge { padding: 2rpx 10rpx; border-radius: 8rpx; color: #fff; font-size: 18rpx; font-weight: 600; margin-right: 8rpx; flex-shrink: 0; }
+.danmaku-nickname { color: #74b9ff; font-size: 22rpx; margin-right: 6rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 200rpx; }
+.danmaku-nickname.is-anchor { color: #ff6b6b; font-weight: bold; }
+.anchor-tag { background: #ff4757; color: #fff; font-size: 18rpx; padding: 2rpx 8rpx; border-radius: 6rpx; margin-left: 4rpx; flex-shrink: 0; }
+.danmaku-text { color: #fff; font-size: 26rpx; word-break: break-all; line-height: 1.5; }
+/* VIP 进场横幅 */
+.vip-enter-banner { background: linear-gradient(135deg, rgba(255,215,0,0.25), rgba(255,107,107,0.25)); border: 1rpx solid rgba(255,215,0,0.4); border-radius: 12rpx; padding: 12rpx 24rpx; animation: vipSlideIn 0.6s ease-out; }
+.vip-enter-text { color: #ffd700; font-size: 26rpx; font-weight: bold; }
+@keyframes vipSlideIn { from { opacity: 0; transform: translateX(-100rpx) scale(0.9); } to { opacity: 1; transform: translateX(0) scale(1); } }
+/* 系统消息气泡 */
+.system-bubble { display: inline-block; background: rgba(255,193,7,0.15); border: 1rpx solid rgba(255,193,7,0.3); border-radius: 12rpx; padding: 8rpx 16rpx; }
+.system-text { color: #ffc107; font-size: 24rpx; }
+/* 进场消息 */
+.enter-message { padding: 4rpx 0; }
+.enter-text { color: rgba(255,255,255,0.55); font-size: 22rpx; }
+/* 订单播报 */
+.order-feed { display: inline-block; background: linear-gradient(135deg, rgba(46,213,115,0.2), rgba(0,206,209,0.15)); border: 1rpx solid rgba(46,213,115,0.3); border-radius: 12rpx; padding: 8rpx 16rpx; }
+.order-text { color: #2ed573; font-size: 24rpx; }
 .new-message-tip { position: fixed; bottom: 160rpx; left: 50%; transform: translateX(-50%); background: rgba(255, 77, 79, 0.9); color: #fff; font-size: 24rpx; padding: 10rpx 24rpx; border-radius: 24rpx; z-index: 10; }
-.bottom-bar { position: absolute; bottom: 0; left: 0; right: 0; display: flex; align-items: center; padding: 16rpx 20rpx; padding-bottom: calc(16rpx + env(safe-area-inset-bottom)); background: linear-gradient(to top, rgba(0, 0, 0, 0.8), transparent); z-index: 5; }
-.input-area { flex: 1; display: flex; align-items: center; background: rgba(255, 255, 255, 0.2); border-radius: 32rpx; padding: 0 16rpx; margin-right: 16rpx; }
+/* 底部操作栏（升级版） */
+.bottom-bar { position: absolute; bottom: 0; left: 0; right: 0; display: flex; align-items: center; padding: 16rpx 20rpx; padding-bottom: calc(16rpx + env(safe-area-inset-bottom)); background: linear-gradient(to top, rgba(0, 0, 0, 0.8), rgba(0,0,0,0.2), transparent); z-index: 5; }
+.input-area { flex: 1; display: flex; align-items: center; background: rgba(255, 255, 255, 0.2); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border-radius: 32rpx; padding: 0 16rpx; margin-right: 16rpx; }
 .danmaku-input { flex: 1; height: 64rpx; color: #fff; font-size: 26rpx; }
 .send-btn { color: #ff4d4f; font-size: 26rpx; padding: 8rpx 16rpx; }
 .action-buttons { display: flex; align-items: center; }
 .action-item { display: flex; flex-direction: column; align-items: center; margin-left: 20rpx; }
-.action-icon-wrap { position: relative; width: 64rpx; height: 64rpx; display: flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.2); border-radius: 50%; }
+.action-icon-wrap { position: relative; width: 64rpx; height: 64rpx; display: flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.2); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border-radius: 50%; transition: transform 0.15s ease; }
+.action-icon-wrap:active { transform: scale(0.9); }
 .action-icon-wrap .action-icon { font-size: 32rpx; margin: 0; }
 .action-icon-wrap.like-icon.is-liked { animation: heartBeat 0.3s ease; }
 @keyframes heartBeat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.2); } }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"live-commerce-tenant/api/models"
 	"live-commerce-tenant/internal/config"
 	"live-commerce-tenant/internal/tenant/handler"
 	"live-commerce-tenant/internal/tenant/repository"
@@ -578,14 +579,27 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 	liveRoomService.SetPusher(dataPusher)
 	liveScreenHandler.SetDataPusher(dataPusher)
 
-	// Set payment success callback for sales data push
+	// Set payment success callback for sales data push and order broadcast
 	// Requirements 2.2: Push sales data update via WebSocket after payment
-	paymentService.SetPaymentSuccessCallback(func(tenantID, roomID string, salesAmount float64, orderCount int) {
+	paymentService.SetPaymentSuccessCallback(func(tenantID, roomID string, salesAmount float64, orderCount int, order *models.Order, nickname, avatar string) {
+		// Update global sales stats
 		dataPusher.PushSalesUpdate(tenantID, roomID, map[string]interface{}{
 			"sales_amount": salesAmount,
 			"order_count":  orderCount,
 			"timestamp":    time.Now().Format(time.RFC3339),
 		})
+
+		// Broadcast order message as danmaku to the room
+		if order != nil && len(order.Items) > 0 {
+			orderMsg := map[string]interface{}{
+				"type":         "order",
+				"nickname":     nickname,
+				"avatar":       avatar,
+				"product_name": order.Items[0].ProductName,
+			}
+			// Push as a special chat message using MsgTypeDanmaku so frontend receives it
+			dataPusher.PushDanmaku(tenantID, roomID, orderMsg)
+		}
 	})
 
 	// Playback management (Requirements 18.1-18.5)
@@ -1454,16 +1468,7 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 		operator.PUT("/combinations/:id/status", grouponHandler.UpdateActivityStatus)
 		operator.GET("/combinations/:id/groups", grouponHandler.GetGroupsByActivity)
 
-		// 促销活动路由（临时返回空数据）
-		operator.GET("/promotions", func(c echo.Context) error {
-			return c.JSON(200, map[string]interface{}{
-				"code": 0,
-				"data": map[string]interface{}{
-					"list":  []interface{}{},
-					"total": 0,
-				},
-			})
-		})
+		// 促销活动路由已由 PromotionHandler 提供（见文件末尾）
 
 		// 用户端秒杀路由
 		userSeckill := user.Group("/seckill")
@@ -1478,6 +1483,164 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 		userGroupon.POST("/groups/:group_id/join", grouponHandler.JoinGroup)   // 加入拼团
 		userGroupon.GET("/groups/:group_id", grouponHandler.GetGroupDetail)    // 获取拼团详情
 	}
+
+	// ==================== 积分体系 ====================
+	pointsService := service.NewPointsService(db, log)
+	pointsHandler := handler.NewPointsHandler(pointsService)
+	points := operator.Group("/points")
+	points.GET("/settings", pointsHandler.GetSettings)          // 获取积分配置
+	points.PUT("/settings", pointsHandler.UpdateSettings)       // 更新积分配置
+	points.GET("/transactions", pointsHandler.ListTransactions) // 查询资产流水
+	points.POST("/adjust", pointsHandler.AdminAdjust)           // 后台手动调整
+	points.GET("/user/:id/assets", pointsHandler.GetUserAssets) // 获取用户积分余额
+
+	// ==================== 交易设置 ====================
+	tradeSettingsService := service.NewTradeSettingsService(db, log)
+	tradeSettingsHandler := handler.NewTradeSettingsHandler(tradeSettingsService)
+	trade := operator.Group("/trade")
+	trade.GET("/settings", tradeSettingsHandler.Get)    // 获取交易设置
+	trade.PUT("/settings", tradeSettingsHandler.Update) // 更新交易设置
+
+	// ==================== 短信多通道 ====================
+	smsConfigService := service.NewSMSConfigService(db, log)
+	smsConfigHandler := handler.NewSMSConfigHandler(smsConfigService)
+	sms := operator.Group("/sms")
+	sms.GET("/configs", smsConfigHandler.List)          // 获取短信配置列表
+	sms.POST("/configs", smsConfigHandler.Create)       // 创建短信配置
+	sms.PUT("/configs/:id", smsConfigHandler.Update)    // 更新短信配置
+	sms.DELETE("/configs/:id", smsConfigHandler.Delete) // 删除短信配置
+
+	// ==================== 签到有礼 ====================
+	signInService := service.NewSignInService(db, log)
+	signInHandler := handler.NewSignInHandler(signInService)
+	signIn := operator.Group("/sign-in")
+	signIn.GET("/config", signInHandler.GetConfig)      // 获取签到配置
+	signIn.PUT("/config", signInHandler.UpdateConfig)    // 更新签到配置
+	signIn.GET("/records", signInHandler.ListRecords)    // 签到记录列表
+
+	// ==================== 积分商城 ====================
+	pointsMallService := service.NewPointsMallService(db, log)
+	pointsMallHandler := handler.NewPointsMallHandler(pointsMallService)
+	mall := operator.Group("/points-mall")
+	mall.GET("/goods", pointsMallHandler.ListGoods)              // 积分商品列表
+	mall.POST("/goods", pointsMallHandler.CreateGoods)           // 创建积分商品
+	mall.PUT("/goods/:id", pointsMallHandler.UpdateGoods)        // 更新积分商品
+	mall.DELETE("/goods/:id", pointsMallHandler.DeleteGoods)     // 删除积分商品
+	mall.GET("/exchange-records", pointsMallHandler.ListExchangeRecords) // 兑换记录
+
+	// ==================== 任务中心 ====================
+	taskCenterService := service.NewTaskCenterService(db, log)
+	taskCenterHandler := handler.NewTaskCenterHandler(taskCenterService)
+	task := operator.Group("/task-center")
+	task.GET("/configs", taskCenterHandler.ListConfigs)       // 任务配置列表
+	task.POST("/configs", taskCenterHandler.CreateConfig)     // 创建任务
+	task.PUT("/configs/:id", taskCenterHandler.UpdateConfig)  // 更新任务
+	task.DELETE("/configs/:id", taskCenterHandler.DeleteConfig) // 删除任务
+	task.GET("/records", taskCenterHandler.ListRecords)        // 完成记录
+
+	// ==================== 门店O2O ====================
+	storeService := service.NewStoreService(db, log)
+	storeHandler := handler.NewStoreHandler(storeService)
+	store := operator.Group("/store")
+	store.GET("/list", storeHandler.ListStores)          // 门店列表
+	store.POST("", storeHandler.CreateStore)             // 创建门店
+	store.PUT("/:id", storeHandler.UpdateStore)          // 更新门店
+	store.DELETE("/:id", storeHandler.DeleteStore)       // 删除门店
+	store.GET("/clerks", storeHandler.ListClerks)        // 店员列表
+	store.POST("/clerks", storeHandler.CreateClerk)      // 创建店员
+	store.DELETE("/clerks/:id", storeHandler.DeleteClerk) // 删除店员
+	store.GET("/verifications", storeHandler.ListVerifications) // 核销记录
+
+	// ==================== 第四批次：增值功能 ====================
+	// 砍价活动
+	bargainSvc := service.NewBargainService(db, log)
+	bargainH := handler.NewBargainHandler(bargainSvc)
+	bargain := operator.Group("/bargain")
+	bargain.GET("/list", bargainH.List)
+	bargain.POST("", bargainH.Create)
+	bargain.PUT("/:id", bargainH.Update)
+	bargain.DELETE("/:id", bargainH.Delete)
+
+	// 预售活动
+	presaleSvc := service.NewPresaleService(db, log)
+	presaleH := handler.NewPresaleHandler(presaleSvc)
+	presale := operator.Group("/presale")
+	presale.GET("/list", presaleH.List)
+	presale.POST("", presaleH.Create)
+	presale.PUT("/:id", presaleH.Update)
+	presale.DELETE("/:id", presaleH.Delete)
+
+	// 抽奖活动
+	lotterySvc := service.NewLotteryService(db, log)
+	lotteryH := handler.NewLotteryHandler(lotterySvc)
+	lottery := operator.Group("/lottery")
+	lottery.GET("/list", lotteryH.List)
+	lottery.POST("", lotteryH.Create)
+	lottery.PUT("/:id", lotteryH.Update)
+	lottery.DELETE("/:id", lotteryH.Delete)
+
+	// 电子面单
+	waybillSvc := service.NewWaybillService(db, log)
+	waybillH := handler.NewWaybillHandler(waybillSvc)
+	waybill := operator.Group("/waybill")
+	waybill.GET("/list", waybillH.List)
+	waybill.POST("", waybillH.Save)
+	waybill.DELETE("/:id", waybillH.Delete)
+
+	// 万能表单
+	formSvc := service.NewFormService(db, log)
+	formH := handler.NewFormHandler(formSvc)
+	formGroup := operator.Group("/form")
+	formGroup.GET("/templates", formH.ListTemplates)
+	formGroup.POST("/templates", formH.CreateTemplate)
+	formGroup.PUT("/templates/:id", formH.UpdateTemplate)
+	formGroup.DELETE("/templates/:id", formH.DeleteTemplate)
+	formGroup.GET("/templates/:id/submissions", formH.ListSubmissions)
+
+	// 操作日志
+	opLogService := service.NewOperationLogService(db, log)
+	opLogHandler := handler.NewOperationLogHandler(opLogService)
+	operator.GET("/operation-logs", opLogHandler.List)
+	operator.GET("/operation-logs/modules", opLogHandler.GetModules)
+
+	// 数据导出
+	exportService := service.NewExportService(db, log)
+	exportHandler := handler.NewExportHandler(exportService)
+	operator.POST("/export/orders", exportHandler.ExportOrders)
+	operator.POST("/export/users", exportHandler.ExportUsers)
+	operator.POST("/export/products", exportHandler.ExportProducts)
+	operator.POST("/export/commissions", exportHandler.ExportCommissions)
+
+	// 满减满折促销
+	promotionService := service.NewPromotionService(db, log)
+	promotionHandler := handler.NewPromotionHandler(promotionService)
+	promoGroup := operator.Group("/promotions")
+	promoGroup.GET("/list", promotionHandler.List)
+	promoGroup.GET("/:id", promotionHandler.GetByID)
+	promoGroup.POST("", promotionHandler.Create)
+	promoGroup.PUT("/:id", promotionHandler.Update)
+	promoGroup.PUT("/:id/status", promotionHandler.UpdateStatus)
+	promoGroup.DELETE("/:id", promotionHandler.Delete)
+
+	// 附件管理
+	attachmentService := service.NewAttachmentService(db, log)
+	attachmentHandler := handler.NewAttachmentHandler(attachmentService)
+	operator.GET("/attachment-categories", attachmentHandler.ListCategories)
+	operator.POST("/attachment-categories", attachmentHandler.CreateCategory)
+	operator.DELETE("/attachment-categories/:id", attachmentHandler.DeleteCategory)
+	operator.GET("/attachments", attachmentHandler.ListAttachments)
+	operator.POST("/attachments", attachmentHandler.CreateAttachment)
+	operator.DELETE("/attachments/:id", attachmentHandler.DeleteAttachment)
+	operator.PUT("/attachments/:id/move", attachmentHandler.MoveAttachment)
+
+	// 新人专享
+	newcomerService := service.NewNewcomerService(db, log)
+	newcomerHandler := handler.NewNewcomerHandler(newcomerService)
+	operator.GET("/newcomer-benefits", newcomerHandler.List)
+	operator.POST("/newcomer-benefits", newcomerHandler.Create)
+	operator.PUT("/newcomer-benefits/:id", newcomerHandler.Update)
+	operator.PUT("/newcomer-benefits/:id/status", newcomerHandler.UpdateStatus)
+	operator.DELETE("/newcomer-benefits/:id", newcomerHandler.Delete)
 
 	// Setup CRMEB-compatible routes for CRMEB mini-program
 	SetupCRMEBRoutes(e, db, log, cfg)

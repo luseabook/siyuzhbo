@@ -4,6 +4,10 @@
       <template #header>
         <div class="card-header">
           <span>佣金记录</span>
+          <el-button @click="handleExportCommissions" :loading="exporting">
+            <el-icon><Download /></el-icon>
+            导出Excel
+          </el-button>
         </div>
       </template>
 
@@ -88,8 +92,9 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Search } from '@element-plus/icons-vue'
+import { Search, Download } from '@element-plus/icons-vue'
 import request from '@/utils/request'
+import { exportCommissions } from '@/api/export'
 
 interface BrokerageRecord {
   id: string
@@ -113,6 +118,7 @@ const searchForm = ref({
 // Data
 const brokerageList = ref<BrokerageRecord[]>([])
 const loading = ref(false)
+const exporting = ref(false)
 
 // Pagination
 const pagination = ref({
@@ -212,6 +218,19 @@ function handleSizeChange(size: number) {
   pagination.value.pageSize = size
   pagination.value.page = 1
   loadBrokerageList()
+}
+
+// 导出佣金
+async function handleExportCommissions() {
+  exporting.value = true
+  try {
+    await exportCommissions(searchForm.value)
+    ElMessage.success('导出成功')
+  } catch {
+    ElMessage.error('导出失败')
+  } finally {
+    exporting.value = false
+  }
 }
 
 onMounted(() => {

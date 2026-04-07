@@ -11,8 +11,19 @@
         />
         <el-tag v-if="isPublished" type="success" size="small">已发布</el-tag>
         <el-tag v-else type="warning" size="small">草稿</el-tag>
+        <el-divider direction="vertical" />
+        <el-tooltip content="撤销 (Ctrl+Z)" placement="bottom" :show-after="500">
+          <el-button :icon="RefreshLeft" :disabled="!canUndo" @click="undo" circle size="small" />
+        </el-tooltip>
+        <el-tooltip content="重做 (Ctrl+Shift+Z)" placement="bottom" :show-after="500">
+          <el-button :icon="RefreshRight" :disabled="!canRedo" @click="redo" circle size="small" />
+        </el-tooltip>
       </div>
       <div class="header-right">
+        <el-button @click="templatePickerVisible = true" type="success" plain>
+          <el-icon><Files /></el-icon> 模版
+        </el-button>
+        <el-button @click="handleReset" :icon="RefreshLeft">重置</el-button>
         <el-button @click="handlePreview" :icon="View">预览</el-button>
         <el-button @click="handleSave" :loading="saving" :icon="DocumentChecked">保存</el-button>
         <el-button type="primary" @click="handlePublish" :loading="publishing" :icon="Upload">发布</el-button>
@@ -124,19 +135,27 @@
         <el-button type="primary" @click="openInNewWindow">在新窗口打开</el-button>
       </template>
     </el-dialog>
+
+    <!-- 模版选择弹窗 -->
+    <TemplatePicker
+      v-model="templatePickerVisible"
+      @apply="handleApplyTemplate"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, defineAsyncComponent, watch, nextTick } from 'vue'
+import { ref, computed, onMounted, onUnmounted, defineAsyncComponent, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { ArrowLeft, View, DocumentChecked, Upload, HomeFilled, Grid, ShoppingCart, User, CopyDocument } from '@element-plus/icons-vue'
+import { ArrowLeft, View, DocumentChecked, Upload, HomeFilled, Grid, ShoppingCart, User, CopyDocument, RefreshLeft, RefreshRight, Files } from '@element-plus/icons-vue'
 import ComponentPanel from '@/components/diy/ComponentPanel.vue'
 import PhonePreview from '@/components/diy/PhonePreview.vue'
 import PropertyPanel from '@/components/diy/PropertyPanel.vue'
+import TemplatePicker from '@/components/diy/TemplatePicker.vue'
 import { getDiyPage, updateDiyPage, publishDiyPage, createDiyPage } from '@/api/diy'
 import type { DiyComponent, PageConfig } from '@/api/diy'
+import type { FooterConfig } from '@/components/diy/components/types'
 import QRCode from 'qrcode'
 
 // 预览组件映射
@@ -154,10 +173,18 @@ const previewComponents: Record<string, any> = {
   groupBuy: defineAsyncComponent(() => import('@/components/diy/preview/GroupBuyPreview.vue')),
   liveEntry: defineAsyncComponent(() => import('@/components/diy/preview/LivePreview.vue')),
   video: defineAsyncComponent(() => import('@/components/diy/preview/VideoPreview.vue')),
+  ranking: defineAsyncComponent(() => import('@/components/diy/preview/RankingPreview.vue')),
   magicCube: defineAsyncComponent(() => import('@/components/diy/preview/MagicCubePreview.vue')),
   navMenu: defineAsyncComponent(() => import('@/components/diy/preview/NavMenuPreview.vue')),
+  tabNav: defineAsyncComponent(() => import('@/components/diy/preview/TabNavPreview.vue')),
+  hotspot: defineAsyncComponent(() => import('@/components/diy/preview/HotspotPreview.vue')),
   divider: defineAsyncComponent(() => import('@/components/diy/preview/DividerPreview.vue')),
-  blank: defineAsyncComponent(() => import('@/components/diy/preview/BlankPreview.vue'))
+  blank: defineAsyncComponent(() => import('@/components/diy/preview/BlankPreview.vue')),
+  // 互动组件
+  signIn: defineAsyncComponent(() => import('@/components/diy/preview/SignInPreview.vue')),
+  newsRoll: defineAsyncComponent(() => import('@/components/diy/preview/NewsRollPreview.vue')),
+  userInfo: defineAsyncComponent(() => import('@/components/diy/preview/UserInfoPreview.vue')),
+  floatService: defineAsyncComponent(() => import('@/components/diy/preview/FloatServicePreview.vue'))
 }
 
 const route = useRoute()
@@ -172,9 +199,9 @@ const pageConfig = ref<PageConfig>({
   backgroundColor: '#f5f5f5',
   backgroundImage: ''
 })
-const footerConfig = ref({
+const footerConfig = ref<FooterConfig>({
   enabled: true,
-  style: 'default',
+  style: 'default' as const,
   backgroundColor: '#ffffff',
   activeColor: '#e93323',
   inactiveColor: '#999999',
@@ -189,6 +216,7 @@ const isPublished = ref(false)
 const saving = ref(false)
 const publishing = ref(false)
 const previewVisible = ref(false)
+const templatePickerVisible = ref(false)
 const previewTab = ref('qrcode')
 const previewUrl = ref('')
 const generatingQR = ref(false)
@@ -406,8 +434,125 @@ function openInNewWindow() {
   window.open(previewUrl.value, '_blank', 'width=430,height=750')
 }
 
+// ============ 撤销/重做系统 ============
+
+const MAX_HISTORY = 30
+const history = ref<string[]>([])
+const historyIndex = ref(-1)
+const isUndoRedo = ref(false)
+
+const canUndo = computed(() => historyIndex.value > 0)
+const canRedo = computed(() => historyIndex.value < history.value.length - 1)
+
+function pushHistory() {
+  if (isUndoRedo.value) return
+  const snapshot = JSON.stringify(components.value)
+  // 如果当前不在历史末尾，截断后续历史
+  if (historyIndex.value < history.value.length - 1) {
+    history.value = history.value.slice(0, historyIndex.value + 1)
+  }
+  history.value.push(snapshot)
+  if (history.value.length > MAX_HISTORY) {
+    history.value.shift()
+  }
+  historyIndex.value = history.value.length - 1
+}
+
+function undo() {
+  if (!canUndo.value) return
+  isUndoRedo.value = true
+  historyIndex.value--
+  components.value = JSON.parse(history.value[historyIndex.value])
+  isUndoRedo.value = false
+}
+
+function redo() {
+  if (!canRedo.value) return
+  isUndoRedo.value = true
+  historyIndex.value++
+  components.value = JSON.parse(history.value[historyIndex.value])
+  isUndoRedo.value = false
+}
+
+// 监听组件变化推入历史
+watch(components, () => {
+  pushHistory()
+}, { deep: true })
+
+// 重置功能
+async function handleReset() {
+  try {
+    await ElMessageBox.confirm(
+      '确定要清空所有组件并恢复默认设置吗？此操作不可撤销。',
+      '确认重置',
+      {
+        confirmButtonText: '确定重置',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }
+    )
+    components.value = []
+    pageConfig.value = { title: '首页', backgroundColor: '#f5f5f5', backgroundImage: '' }
+    selectedIndex.value = -1
+    // 清空历史
+    history.value = []
+    historyIndex.value = -1
+    pushHistory()
+    ElMessage.success('已重置为默认设置')
+  } catch {
+    // 用户取消
+  }
+}
+
+// 应用模版
+async function handleApplyTemplate(data: { pageConfig: PageConfig; components: DiyComponent[] }) {
+  if (components.value.length > 0) {
+    try {
+      await ElMessageBox.confirm(
+        '应用模版将覆盖当前页面的所有组件配置，是否继续？',
+        '应用模版',
+        { confirmButtonText: '确定应用', cancelButtonText: '取消', type: 'warning' }
+      )
+    } catch {
+      return
+    }
+  }
+  pageConfig.value = data.pageConfig
+  components.value = data.components
+  selectedIndex.value = -1
+  // 重建历史
+  history.value = []
+  historyIndex.value = -1
+  pushHistory()
+  ElMessage.success('模版已应用')
+}
+
+// 键盘快捷键
+function handleKeyboard(e: KeyboardEvent) {
+  if (e.ctrlKey || e.metaKey) {
+    if (e.key === 'z' && !e.shiftKey) {
+      e.preventDefault()
+      undo()
+    } else if ((e.key === 'z' && e.shiftKey) || e.key === 'y') {
+      e.preventDefault()
+      redo()
+    } else if (e.key === 's') {
+      e.preventDefault()
+      handleSave()
+    }
+  }
+}
+
 onMounted(() => {
   loadPage()
+  // 初始化历史
+  pushHistory()
+  // 绑定快捷键
+  window.addEventListener('keydown', handleKeyboard)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeyboard)
 })
 </script>
 

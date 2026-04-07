@@ -25,6 +25,13 @@ import type {
   VideoProps,
   MagicCubeProps,
   NavMenuProps,
+  TabNavProps,
+  RankingProps,
+  HotspotProps,
+  SignInProps,
+  NewsRollProps,
+  UserInfoProps,
+  FloatServiceProps,
   DividerProps,
   BlankProps,
   PageSettings,
@@ -264,6 +271,102 @@ export const defaultBlankProps: BlankProps = {
   height: 20
 }
 
+// ============ 选项卡导航默认属性 ============
+
+export const defaultTabNavProps: TabNavProps = {
+  ...defaultBaseProps,
+  tabs: [
+    { title: '热销', source: 'hot', limit: 6 },
+    { title: '新品', source: 'new', limit: 6 },
+    { title: '推荐', source: 'recommend', limit: 6 }
+  ],
+  tabStyle: 'line',
+  activeColor: '#e93323',
+  inactiveColor: '#666666',
+  productLayout: 'two',
+  showPrice: true,
+  showCart: true,
+  priceColor: '#e93323'
+}
+
+// ============ 排行榜默认属性 ============
+
+export const defaultRankingProps: RankingProps = {
+  ...defaultBaseProps,
+  title: '热销排行榜',
+  rankType: 'hot',
+  limit: 5,
+  showBadge: true,
+  themeColor: '#e93323',
+  showIndex: true,
+  showPrice: true,
+  cardStyle: 'shadow'
+}
+
+// ============ 图片热区默认属性 ============
+
+export const defaultHotspotProps: HotspotProps = {
+  ...defaultBaseProps,
+  image: '',
+  areas: [],
+  imageHeight: 200,
+  borderRadius: 0
+}
+
+// ============ 签到日历默认属性 ============
+
+export const defaultSignInProps: SignInProps = {
+  ...defaultBaseProps,
+  title: '每日签到',
+  themeColor: '#e93323',
+  signedDays: 3,
+  rewardDays: [3, 7, 15, 30],
+  showPoints: true
+}
+
+// ============ 新闻滚动条默认属性 ============
+
+export const defaultNewsRollProps: NewsRollProps = {
+  ...defaultBaseProps,
+  items: [
+    { text: '用户***8 刚刚购买了商品', link: { type: 'none', value: '' } },
+    { text: '用户***2 刚刚购买了商品', link: { type: 'none', value: '' } },
+    { text: '用户***5 刚刚购买了商品', link: { type: 'none', value: '' } }
+  ],
+  speed: 3000,
+  bgColor: '#FFF9E6',
+  textColor: '#666',
+  showIcon: true,
+  rollType: 'buying'
+}
+
+// ============ 用户信息卡默认属性 ============
+
+export const defaultUserInfoProps: UserInfoProps = {
+  ...defaultBaseProps,
+  bgType: 'gradient',
+  bgColor: '#e93323',
+  gradientStart: '#e93323',
+  gradientEnd: '#ff6b4a',
+  bgImage: '',
+  showLevel: true,
+  showPoints: true,
+  showBalance: true,
+  showCoupon: true
+}
+
+// ============ 悬浮客服默认属性 ============
+
+export const defaultFloatServiceProps: FloatServiceProps = {
+  ...defaultBaseProps,
+  position: 'right-bottom',
+  themeColor: '#1890ff',
+  serviceType: 'chat',
+  serviceValue: '',
+  buttonText: '客服',
+  showText: true
+}
+
 // ============ 页面设置默认值 ============
 
 export const defaultPageSettings: PageSettings = {
@@ -300,6 +403,7 @@ export const componentDefaultProps: Record<ComponentType, BaseComponentProps> = 
   imageAd: defaultImageAdProps,
   productList: defaultProductListProps,
   categoryNav: defaultCategoryNavProps,
+  ranking: defaultRankingProps,
   coupon: defaultCouponProps,
   seckill: defaultSeckillProps,
   groupBuy: defaultGroupBuyProps,
@@ -308,6 +412,12 @@ export const componentDefaultProps: Record<ComponentType, BaseComponentProps> = 
   video: defaultVideoProps,
   magicCube: defaultMagicCubeProps,
   navMenu: defaultNavMenuProps,
+  tabNav: defaultTabNavProps,
+  hotspot: defaultHotspotProps,
+  signIn: defaultSignInProps,
+  newsRoll: defaultNewsRollProps,
+  userInfo: defaultUserInfoProps,
+  floatService: defaultFloatServiceProps,
   divider: defaultDividerProps,
   blank: defaultBlankProps
 }
@@ -332,7 +442,7 @@ export const componentGroups: ComponentGroupConfig[] = [
     name: 'product',
     label: '商品组件',
     icon: 'Goods',
-    components: ['productList', 'categoryNav']
+    components: ['productList', 'categoryNav', 'ranking']
   },
   {
     name: 'marketing',
@@ -356,7 +466,13 @@ export const componentGroups: ComponentGroupConfig[] = [
     name: 'layout',
     label: '布局组件',
     icon: 'Menu',
-    components: ['magicCube', 'navMenu', 'divider', 'blank']
+    components: ['magicCube', 'navMenu', 'tabNav', 'hotspot', 'divider', 'blank']
+  },
+  {
+    name: 'interactive',
+    label: '互动组件',
+    icon: 'UserFilled',
+    components: ['signIn', 'newsRoll', 'userInfo', 'floatService']
   }
 ]
 
@@ -501,6 +617,62 @@ export const componentConfigs: ComponentConfig[] = [
     icon: 'FullScreen',
     group: 'layout',
     defaultProps: defaultBlankProps
+  },
+  // 新增 P0 组件
+  {
+    type: 'ranking',
+    name: '排行榜',
+    icon: 'Goods',
+    group: 'product',
+    defaultProps: defaultRankingProps,
+    maxCount: 3
+  },
+  {
+    type: 'tabNav',
+    name: '选项卡',
+    icon: 'Menu',
+    group: 'layout',
+    defaultProps: defaultTabNavProps,
+    maxCount: 5
+  },
+  {
+    type: 'hotspot',
+    name: '图片热区',
+    icon: 'PictureFilled',
+    group: 'layout',
+    defaultProps: defaultHotspotProps
+  },
+  // 互动组件（P1）
+  {
+    type: 'signIn',
+    name: '签到日历',
+    icon: 'Ticket',
+    group: 'interactive',
+    defaultProps: defaultSignInProps,
+    maxCount: 1
+  },
+  {
+    type: 'newsRoll',
+    name: '滚动播报',
+    icon: 'Bell',
+    group: 'interactive',
+    defaultProps: defaultNewsRollProps
+  },
+  {
+    type: 'userInfo',
+    name: '用户信息卡',
+    icon: 'UserFilled',
+    group: 'interactive',
+    defaultProps: defaultUserInfoProps,
+    maxCount: 1
+  },
+  {
+    type: 'floatService',
+    name: '悬浮客服',
+    icon: 'ChatDotRound',
+    group: 'interactive',
+    defaultProps: defaultFloatServiceProps,
+    maxCount: 1
   }
 ]
 

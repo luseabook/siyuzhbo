@@ -56,17 +56,42 @@
     <!-- 顶部信息栏 -->
     <view class="v-top-bar">
       <view class="v-anchor-card">
-        <image class="v-anchor-avatar" src="{{roomInfo.anchor_avatar || '/assets/images/default-avatar.png'}}"/>
+        <!-- LIVE 脉冲标签 -->
+        <view class="v-live-badge">
+          <view class="v-live-dot"></view>
+          <text class="v-live-text">LIVE</text>
+        </view>
+        <!-- 主播头像（动态渐变边框） -->
+        <view class="v-avatar-ring">
+          <image class="v-anchor-avatar" src="{{roomInfo.anchor_avatar || '/assets/images/default-avatar.png'}}"/>
+        </view>
         <view class="v-anchor-info">
           <text class="v-anchor-name">{{roomInfo.anchor_name || '主播'}}</text>
-          <text class="v-viewer-count">{{roomInfo.view_count || 0}}观看</text>
+          <text class="v-viewer-count">{{roomInfo.view_count || 0}}人在看</text>
         </view>
         <view class="v-follow-btn {{isFollowed ? 'followed' : ''}}" catchtap="onFollow">
-          {{isFollowed ? '已关注' : '+关注'}}
+          <text wx:if="{{!isFollowed}}">+关注</text>
+          <van-icon wx:else name="success" size="24rpx" color="rgba(255,255,255,0.8)"/>
         </view>
       </view>
-      <view class="v-close-btn" bindtap="goBack">
-        <van-icon name="cross" size="40rpx" color="#fff"/>
+      <!-- 在线用户头像列 + 关闭按钮 -->
+      <view class="v-top-right">
+        <view class="v-online-users" wx:if="{{onlineUsers.length > 0}}">
+          <image wx:for="{{onlineUsers}}" wx:key="id" wx:if="{{index < 3}}" class="v-online-avatar" src="{{item.avatar || '/assets/images/default-avatar.png'}}"/>
+          <view class="v-online-count">{{roomInfo.view_count || 0}}</view>
+        </view>
+        <view class="v-close-btn" bindtap="goBack">
+          <van-icon name="cross" size="36rpx" color="#fff"/>
+        </view>
+      </view>
+    </view>
+
+    <!-- 直播间公告 (首次进入展示) -->
+    <view wx:if="{{showNotice && noticeContent}}" class="v-notice-bar" bindtap="toggleNotice">
+      <view class="v-notice-icon">📢</view>
+      <text class="v-notice-text">{{noticeContent}}</text>
+      <view class="v-notice-close" catchtap="closeNotice">
+        <van-icon name="cross" size="24rpx" color="rgba(255,255,255,0.6)"/>
       </view>
     </view>
 
@@ -77,46 +102,112 @@
 
     <!-- 弹幕区域（左下角） -->
     <scroll-view class="v-danmaku-area" scroll-y scroll-into-view="{{scrollToView}}" show-scrollbar="{{false}}">
-      <view wx:for="{{danmakuList}}" wx:key="id" class="v-danmaku-item">
-        <block wx:if="{{item.type === 'system'}}">
-          <text class="v-system-msg">📢 {{item.content}}</text>
+      <view wx:for="{{danmakuList}}" wx:key="id" class="v-danmaku-item v-danmaku-fade {{item.type === 'vip_enter' ? 'v-vip-enter' : ''}}">
+        <!-- VIP 进场横幅 -->
+        <block wx:if="{{item.type === 'vip_enter'}}">
+          <view class="v-vip-banner">
+            <text class="v-vip-banner-text">🎉 {{item.nickname}} 驾到</text>
+          </view>
         </block>
+        <!-- 系统消息 -->
+        <block wx:elif="{{item.type === 'system'}}">
+          <view class="v-system-bubble">
+            <text class="v-system-msg">📢 {{item.content}}</text>
+          </view>
+        </block>
+        <!-- 进场消息 -->
         <block wx:elif="{{item.type === 'enter'}}">
-          <text class="v-enter-msg">{{item.nickname}} 进入直播间</text>
+          <text class="v-enter-msg">{{item.nickname}} 来了</text>
         </block>
+        <!-- 订单播报 -->
+        <block wx:elif="{{item.type === 'order'}}">
+          <view class="v-order-feed">
+            <text class="v-order-text">🛒 {{item.nickname}} 刚刚下单了 {{item.content}}</text>
+          </view>
+        </block>
+        <!-- 普通弹幕 -->
         <block wx:else>
-          <text class="v-chat-nickname">{{item.nickname}}</text>
-          <text class="v-chat-content">{{item.content}}</text>
+          <view class="v-chat-bubble">
+            <image wx:if="{{item.avatar}}" class="v-chat-avatar" src="{{item.avatar}}"/>
+            <view class="v-chat-body">
+              <view class="v-chat-meta">
+                <view wx:if="{{item.level}}" class="v-level-badge" style="background:{{item.level >= 5 ? 'linear-gradient(135deg,#ff6b6b,#ffa500)' : item.level >= 3 ? 'linear-gradient(135deg,#667eea,#764ba2)' : 'linear-gradient(135deg,#74b9ff,#0984e3)'}}">{{'Lv.' + (item.level || 1)}}</view>
+                <text class="v-chat-nickname {{item.is_anchor ? 'v-is-anchor' : ''}}">{{item.nickname}}</text>
+                <view wx:if="{{item.is_anchor}}" class="v-anchor-tag">主播</view>
+              </view>
+              <text class="v-chat-content">{{item.content}}</text>
+            </view>
+          </view>
         </block>
       </view>
       <view id="danmaku-bottom"></view>
     </scroll-view>
 
-    <!-- 讲解中商品卡片（抖音风格：右下角大卡片） -->
-    <view wx:if="{{explainingProduct}}" class="v-product-card-wrapper">
+    <!-- 讲解中商品卡片（抖音风格：右下角大卡片+滑入动画） -->
+    <view wx:if="{{explainingProduct}}" class="v-product-card-wrapper v-slide-in-right">
       <!-- 热卖标签（卡片外部右上角，中控台填写hot_sales时才显示） -->
       <view wx:if="{{explainingProduct.hot_sales}}" class="v-product-hot">
         <text class="v-hot-icon">🔥</text>
         <text class="v-hot-text">热卖×{{explainingProduct.hot_sales}}</text>
       </view>
-      <!-- 商品卡片主体 - 点击弹出半屏购买 -->
+      <!-- 商品卡片主体 -->
       <view class="v-product-card" bindtap="showQuickBuy" data-id="{{explainingProduct.product_id || explainingProduct.id}}">
         <view class="v-product-main">
-          <view class="v-product-status">
-            <text class="v-status-dot"></text>
-            <text class="v-status-text">讲解中</text>
+          <!-- 讲解中状态 + 库存提示 -->
+          <view class="v-product-status-bar">
+            <view class="v-status-left">
+              <view class="v-status-dot"></view>
+              <text class="v-status-text">讲解中</text>
+            </view>
+            <text wx:if="{{explainingProduct.stock && explainingProduct.stock < 50}}" class="v-stock-warn">仅剩{{explainingProduct.stock}}件</text>
           </view>
           <image class="v-product-img" src="{{explainingProduct.product_image || explainingProduct.image}}" mode="aspectFill"/>
           <view class="v-product-info">
             <text class="v-product-name">{{explainingProduct.product_name || explainingProduct.name}}</text>
             <view class="v-product-price-row">
-              <text class="v-price-label">优惠价</text>
-              <text class="v-price-symbol">¥</text>
-              <text class="v-price-value">{{explainingProduct.product_price || explainingProduct.price || 0}}</text>
+              <view class="v-price-group">
+                <text class="v-price-label">直播价</text>
+                <text class="v-price-symbol">¥</text>
+                <text class="v-price-value">{{explainingProduct.product_price || explainingProduct.price || 0}}</text>
+              </view>
+              <text wx:if="{{explainingProduct.original_price}}" class="v-price-original">¥{{explainingProduct.original_price}}</text>
+            </view>
+            <!-- 库存进度条 -->
+            <view wx:if="{{explainingProduct.stock_percent !== undefined}}" class="v-stock-bar">
+              <view class="v-stock-progress" style="width:{{explainingProduct.stock_percent || 70}}%"></view>
+              <text class="v-stock-label">已抢{{100 - (explainingProduct.stock_percent || 70)}}%</text>
             </view>
           </view>
           <view class="v-buy-btn" catchtap="showQuickBuy" data-id="{{explainingProduct.product_id || explainingProduct.id}}">抢</view>
         </view>
+      </view>
+    </view>
+
+    <!-- 外链商品卡片（竖屏模式） -->
+    <view wx:if="{{externalLinkProduct}}" class="v-external-card-wrapper">
+      <view class="v-external-card" bindtap="copyExternalLink">
+        <view class="v-product-main">
+          <view class="v-product-status v-external-status">
+            <text class="v-status-dot v-external-dot"></text>
+            <text class="v-status-text">推荐商品</text>
+          </view>
+          <image wx:if="{{externalLinkProduct.image}}" class="v-product-img" src="{{externalLinkProduct.image}}" mode="aspectFill"/>
+          <view wx:else class="v-product-img v-external-placeholder">
+            <text>📦</text>
+          </view>
+          <view class="v-product-info">
+            <text class="v-product-name">{{externalLinkProduct.title}}</text>
+            <view wx:if="{{externalLinkProduct.price}}" class="v-product-price-row">
+              <text class="v-price-label">价格</text>
+              <text class="v-price-symbol">¥</text>
+              <text class="v-price-value">{{externalLinkProduct.price}}</text>
+            </view>
+          </view>
+          <view class="v-buy-btn v-external-buy-btn" catchtap="copyExternalLink">购买</view>
+        </view>
+      </view>
+      <view class="v-external-close" catchtap="closeExternalLinkCard">
+        <van-icon name="cross" size="24rpx" color="#999"/>
       </view>
     </view>
 
@@ -125,7 +216,7 @@
       <view wx:for="{{likeAnimations}}" wx:key="id" class="v-like-heart" style="left:{{item.left}}rpx; font-size:{{item.size}}rpx; animation-delay:{{item.delay}}ms; animation-duration:{{item.duration}}ms;">{{item.emoji}}</view>
     </view>
 
-    <!-- 底部操作栏：输入框 + 购物袋 + 点赞 + 分享 -->
+    <!-- 底部操作栏：输入框 + 快捷表情 + 购物袋 + 点赞 + 分享 -->
     <view class="v-bottom-bar">
       <view class="v-input-box">
         <input 
@@ -140,19 +231,32 @@
           confirm-type="send"
           adjust-position="{{true}}"
         />
-        <view class="v-send-btn-inline" bindtap="sendDanmaku">发送</view>
+        <!-- 快捷表情按钮 -->
+        <view class="v-emoji-trigger" catchtap="toggleEmojiBar">😊</view>
+        <view wx:if="{{inputMessage}}" class="v-send-btn-inline" bindtap="sendDanmaku">发送</view>
       </view>
       <view class="v-bottom-actions">
+        <!-- 购物车（badge弹跳动画） -->
         <view class="v-bottom-btn" bindtap="toggleProductList">
           <van-icon name="bag-o" size="44rpx" color="#fff"/>
-          <text wx:if="{{productList.length}}" class="v-btn-badge">{{productList.length}}</text>
+          <view wx:if="{{productList.length}}" class="v-btn-badge {{badgeBounce ? 'v-badge-bounce' : ''}}">{{productList.length}}</view>
         </view>
-        <view class="v-bottom-btn" bindtap="onLike">
-          <van-icon name="good-job-o" size="44rpx" color="#fff"/>
+        <!-- 点赞按钮（连击combo） -->
+        <view class="v-bottom-btn v-like-btn {{likeCombo > 0 ? 'v-like-active' : ''}}" bindtap="onLike">
+          <van-icon name="good-job-o" size="44rpx" color="{{likeCombo > 0 ? '#ff4d4f' : '#fff'}}"/>
+          <view wx:if="{{likeCombo > 1}}" class="v-like-combo">x{{likeCombo}}</view>
         </view>
+        <!-- 分享按钮 -->
         <button class="v-bottom-btn v-share-btn" open-type="share">
           <van-icon name="share-o" size="44rpx" color="#fff"/>
         </button>
+      </view>
+    </view>
+
+    <!-- 快捷表情面板 -->
+    <view wx:if="{{showEmojiBar}}" class="v-emoji-panel" catchtap="preventBubble">
+      <view class="v-emoji-grid">
+        <view wx:for="{{['👍','❤️','😂','🔥','👏','😍','🎉','💪','🤩','💯']}}" wx:key="*this" class="v-emoji-item" data-emoji="{{item}}" catchtap="sendEmoji">{{item}}</view>
       </view>
     </view>
   </view>
@@ -223,6 +327,21 @@
           <text class="explaining-price">¥{{explainingProduct.price}}</text>
         </view>
         <view class="explaining-buy-btn" catchtap="buyProduct" data-id="{{explainingProduct.id}}">购买</view>
+      </view>
+      
+      <!-- 外链商品卡片（横屏模式） -->
+      <view wx:if="{{externalLinkProduct}}" class="external-product" bindtap="copyExternalLink">
+        <view class="explaining-badge external-badge">推荐商品</view>
+        <image wx:if="{{externalLinkProduct.image}}" class="explaining-image" src="{{externalLinkProduct.image}}" mode="aspectFill"/>
+        <view wx:else class="explaining-image external-placeholder">
+          <text>📦</text>
+        </view>
+        <view class="explaining-info">
+          <text class="explaining-name">{{externalLinkProduct.title}}</text>
+          <text wx:if="{{externalLinkProduct.price}}" class="explaining-price">¥{{externalLinkProduct.price}}</text>
+        </view>
+        <view class="explaining-buy-btn external-buy-btn" catchtap="copyExternalLink">购买</view>
+        <view class="external-close-btn" catchtap="closeExternalLinkCard">×</view>
       </view>
       
       <!-- 弹幕区域 -->

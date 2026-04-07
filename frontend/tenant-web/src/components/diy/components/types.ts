@@ -21,20 +21,28 @@ export type ComponentType =
   // 商品组件
   | 'productList' // 商品列表
   | 'categoryNav' // 分类导航
-  // 营销组件（新增）
+  | 'ranking'     // 排行榜
+  // 营销组件
   | 'coupon'      // 优惠券
   | 'seckill'     // 秒杀
   | 'groupBuy'    // 拼团
   | 'bargain'     // 砍价
-  // 直播组件（新增）
+  // 直播组件
   | 'liveEntry'   // 直播入口
-  // 媒体组件（新增）
+  // 媒体组件
   | 'video'       // 视频
-  // 布局组件（新增）
+  // 布局组件
   | 'magicCube'   // 魔方
   | 'navMenu'     // 导航菜单
+  | 'tabNav'      // 选项卡导航
+  | 'hotspot'     // 图片热区
   | 'divider'     // 分割线
   | 'blank'       // 辅助空白
+  // 互动组件
+  | 'signIn'      // 签到日历
+  | 'newsRoll'    // 新闻滚动条
+  | 'userInfo'    // 用户信息卡
+  | 'floatService' // 悬浮客服
 
 /**
  * 组件分组类型
@@ -46,6 +54,7 @@ export type ComponentGroup =
   | 'live'       // 直播组件
   | 'media'      // 媒体组件
   | 'layout'     // 布局组件
+  | 'interactive' // 互动组件
 
 // ============ 链接配置 ============
 
@@ -465,12 +474,171 @@ export interface DividerProps extends BaseComponentProps {
   paddingHorizontal: number
 }
 
-// ============ 辅助空白组件（新增） ============
-// Requirements: 4.5
+// ============ 辅助空白组件 ============
 
 export interface BlankProps extends BaseComponentProps {
   /** 空白高度 */
   height: number
+}
+
+// ============ 选项卡导航组件 ============
+
+export interface TabNavItem {
+  /** 标签名称 */
+  title: string
+  /** 数据源类型 */
+  source: 'category' | 'hot' | 'new' | 'recommend' | 'manual'
+  /** 分类ID (source=category时) */
+  categoryId?: number
+  /** 手动商品ID列表 (source=manual时) */
+  productIds?: number[]
+  /** 显示数量 */
+  limit: number
+}
+
+export interface TabNavProps extends BaseComponentProps {
+  /** 选项卡项列表 */
+  tabs: TabNavItem[]
+  /** 选项卡样式 */
+  tabStyle: 'line' | 'card' | 'pill'
+  /** 选中颜色 */
+  activeColor: string
+  /** 未选中颜色 */
+  inactiveColor: string
+  /** 商品布局 */
+  productLayout: 'two' | 'three' | 'list'
+  /** 显示价格 */
+  showPrice: boolean
+  /** 显示购物车 */
+  showCart: boolean
+  /** 价格颜色 */
+  priceColor: string
+}
+
+// ============ 排行榜组件 ============
+
+export interface RankingProps extends BaseComponentProps {
+  /** 标题 */
+  title: string
+  /** 排行榜类型 */
+  rankType: 'hot' | 'new' | 'price' | 'rating'
+  /** 显示数量 */
+  limit: number
+  /** 是否显示排名标签 */
+  showBadge: boolean
+  /** 主题色 */
+  themeColor: string
+  /** 是否显示序号 */
+  showIndex: boolean
+  /** 显示价格 */
+  showPrice: boolean
+  /** 卡片风格 */
+  cardStyle: 'shadow' | 'border' | 'none'
+}
+
+// ============ 图片热区组件 ============
+
+export interface HotspotArea {
+  /** 区域左偏移 (百分比 0-100) */
+  left: number
+  /** 区域上偏移 (百分比 0-100) */
+  top: number
+  /** 区域宽度 (百分比 0-100) */
+  width: number
+  /** 区域高度 (百分比 0-100) */
+  height: number
+  /** 链接配置 */
+  link: LinkConfig
+  /** 提示文字 */
+  tooltip?: string
+}
+
+export interface HotspotProps extends BaseComponentProps {
+  /** 底图URL */
+  image: string
+  /** 热区列表 */
+  areas: HotspotArea[]
+  /** 底图高度 */
+  imageHeight: number
+  /** 圆角 */
+  borderRadius: number
+}
+
+// ============ 签到日历组件 ============
+
+export interface SignInProps extends BaseComponentProps {
+  /** 标题 */
+  title: string
+  /** 主题色 */
+  themeColor: string
+  /** 已签到天数（预览用） */
+  signedDays: number
+  /** 连签奖励天数 */
+  rewardDays: number[]
+  /** 显示积分 */
+  showPoints: boolean
+}
+
+// ============ 新闻滚动条组件 ============
+
+export interface NewsRollItem {
+  text: string
+  link: LinkConfig
+}
+
+export interface NewsRollProps extends BaseComponentProps {
+  /** 滚动文字列表 */
+  items: NewsRollItem[]
+  /** 滚动速度 (ms) */
+  speed: number
+  /** 背景色 */
+  bgColor: string
+  /** 文字色 */
+  textColor: string
+  /** 显示图标 */
+  showIcon: boolean
+  /** 滚动类型 */
+  rollType: 'buying' | 'custom'
+}
+
+// ============ 用户信息卡组件 ============
+
+export interface UserInfoProps extends BaseComponentProps {
+  /** 背景类型 */
+  bgType: 'color' | 'gradient' | 'image'
+  /** 背景色 */
+  bgColor: string
+  /** 渐变起始色 */
+  gradientStart: string
+  /** 渐变结束色 */
+  gradientEnd: string
+  /** 背景图 */
+  bgImage: string
+  /** 显示等级 */
+  showLevel: boolean
+  /** 显示积分 */
+  showPoints: boolean
+  /** 显示余额 */
+  showBalance: boolean
+  /** 显示优惠券 */
+  showCoupon: boolean
+}
+
+// ============ 悬浮客服组件 ============
+
+export interface FloatServiceProps extends BaseComponentProps {
+  /** 位置 */
+  position: 'right-bottom' | 'left-bottom'
+  /** 主颜色 */
+  themeColor: string
+  /** 客服类型 */
+  serviceType: 'wechat' | 'phone' | 'chat'
+  /** 客服值（微信号/手机号/聊天链接） */
+  serviceValue: string
+  /** 按钮文字 */
+  buttonText: string
+  /** 显示文字 */
+  showText: boolean
 }
 
 // ============ 页面设置 ============
@@ -566,11 +734,12 @@ export function hasBaseProps(props: unknown): props is BaseComponentProps {
 export function isValidComponentType(type: string): type is ComponentType {
   const validTypes: ComponentType[] = [
     'banner', 'search', 'notice', 'title', 'richText', 'imageAd',
-    'productList', 'categoryNav',
+    'productList', 'categoryNav', 'ranking',
     'coupon', 'seckill', 'groupBuy', 'bargain',
     'liveEntry',
     'video',
-    'magicCube', 'navMenu', 'divider', 'blank'
+    'magicCube', 'navMenu', 'tabNav', 'hotspot', 'divider', 'blank',
+    'signIn', 'newsRoll', 'userInfo', 'floatService'
   ]
   return validTypes.includes(type as ComponentType)
 }

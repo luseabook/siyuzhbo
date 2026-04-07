@@ -16,6 +16,7 @@ export interface DiyPage {
 export interface DiyConfig {
   page: PageConfig
   components: DiyComponent[]
+  footer?: Record<string, any>
 }
 
 // 页面配置
@@ -31,6 +32,7 @@ export interface DiyComponent {
   type: string
   name: string
   props: Record<string, any>
+  isHidden?: boolean
 }
 
 // 轮播图组件属性

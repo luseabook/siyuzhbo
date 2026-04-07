@@ -51,9 +51,9 @@ type PaymentService struct {
 	randomAmountService *RandomAmountService
 	riskControlService  *RiskControlService
 	monitorService      *MerchantMonitorService
-	// Callback for sales update push (Requirements 2.2: Real-time sales data push)
+	// Callback for sales update push and order broadcast
 	mu               sync.RWMutex
-	onPaymentSuccess func(tenantID, roomID string, salesAmount float64, orderCount int)
+	onPaymentSuccess func(tenantID, roomID string, salesAmount float64, orderCount int, order *models.Order, nickname, avatar string)
 }
 
 // NewPaymentService creates a new PaymentService
@@ -85,7 +85,7 @@ func (s *PaymentService) SetMultiMerchantServices(
 
 // SetPaymentSuccessCallback sets the callback for payment success events
 // Requirements 2.2: Push sales data update via WebSocket after payment
-func (s *PaymentService) SetPaymentSuccessCallback(callback func(tenantID, roomID string, salesAmount float64, orderCount int)) {
+func (s *PaymentService) SetPaymentSuccessCallback(callback func(tenantID, roomID string, salesAmount float64, orderCount int, order *models.Order, nickname, avatar string)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.onPaymentSuccess = callback
@@ -93,13 +93,13 @@ func (s *PaymentService) SetPaymentSuccessCallback(callback func(tenantID, roomI
 
 // callPaymentSuccessCallback safely invokes the payment success callback
 // This method is thread-safe and can be called from multiple goroutines
-func (s *PaymentService) callPaymentSuccessCallback(tenantID, roomID string, salesAmount float64, orderCount int) {
+func (s *PaymentService) callPaymentSuccessCallback(tenantID, roomID string, salesAmount float64, orderCount int, order *models.Order, nickname, avatar string) {
 	s.mu.RLock()
 	callback := s.onPaymentSuccess
 	s.mu.RUnlock()
 
 	if callback != nil && roomID != "" {
-		go callback(tenantID, roomID, salesAmount, orderCount)
+		go callback(tenantID, roomID, salesAmount, orderCount, order, nickname, avatar)
 	}
 }
 
@@ -1124,7 +1124,7 @@ func (s *PaymentService) HandlePaymentNotify(ctx context.Context, tenantID strin
 	}()
 
 	// Requirements 2.2: Push sales data update via WebSocket after payment
-	s.callPaymentSuccessCallback(tenantID, order.RoomID, paidAmount, 1)
+	s.triggerPaymentSuccess(ctx, tenantID, order, paidAmount)
 
 	s.log.Info("Payment successful", "tenant_id", tenantID, "order_id", order.ID, "transaction_id", notify.TransactionID)
 
@@ -1307,6 +1307,17 @@ func (s *PaymentService) HandleHuifuNotifyPublic(ctx context.Context, tenantID s
 	return s.processHuifuPaymentSuccess(ctx, tenantID, orderNo, hfSeqID, payAmt)
 }
 
+// Helper to fetch user info and trigger callback after success
+func (s *PaymentService) triggerPaymentSuccess(ctx context.Context, tenantID string, order *models.Order, paidAmount float64) {
+	var nickname, avatar string
+	err := s.db.Pool().QueryRow(ctx, fmt.Sprintf("SELECT nickname, avatar FROM tenant_%s.members WHERE id = $1", tenantID), order.MemberID).Scan(&nickname, &avatar)
+	if err != nil {
+		s.log.Warn("Failed to fetch user info for broadcast", "error", err, "user_id", order.MemberID)
+		nickname = "某用户"
+	}
+	s.callPaymentSuccessCallback(tenantID, order.RoomID, paidAmount, 1, order, nickname, avatar)
+}
+
 // HandlePaymentNotifyPublic handles WeChat payment callback for public endpoint
 // It finds the tenant by querying all tenant schemas for the order
 func (s *PaymentService) HandlePaymentNotifyPublic(ctx context.Context, tenantID string, notify *models.WechatPaymentNotify) error {
@@ -1477,7 +1488,7 @@ func (s *PaymentService) HandleHuifuNotify(ctx context.Context, tenantID string,
 	}()
 
 	// Requirements 2.2: Push sales data update via WebSocket after payment
-	s.callPaymentSuccessCallback(tenantID, order.RoomID, paidAmount, 1)
+	s.triggerPaymentSuccess(ctx, tenantID, order, paidAmount)
 
 	s.log.Info("Huifu payment successful", "tenant_id", tenantID, "order_id", order.ID, "transaction_id", notifyData.HfSeqID)
 
@@ -1572,7 +1583,7 @@ func (s *PaymentService) processHuifuPaymentSuccess(ctx context.Context, tenantI
 	}()
 
 	// Requirements 2.2: Push sales data update via WebSocket after payment
-	s.callPaymentSuccessCallback(tenantID, order.RoomID, paidAmount, 1)
+	s.triggerPaymentSuccess(ctx, tenantID, order, paidAmount)
 
 	s.log.Info("Huifu payment processed successfully", "tenant_id", tenantID, "order_id", order.ID, "transaction_id", hfSeqID)
 

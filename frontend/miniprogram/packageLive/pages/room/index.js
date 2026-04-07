@@ -97,7 +97,18 @@ Page({
     selectedSpecs: {},            // 已选规格
     buyQuantity: 1,               // 购买数量
     totalPrice: '0.00',           // 合计金额
-    defaultAddress: null          // 默认收货地址
+    defaultAddress: null,         // 默认收货地址
+
+    // 外链商品卡片
+    externalLinkProduct: null,    // 外链商品信息 { url, title, image, price }
+
+    // UI 升级状态
+    onlineUsers: [],              // 在线用户头像列表 (最多3个)
+    likeCombo: 0,                 // 点赞连击计数
+    showEmojiBar: false,          // 快捷表情面板
+    showNotice: false,            // 直播公告
+    noticeContent: '',            // 公告内容
+    badgeBounce: false            // 购物车badge弹跳
   },
 
   // WebSocket实例
@@ -124,6 +135,9 @@ Page({
 
   // 悬浮红包倒计时定时器
   floatingRedPacketTimer: null,
+
+  // 连击点赞重置定时器
+  likeComboTimer: null,
 
   // setData优化器
   _setDataOptimizer: null,
@@ -393,7 +407,12 @@ Page({
         watchRewardEnabled: features.enable_watch_reward || false,
         watchRewardThreshold: features.watch_reward_threshold || 300,
         // 签到配置
-        signInEnabled: features.enable_sign_in || false
+        signInEnabled: features.enable_sign_in || false,
+        // UI 升级：公告
+        showNotice: !!(roomInfo.notice || roomInfo.announcement),
+        noticeContent: roomInfo.notice || roomInfo.announcement || '',
+        // UI 升级：在线用户头像列表
+        onlineUsers: roomInfo.online_users || []
       })
 
       // 如果没有播放地址，显示提示
@@ -754,7 +773,7 @@ Page({
     this.ws.on('productExplainEnd', (msg) => this.handleProductExplainEnd(msg))
     this.ws.on('explain', (msg) => this.handleProductExplain(msg))
     this.ws.on('explain_end', (msg) => this.handleProductExplainEnd(msg))
-    // 商品更新消息
+    // 商品更新消息（含外链商品）
     this.ws.on('product_update', (msg) => this.handleProductUpdate(msg))
 
     // 机器人消息 - 显示为普通弹幕
@@ -840,13 +859,17 @@ Page({
   },
 
   /**
-   * 处理用户进入消息
+   * 处理用户进入消息（升级版：含在线用户头像+VIP进场）
    */
   handleUserEnter(msg) {
+    const nickname = msg.nickname || msg.user_name || '用户'
+    const isVip = msg.level >= 5 || msg.is_vip  // 高等级用户触发VIP进场
+
     const enterMsg = {
       id: Date.now() + Math.random(),
-      type: 'enter',
-      nickname: msg.nickname || msg.user_name || '用户',
+      type: isVip ? 'vip_enter' : 'enter',
+      nickname: nickname,
+      avatar: msg.avatar,
       content: '进入直播间',
       timestamp: Date.now()
     }
@@ -856,7 +879,17 @@ Page({
       danmakuList.shift()
     }
 
-    this.setData({ danmakuList })
+    // 维护在线用户头像列表（最多保留 3 个最新进场用户）
+    const onlineUsers = [...this.data.onlineUsers]
+    if (msg.avatar && msg.user_id) {
+      // 去重
+      const exists = onlineUsers.findIndex(u => u.id === msg.user_id)
+      if (exists >= 0) onlineUsers.splice(exists, 1)
+      onlineUsers.push({ id: msg.user_id, avatar: msg.avatar, nickname })
+      if (onlineUsers.length > 3) onlineUsers.shift()
+    }
+
+    this.setData({ danmakuList, onlineUsers })
   },
 
   /**
@@ -983,10 +1016,62 @@ Page({
     }
   },
 
-  // ==================== 点赞互动 - Requirements 12.1-12.5 ====================
+  // ==================== UI 升级新增方法 ====================
 
   /**
-   * 点赞 - Requirements 12.1, 12.2
+   * 切换快捷表情面板
+   */
+  toggleEmojiBar() {
+    this.setData({ showEmojiBar: !this.data.showEmojiBar })
+  },
+
+  /**
+   * 快捷发送表情
+   */
+  sendEmoji(e) {
+    const emoji = e.currentTarget.dataset.emoji
+    if (!emoji) return
+
+    // 检查禁言
+    if (this.data.isMuted) {
+      wx.showToast({ title: '您已被禁言', icon: 'none' })
+      return
+    }
+
+    // 直接发送表情
+    if (this.ws && this.ws.isConnected) {
+      this.ws.send('danmaku', {
+        content: emoji,
+        room_id: this.data.roomId
+      })
+    }
+
+    this.setData({ showEmojiBar: false })
+  },
+
+  /**
+   * 关闭直播公告
+   */
+  closeNotice() {
+    this.setData({ showNotice: false })
+  },
+
+  /**
+   * 点击直播公告
+   */
+  toggleNotice() {
+    // 点击公告区域暂不做特殊处理
+  },
+
+  /**
+   * 阻止事件冒泡
+   */
+  preventBubble() {
+    // 空方法用于阻止事件冒泡
+  },
+
+  /**
+   * 点赞（连击 combo 升级版） - Requirements 12.1, 12.2
    */
   async onLike() {
     // 发送点赞消息
@@ -994,11 +1079,19 @@ Page({
       this.ws.send('like', { room_id: this.data.roomId })
     }
 
-    // 本地增加点赞数
+    // 连击 combo 计数
+    const newCombo = this.data.likeCombo + 1
     this.setData({
       likeCount: this.data.likeCount + 1,
-      isLiked: true
+      isLiked: true,
+      likeCombo: newCombo
     })
+
+    // 重置 combo 计时器（2秒无操作归零）
+    if (this.likeComboTimer) clearTimeout(this.likeComboTimer)
+    this.likeComboTimer = setTimeout(() => {
+      this.setData({ likeCombo: 0 })
+    }, 2000)
 
     // 显示点赞动画 - Requirements 12.2
     this.showLikeAnimation()
@@ -1243,6 +1336,22 @@ Page({
         // 如果没有 product_id，刷新整个列表
         this.refreshProductList()
       }
+    } else if (action === 'external_link') {
+      // 外链商品推送
+      console.log('[LiveRoom] 收到外链商品推送:', msg)
+      this.setData({
+        externalLinkProduct: {
+          url: msg.external_url || '',
+          title: msg.external_title || '外链商品',
+          image: msg.external_image || '',
+          price: msg.external_price || ''
+        }
+      })
+      this.handleSystemMessage({ content: '主播推荐了一个商品' })
+    } else if (action === 'close_external_link') {
+      // 关闭外链商品卡片
+      console.log('[LiveRoom] 关闭外链商品卡片')
+      this.setData({ externalLinkProduct: null })
     }
   },
 
@@ -1339,6 +1448,35 @@ Page({
    */
   closeExplainingProduct() {
     this.setData({ explainingProduct: null, explainingProductIndex: -1 })
+  },
+
+  /**
+   * 复制外链商品链接到剪贴板
+   */
+  copyExternalLink() {
+    const product = this.data.externalLinkProduct
+    if (!product || !product.url) {
+      wx.showToast({ title: '链接无效', icon: 'none' })
+      return
+    }
+    wx.setClipboardData({
+      data: product.url,
+      success: () => {
+        wx.showModal({
+          title: '链接已复制',
+          content: '商品链接已复制到剪贴板，请在浏览器中粘贴打开购买',
+          showCancel: false,
+          confirmText: '知道了'
+        })
+      }
+    })
+  },
+
+  /**
+   * 关闭外链商品卡片
+   */
+  closeExternalLinkCard() {
+    this.setData({ externalLinkProduct: null })
   },
 
   // ==================== 半屏快速购买 ====================

@@ -75,6 +75,9 @@
               <span>用户管理</span>
             </template>
             <el-menu-item index="/user/member">会员列表</el-menu-item>
+            <el-menu-item index="/user/tag">标签管理</el-menu-item>
+            <el-menu-item index="/member/points-settings">积分配置</el-menu-item>
+            <el-menu-item index="/member/points-detail">积分明细</el-menu-item>
           </el-sub-menu>
           <el-sub-menu index="distribution">
             <template #title>
@@ -106,10 +109,18 @@
               <el-icon><Present /></el-icon>
               <span>营销中心</span>
             </template>
+            <el-menu-item index="/marketing/center">营销总览</el-menu-item>
             <el-menu-item index="/marketing/coupon">优惠券管理</el-menu-item>
             <el-menu-item index="/marketing/promotion">促销活动</el-menu-item>
             <el-menu-item index="/marketing/seckill">秒杀活动</el-menu-item>
             <el-menu-item index="/marketing/combination">拼团活动</el-menu-item>
+            <el-menu-item index="/marketing/sign-in">签到有礼</el-menu-item>
+            <el-menu-item index="/marketing/points-mall">积分商城</el-menu-item>
+            <el-menu-item index="/marketing/task-center">任务中心</el-menu-item>
+            <el-menu-item index="/marketing/bargain">砍价活动</el-menu-item>
+            <el-menu-item index="/marketing/presale">预售活动</el-menu-item>
+            <el-menu-item index="/marketing/lottery">转盘抽奖</el-menu-item>
+            <el-menu-item index="/marketing/newcomer">新人专享</el-menu-item>
           </el-sub-menu>
           <el-sub-menu index="logistics">
             <template #title>
@@ -118,6 +129,16 @@
             </template>
             <el-menu-item index="/logistics/express">快递公司</el-menu-item>
             <el-menu-item index="/logistics/freight">运费模板</el-menu-item>
+            <el-menu-item index="/logistics/waybill">电子面单</el-menu-item>
+          </el-sub-menu>
+          <el-sub-menu index="store">
+            <template #title>
+              <el-icon><OfficeBuilding /></el-icon>
+              <span>门店管理</span>
+            </template>
+            <el-menu-item index="/store/list">门店列表</el-menu-item>
+            <el-menu-item index="/store/clerks">店员管理</el-menu-item>
+            <el-menu-item index="/store/verifications">核销记录</el-menu-item>
           </el-sub-menu>
           <el-sub-menu index="statistic">
             <template #title>
@@ -156,9 +177,14 @@
               小程序配置
             </el-menu-item>
             <el-menu-item index="/settings/payment">支付配置</el-menu-item>
+            <el-menu-item index="/settings/trade">交易设置</el-menu-item>
+            <el-menu-item index="/settings/sms">短信通道配置</el-menu-item>
             <el-menu-item index="/settings/feature-switch">功能开关</el-menu-item>
             <el-menu-item index="/settings/operator">操作员管理</el-menu-item>
             <el-menu-item index="/settings/role">角色权限</el-menu-item>
+            <el-menu-item index="/settings/form">万能表单</el-menu-item>
+            <el-menu-item index="/settings/attachment">素材管理</el-menu-item>
+            <el-menu-item index="/settings/operation-log">操作日志</el-menu-item>
           </el-sub-menu>
         </el-menu>
       </el-scrollbar>
@@ -227,7 +253,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/store/user'
 import { authApi } from '@/api/auth'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
-import { SwitchButton, UserFilled, Key, Brush, Present, Warning, Iphone } from '@element-plus/icons-vue'
+import { SwitchButton, UserFilled, Key, Brush, Present, Warning, Iphone, OfficeBuilding } from '@element-plus/icons-vue'
 import { useComplaintStore } from '@/store/complaint'
 import { NotificationIcon } from '@/components/complaint'
 import { onMounted } from 'vue'
@@ -335,7 +361,26 @@ const pageTitle = computed(() => {
     '/diy/product-detail': '商品详情装修',
     '/diy/floating-menu': '悬浮菜单',
     '/complaint': '投诉列表',
-    '/complaint/dashboard': '客诉统计'
+    '/complaint/dashboard': '客诉统计',
+    '/member/points-settings': '积分配置',
+    '/member/points-detail': '积分明细',
+    '/settings/trade': '交易设置',
+    '/settings/sms': '短信通道配置',
+    '/marketing/center': '营销中心',
+    '/marketing/sign-in': '签到有礼',
+    '/marketing/points-mall': '积分商城',
+    '/marketing/task-center': '任务中心',
+    '/store/list': '门店管理',
+    '/store/clerks': '店员管理',
+    '/store/verifications': '核销记录',
+    '/marketing/bargain': '砍价活动',
+    '/marketing/presale': '预售活动',
+    '/marketing/lottery': '转盘抽奖',
+    '/logistics/waybill': '电子面单',
+    '/settings/form': '万能表单',
+    '/settings/attachment': '素材管理',
+    '/settings/operation-log': '操作日志',
+    '/marketing/newcomer': '新人专享'
   }
   return titles[route.path] || ''
 })

@@ -61,6 +61,42 @@
           </div>
         </el-tab-pane>
 
+        <el-tab-pane label="模版市场" name="templates">
+          <!-- 行业筛选 -->
+          <div class="template-filter">
+            <div
+              v-for="cat in industryCategories"
+              :key="cat.name"
+              class="filter-chip"
+              :class="{ active: selectedIndustry === cat.name }"
+              @click="selectedIndustry = cat.name"
+            >
+              <span>{{ cat.icon }}</span>
+              <span>{{ cat.label }}</span>
+            </div>
+          </div>
+          <!-- 模版卡片 -->
+          <div class="template-cards">
+            <div v-for="tpl in filteredTemplates" :key="tpl.id" class="tpl-card">
+              <div class="tpl-cover" :style="{ background: `linear-gradient(135deg, ${tpl.coverGradient[0]}, ${tpl.coverGradient[1]})` }">
+                <span class="tpl-emoji">{{ tpl.coverEmoji }}</span>
+                <div class="tpl-tags">
+                  <span v-for="tag in tpl.tags" :key="tag" class="tpl-tag">{{ tag }}</span>
+                </div>
+              </div>
+              <div class="tpl-info">
+                <div class="tpl-name">{{ tpl.name }}</div>
+                <div class="tpl-desc">{{ tpl.description }}</div>
+                <div class="tpl-actions">
+                  <span class="tpl-meta">{{ tpl.components.length }} 个组件</span>
+                  <el-button type="primary" size="small" @click="useTemplate(tpl)">使用模版</el-button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <el-empty v-if="filteredTemplates.length === 0" description="暂无此分类的模版" />
+        </el-tab-pane>
+
         <el-tab-pane label="使用说明" name="guide">
           <div class="guide-content">
             <h3>📖 店铺装修使用指南</h3>
@@ -158,12 +194,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import { getDiyPageList, deleteDiyPage, setHomePage, publishDiyPage, copyDiyPage, createDiyPage } from '@/api/diy'
 import type { DiyPage } from '@/api/diy'
+import { presetTemplates, industryCategories, applyTemplate } from '@/components/diy/components/templates'
+import type { DiyTemplate } from '@/components/diy/components/templates'
 
 const router = useRouter()
 const loading = ref(false)
@@ -177,6 +215,12 @@ const perPage = ref(10)
 
 const createDialogVisible = ref(false)
 const newPageForm = ref({ name: '' })
+const selectedIndustry = ref('all')
+
+const filteredTemplates = computed(() => {
+  if (selectedIndustry.value === 'all') return presetTemplates
+  return presetTemplates.filter((t: DiyTemplate) => t.industry === selectedIndustry.value)
+})
 
 function formatDate(dateStr: string) {
   if (!dateStr) return '-'
@@ -292,6 +336,27 @@ async function deletePage(row: DiyPage) {
   }
 }
 
+// 使用模版：创建新页面并带上模版数据
+async function useTemplate(tpl: DiyTemplate) {
+  try {
+    const data = applyTemplate(tpl)
+    const res = await createDiyPage({
+      name: tpl.name,
+      type: 'home',
+      config: {
+        page: data.pageConfig,
+        components: data.components
+      }
+    }) as any
+    ElMessage.success(`已基于「${tpl.name}」创建页面`)
+    const pageId = res?.data?.id || res?.id
+    if (pageId) router.push(`/diy/editor/${pageId}`)
+    else loadPageList()
+  } catch (e: any) {
+    ElMessage.error(e.response?.data?.error || '创建失败')
+  }
+}
+
 onMounted(() => {
   loadPageList()
 })
@@ -362,5 +427,84 @@ onMounted(() => {
 :deep(.el-descriptions__label) {
   width: 100px;
   font-weight: 500;
+}
+
+// 模版市场样式
+.template-filter {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.filter-chip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 14px;
+  border-radius: 20px;
+  cursor: pointer;
+  font-size: 13px;
+  color: #666;
+  background: #f5f5f5;
+  transition: all 0.2s;
+  &:hover { background: #e8e8e8; }
+  &.active { background: #409eff; color: #fff; font-weight: 500; }
+}
+
+.template-cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+
+.tpl-card {
+  border-radius: 12px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #eee;
+  transition: all 0.25s;
+  cursor: default;
+  &:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.1); transform: translateY(-2px); }
+}
+
+.tpl-cover {
+  height: 100px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  .tpl-emoji { font-size: 36px; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2)); }
+  .tpl-tags {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: flex;
+    gap: 4px;
+  }
+  .tpl-tag {
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.3);
+    color: #fff;
+    backdrop-filter: blur(4px);
+  }
+}
+
+.tpl-info {
+  padding: 12px;
+  .tpl-name { font-size: 14px; font-weight: 600; color: #333; margin-bottom: 6px; }
+  .tpl-desc {
+    font-size: 12px; color: #999; line-height: 1.5;
+    display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden; min-height: 36px;
+  }
+  .tpl-actions {
+    display: flex; align-items: center; justify-content: space-between; margin-top: 10px;
+    .tpl-meta { font-size: 11px; color: #bbb; }
+  }
 }
 </style>

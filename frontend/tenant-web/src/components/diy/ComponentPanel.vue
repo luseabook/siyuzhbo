@@ -2,6 +2,7 @@
   <div class="component-panel">
     <div class="panel-header">
       <span class="panel-title">组件库</span>
+      <span class="panel-count">{{ totalCount }} 个组件</span>
     </div>
     <div class="component-groups">
       <div 
@@ -23,24 +24,34 @@
           </el-icon>
         </div>
         <el-collapse-transition>
-          <div v-show="!collapsedGroups.has(group.name)" class="component-list">
-            <div
-              v-for="comp in group.components"
-              :key="comp.type"
-              class="component-item"
-              :class="{ 'is-disabled': isComponentDisabled(comp) }"
-              :draggable="!isComponentDisabled(comp)"
-              @dragstart="handleDragStart($event, comp)"
-              @click="handleClick(comp)"
+          <div v-show="!collapsedGroups.has(group.name)" class="component-list-wrapper">
+            <draggable
+              class="component-list"
+              :list="group.components"
+              :group="{ name: 'diy-components', pull: 'clone', put: false }"
+              :sort="false"
+              :clone="cloneComponent"
+              item-key="type"
+              ghost-class="drag-ghost"
+              drag-class="drag-active"
+              :animation="150"
             >
-              <div class="component-icon-wrapper">
-                <component :is="getComponentIcon(comp.icon)" class="component-icon" />
-              </div>
-              <span class="component-name">{{ comp.name }}</span>
-              <span v-if="comp.maxCount" class="component-limit">
-                {{ getComponentCount(comp.type) }}/{{ comp.maxCount }}
-              </span>
-            </div>
+              <template #item="{ element: comp }">
+                <div
+                  class="component-item"
+                  :class="{ 'is-disabled': isComponentDisabled(comp) }"
+                  @click="handleClick(comp)"
+                >
+                  <div class="component-icon-wrapper">
+                    <component :is="getComponentIcon(comp.icon)" class="component-icon" />
+                  </div>
+                  <span class="component-name">{{ comp.name }}</span>
+                  <span v-if="comp.maxCount" class="component-limit">
+                    {{ getComponentCount(comp.type) }}/{{ comp.maxCount }}
+                  </span>
+                </div>
+              </template>
+            </draggable>
           </div>
         </el-collapse-transition>
       </div>
@@ -50,6 +61,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import draggable from 'vuedraggable'
 import { ElMessage } from 'element-plus'
 import {
   ArrowDown,
@@ -73,7 +85,7 @@ import {
   Present
 } from '@element-plus/icons-vue'
 import type { ComponentType, ComponentConfig, DIYComponent } from './components/types'
-import { componentConfigs, componentGroups } from './components/defaults'
+import { componentConfigs, componentGroups, generateComponentId } from './components/defaults'
 
 // Props
 const props = defineProps<{
@@ -140,6 +152,9 @@ const groupedComponents = computed(() => {
   }))
 })
 
+// Total component count
+const totalCount = computed(() => componentConfigs.length)
+
 // Get count of a specific component type in current editor
 function getComponentCount(type: ComponentType): number {
   if (!props.components) return 0
@@ -152,17 +167,20 @@ function isComponentDisabled(comp: ComponentConfig): boolean {
   return getComponentCount(comp.type) >= comp.maxCount
 }
 
-// Handle drag start
-function handleDragStart(event: DragEvent, comp: ComponentConfig) {
-  if (isComponentDisabled(comp)) {
-    event.preventDefault()
-    return
+// Clone handler for vuedraggable — generates a new DIYComponent instance from the config
+function cloneComponent(comp: ComponentConfig) {
+  return {
+    id: generateComponentId(),
+    type: comp.type,
+    name: comp.name,
+    props: { ...comp.defaultProps },
+    isHidden: false,
+    // Pass along internal marker for PhonePreview to detect clone-drops
+    _isNew: true
   }
-  event.dataTransfer?.setData('component', JSON.stringify(comp))
-  event.dataTransfer!.effectAllowed = 'copy'
 }
 
-// Handle click to add component
+// Handle click to add component (fallback for non-drag)
 function handleClick(comp: ComponentConfig) {
   if (isComponentDisabled(comp)) {
     ElMessage.warning(`${comp.name}组件最多添加${comp.maxCount}个`)
@@ -187,12 +205,20 @@ function handleClick(comp: ComponentConfig) {
   padding: 16px 20px;
   border-bottom: 1px solid #e8e8e8;
   background: #fafafa;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .panel-title {
   font-size: 16px;
   font-weight: 600;
   color: #333;
+}
+
+.panel-count {
+  font-size: 12px;
+  color: #999;
 }
 
 .component-groups {
@@ -267,11 +293,14 @@ function handleClick(comp: ComponentConfig) {
   }
 }
 
+.component-list-wrapper {
+  padding: 0 12px 8px;
+}
+
 .component-list {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
-  padding: 8px 12px 16px;
 }
 
 .component-item {
@@ -349,5 +378,21 @@ function handleClick(comp: ComponentConfig) {
   font-size: 10px;
   color: #999;
   margin-top: 2px;
+}
+
+// 拖拽幽灵样式
+.drag-ghost {
+  opacity: 0.4;
+  background: #e6f7ff !important;
+  border: 2px dashed #1890ff;
+  border-radius: 8px;
+}
+
+.drag-active {
+  opacity: 0.9;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(24, 144, 255, 0.3);
+  border-radius: 8px;
+  transform: scale(1.05);
 }
 </style>

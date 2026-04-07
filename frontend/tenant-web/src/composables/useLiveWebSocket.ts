@@ -75,7 +75,7 @@ export interface DanmakuData {
 // Product update data
 export interface ProductUpdateData {
   product_id: string
-  action: 'add' | 'remove' | 'explain' | 'close_explain' | 'update'
+  action: 'add' | 'remove' | 'explain' | 'close_explain' | 'update' | 'external_link' | 'close_external_link'
   product?: {
     id: string
     room_id: string
@@ -89,6 +89,11 @@ export interface ProductUpdateData {
     sales_count: number
     created_at: string
   }
+  // 外链商品字段
+  external_url?: string
+  external_title?: string
+  external_image?: string
+  external_price?: string
 }
 
 // Stream status data

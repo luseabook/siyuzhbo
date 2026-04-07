@@ -198,6 +198,35 @@
                   @products-change="handleProductsChange"
                 />
               </div>
+              <!-- 外链商品推送 -->
+              <div class="external-link-section">
+                <div class="section-title" style="display:flex;justify-content:space-between;align-items:center;">
+                  <span>🔗 外链商品推送</span>
+                  <el-button 
+                    v-if="externalLinkProduct" 
+                    type="danger" 
+                    size="small" 
+                    @click="closeExternalLink"
+                  >关闭外链</el-button>
+                </div>
+                <div v-if="externalLinkProduct" class="external-link-active">
+                  <div class="external-link-preview">
+                    <img v-if="externalLinkProduct.image" :src="externalLinkProduct.image" class="mini-image" />
+                    <div class="external-link-info">
+                      <span class="name">{{ externalLinkProduct.title }}</span>
+                      <span class="price" v-if="externalLinkProduct.price">¥{{ externalLinkProduct.price }}</span>
+                    </div>
+                  </div>
+                  <el-tag type="success" size="small">已推送</el-tag>
+                </div>
+                <div v-else class="external-link-form">
+                  <el-input v-model="externalLinkForm.url" placeholder="商品链接URL" size="small" clearable style="margin-bottom: 6px;" />
+                  <el-input v-model="externalLinkForm.title" placeholder="商品标题" size="small" clearable style="margin-bottom: 6px;" />
+                  <el-input v-model="externalLinkForm.image" placeholder="商品图片URL（可选）" size="small" clearable style="margin-bottom: 6px;" />
+                  <el-input v-model="externalLinkForm.price" placeholder="商品价格（可选）" size="small" clearable style="margin-bottom: 6px;" />
+                  <el-button type="primary" size="small" :disabled="!externalLinkForm.url || !externalLinkForm.title" @click="pushExternalLink" style="width: 100%;">推送外链商品</el-button>
+                </div>
+              </div>
             </div>
           </el-tab-pane>
           
@@ -436,6 +465,43 @@ async function cancelHotSales() {
   } catch (err) {
     ElMessage.error('关闭热卖失败')
   }
+}
+
+// ==================== 外链商品推送 ====================
+interface ExternalLinkInfo {
+  url: string
+  title: string
+  image: string
+  price: string
+}
+const externalLinkForm = ref<ExternalLinkInfo>({ url: '', title: '', image: '', price: '' })
+const externalLinkProduct = ref<ExternalLinkInfo | null>(null)
+
+function pushExternalLink() {
+  const { url, title, image, price } = externalLinkForm.value
+  if (!url || !title) {
+    ElMessage.warning('请填写商品链接和标题')
+    return
+  }
+  // 通过 WebSocket 推送外链商品卡片
+  sendMessage(WS_MSG_TYPES.PRODUCT_UPDATE, {
+    action: 'external_link',
+    external_url: url,
+    external_title: title,
+    external_image: image,
+    external_price: price,
+  })
+  externalLinkProduct.value = { url, title, image, price }
+  ElMessage.success('外链商品已推送')
+}
+
+function closeExternalLink() {
+  sendMessage(WS_MSG_TYPES.PRODUCT_UPDATE, {
+    action: 'close_external_link',
+  })
+  externalLinkProduct.value = null
+  externalLinkForm.value = { url: '', title: '', image: '', price: '' }
+  ElMessage.success('外链已关闭')
 }
 
 // Handle products change from RoomProductList
@@ -1728,5 +1794,73 @@ onUnmounted(() => {
 /* RTC Badge */
 .rtc-badge :deep(.el-badge__content) {
   background-color: #f56c6c;
+}
+
+/* External Link Section */
+.external-link-section {
+  margin-top: 12px;
+  padding: 12px;
+  background: #21262d;
+  border-radius: 6px;
+  border: 1px solid #30363d;
+}
+
+.external-link-section .section-title {
+  font-size: 13px;
+  color: #c9d1d9;
+  margin-bottom: 10px;
+  font-weight: 500;
+}
+
+.external-link-form :deep(.el-input__wrapper) {
+  background: #161b22;
+  box-shadow: none;
+  border: 1px solid #30363d;
+}
+
+.external-link-form :deep(.el-input__inner) {
+  color: #c9d1d9;
+}
+
+.external-link-active {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.external-link-preview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.external-link-preview .mini-image {
+  width: 36px;
+  height: 36px;
+  border-radius: 4px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.external-link-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.external-link-info .name {
+  color: #c9d1d9;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.external-link-info .price {
+  color: #ff9800;
+  font-size: 13px;
+  font-weight: 500;
 }
 </style>

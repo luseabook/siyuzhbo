@@ -981,7 +981,7 @@
   z-index: 1;
 }
 
-/* 顶部信息栏 */
+/* ========== 顶部信息栏（升级版） ========== */
 .v-top-bar {
   position: absolute;
   top: 0;
@@ -998,56 +998,193 @@
 .v-anchor-card {
   display: flex;
   align-items: center;
-  background: rgba(0,0,0,0.4);
+  background: rgba(0,0,0,0.45);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border-radius: 40rpx;
   padding: 8rpx 16rpx 8rpx 8rpx;
 }
 
-.v-anchor-avatar {
-  width: 64rpx;
-  height: 64rpx;
+/* LIVE 脉冲标签 */
+.v-live-badge {
+  display: flex;
+  align-items: center;
+  background: linear-gradient(135deg, #ff4757, #ff6348);
+  border-radius: 8rpx;
+  padding: 4rpx 10rpx;
+  margin-right: 8rpx;
+}
+
+.v-live-dot {
+  width: 12rpx;
+  height: 12rpx;
+  background: #fff;
   border-radius: 50%;
-  border: 2rpx solid #fff;
+  margin-right: 6rpx;
+  animation: livePulse 1.5s ease-in-out infinite;
+}
+
+@keyframes livePulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.7); }
+}
+
+.v-live-text {
+  color: #fff;
+  font-size: 20rpx;
+  font-weight: bold;
+  letter-spacing: 2rpx;
+}
+
+/* 主播头像动态渐变边框 */
+.v-avatar-ring {
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 50%;
+  padding: 4rpx;
+  background: linear-gradient(135deg, #ff4757, #ffa502, #ff6348, #ff4757);
+  background-size: 300% 300%;
+  animation: avatarRingRotate 3s ease infinite;
+}
+
+@keyframes avatarRingRotate {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.v-anchor-avatar {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 2rpx solid #000;
 }
 
 .v-anchor-info {
   margin-left: 12rpx;
   display: flex;
   flex-direction: column;
+  max-width: 160rpx;
 }
 
 .v-anchor-name {
   color: #fff;
   font-size: 26rpx;
   font-weight: bold;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .v-viewer-count {
-  color: rgba(255,255,255,0.8);
+  color: rgba(255,255,255,0.75);
   font-size: 20rpx;
 }
 
 .v-follow-btn {
-  margin-left: 16rpx;
+  margin-left: 12rpx;
   padding: 8rpx 20rpx;
-  background: #ff4d4f;
+  background: linear-gradient(135deg, #ff4757, #ff6348);
   color: #fff;
   font-size: 22rpx;
   border-radius: 20rpx;
+  font-weight: 500;
 }
 
 .v-follow-btn.followed {
-  background: rgba(255,255,255,0.3);
+  background: rgba(255,255,255,0.2);
+  padding: 8rpx 14rpx;
+}
+
+/* 顶部右侧区域 */
+.v-top-right {
+  display: flex;
+  align-items: center;
+}
+
+/* 在线用户头像列 */
+.v-online-users {
+  display: flex;
+  align-items: center;
+  background: rgba(0,0,0,0.4);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-radius: 30rpx;
+  padding: 6rpx 12rpx 6rpx 6rpx;
+  margin-right: 12rpx;
+}
+
+.v-online-avatar {
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 50%;
+  border: 2rpx solid rgba(255,255,255,0.5);
+  margin-left: -12rpx;
+}
+
+.v-online-avatar:first-child {
+  margin-left: 0;
+}
+
+.v-online-count {
+  color: rgba(255,255,255,0.9);
+  font-size: 22rpx;
+  margin-left: 8rpx;
+  font-weight: 500;
 }
 
 .v-close-btn {
-  width: 60rpx;
-  height: 60rpx;
+  width: 56rpx;
+  height: 56rpx;
   display: flex;
   justify-content: center;
   align-items: center;
   background: rgba(0,0,0,0.4);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border-radius: 50%;
+}
+
+/* ========== 直播间公告 ========== */
+.v-notice-bar {
+  position: absolute;
+  top: 140rpx;
+  left: 24rpx;
+  right: 24rpx;
+  display: flex;
+  align-items: center;
+  background: rgba(0,0,0,0.5);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-radius: 12rpx;
+  padding: 16rpx 20rpx;
+  z-index: 10;
+  animation: noticeSlideIn 0.4s ease-out;
+}
+
+@keyframes noticeSlideIn {
+  from { opacity: 0; transform: translateY(-20rpx); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.v-notice-icon {
+  font-size: 28rpx;
+  margin-right: 12rpx;
+  flex-shrink: 0;
+}
+
+.v-notice-text {
+  flex: 1;
+  color: rgba(255,255,255,0.9);
+  font-size: 24rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.v-notice-close {
+  margin-left: 12rpx;
+  flex-shrink: 0;
 }
 
 /* 跑马灯 */
@@ -1063,24 +1200,112 @@
   white-space: nowrap;
 }
 
-/* 弹幕区域 */
+/* ========== 弹幕区域（升级版） ========== */
 .v-danmaku-area {
   position: absolute;
   left: 0;
   bottom: 200rpx;
-  width: 70%;
+  width: 72%;
   max-height: 400rpx;
   padding: 0 24rpx;
   z-index: 10;
 }
 
 .v-danmaku-item {
-  display: block;
-  margin-bottom: 12rpx;
-  padding: 8rpx 16rpx;
-  background: rgba(0,0,0,0.4);
-  border-radius: 8rpx;
+  margin-bottom: 10rpx;
   clear: both;
+}
+
+/* 弹幕淡入动画 */
+.v-danmaku-fade {
+  animation: danmakuFadeIn 0.35s ease-out;
+}
+
+@keyframes danmakuFadeIn {
+  from { opacity: 0; transform: translateX(-30rpx); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+/* 普通弹幕气泡 */
+.v-chat-bubble {
+  display: flex;
+  align-items: flex-start;
+}
+
+.v-chat-avatar {
+  width: 48rpx;
+  height: 48rpx;
+  border-radius: 50%;
+  margin-right: 10rpx;
+  flex-shrink: 0;
+  border: 1rpx solid rgba(255,255,255,0.3);
+}
+
+.v-chat-body {
+  background: rgba(0,0,0,0.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  border-radius: 16rpx;
+  padding: 10rpx 16rpx;
+  max-width: 90%;
+}
+
+.v-chat-meta {
+  display: flex;
+  align-items: center;
+  margin-bottom: 4rpx;
+}
+
+/* 等级徽章 */
+.v-level-badge {
+  padding: 2rpx 10rpx;
+  border-radius: 8rpx;
+  color: #fff;
+  font-size: 18rpx;
+  font-weight: 600;
+  margin-right: 8rpx;
+  flex-shrink: 0;
+}
+
+.v-chat-nickname {
+  color: #74b9ff;
+  font-size: 22rpx;
+  margin-right: 6rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 200rpx;
+}
+
+.v-chat-nickname.v-is-anchor {
+  color: #ff6b6b;
+  font-weight: bold;
+}
+
+.v-anchor-tag {
+  background: #ff4757;
+  color: #fff;
+  font-size: 18rpx;
+  padding: 2rpx 8rpx;
+  border-radius: 6rpx;
+  margin-left: 4rpx;
+  flex-shrink: 0;
+}
+
+.v-chat-content {
+  color: #fff;
+  font-size: 26rpx;
+  word-break: break-all;
+  line-height: 1.5;
+}
+
+/* 系统消息气泡 */
+.v-system-bubble {
+  display: inline-block;
+  background: rgba(255,193,7,0.15);
+  border: 1rpx solid rgba(255,193,7,0.3);
+  border-radius: 12rpx;
+  padding: 8rpx 16rpx;
 }
 
 .v-system-msg {
@@ -1088,24 +1313,51 @@
   font-size: 24rpx;
 }
 
+/* 进场消息 */
 .v-enter-msg {
-  color: rgba(255,255,255,0.7);
+  color: rgba(255,255,255,0.55);
   font-size: 22rpx;
+  padding: 4rpx 0;
 }
 
-.v-chat-nickname {
-  color: #4fc3f7;
-  font-size: 24rpx;
-  margin-right: 8rpx;
+/* VIP 进场横幅 */
+.v-vip-enter {
+  animation: vipEnterSlide 0.6s ease-out;
 }
 
-.v-chat-content {
-  color: #fff;
+.v-vip-banner {
+  background: linear-gradient(135deg, rgba(255,215,0,0.25), rgba(255,107,107,0.25));
+  border: 1rpx solid rgba(255,215,0,0.4);
+  border-radius: 12rpx;
+  padding: 12rpx 24rpx;
+}
+
+.v-vip-banner-text {
+  color: #ffd700;
   font-size: 26rpx;
-  word-break: break-all;
+  font-weight: bold;
 }
 
-/* 讲解中商品卡片容器（抖音风格：右下角大卡片） */
+@keyframes vipEnterSlide {
+  from { opacity: 0; transform: translateX(-100rpx) scale(0.9); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+/* 订单播报 */
+.v-order-feed {
+  display: inline-block;
+  background: linear-gradient(135deg, rgba(46,213,115,0.2), rgba(0,206,209,0.15));
+  border: 1rpx solid rgba(46,213,115,0.3);
+  border-radius: 12rpx;
+  padding: 8rpx 16rpx;
+}
+
+.v-order-text {
+  color: #2ed573;
+  font-size: 24rpx;
+}
+
+/* ========== 讲解商品卡片（升级版） ========== */
 .v-product-card-wrapper {
   position: absolute;
   right: 24rpx;
@@ -1113,7 +1365,17 @@
   z-index: 10;
 }
 
-/* 热卖标签（卡片外部右上角突出） */
+/* 滑入动画 */
+.v-slide-in-right {
+  animation: slideInRight 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+@keyframes slideInRight {
+  from { opacity: 0; transform: translateX(100rpx); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+/* 热卖标签 */
 .v-product-hot {
   position: absolute;
   top: -24rpx;
@@ -1159,13 +1421,19 @@
   align-items: flex-start;
   padding: 28rpx 20rpx 24rpx;
   position: relative;
+  flex-wrap: wrap;
 }
 
-/* 讲解中状态 */
-.v-product-status {
-  position: absolute;
-  top: 10rpx;
-  left: 20rpx;
+/* 讲解中状态栏（顶部横条） */
+.v-product-status-bar {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12rpx;
+}
+
+.v-status-left {
   display: flex;
   align-items: center;
 }
@@ -1190,18 +1458,28 @@
   font-weight: 500;
 }
 
+.v-stock-warn {
+  color: #ff4757;
+  font-size: 22rpx;
+  font-weight: 600;
+  animation: stockWarnFlash 2s ease-in-out infinite;
+}
+
+@keyframes stockWarnFlash {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
 .v-product-img {
   width: 140rpx;
   height: 140rpx;
   border-radius: 16rpx;
   flex-shrink: 0;
-  margin-top: 28rpx;
 }
 
 .v-product-info {
   flex: 1;
   margin-left: 20rpx;
-  margin-top: 28rpx;
   min-width: 0;
 }
 
@@ -1219,13 +1497,22 @@
 .v-product-price-row {
   display: flex;
   align-items: baseline;
-  margin-top: 16rpx;
+  margin-top: 12rpx;
+  flex-wrap: wrap;
+}
+
+.v-price-group {
+  display: flex;
+  align-items: baseline;
 }
 
 .v-price-label {
   color: #ff4d4f;
-  font-size: 22rpx;
-  margin-right: 6rpx;
+  font-size: 20rpx;
+  margin-right: 4rpx;
+  background: rgba(255,77,79,0.1);
+  padding: 2rpx 8rpx;
+  border-radius: 4rpx;
 }
 
 .v-price-symbol {
@@ -1238,6 +1525,45 @@
   color: #ff4d4f;
   font-size: 44rpx;
   font-weight: bold;
+}
+
+.v-price-original {
+  color: #999;
+  font-size: 24rpx;
+  text-decoration: line-through;
+  margin-left: 10rpx;
+}
+
+/* 库存进度条 */
+.v-stock-bar {
+  margin-top: 12rpx;
+  height: 28rpx;
+  background: #f0f0f0;
+  border-radius: 14rpx;
+  position: relative;
+  overflow: hidden;
+}
+
+.v-stock-progress {
+  height: 100%;
+  background: linear-gradient(90deg, #ff4757, #ff6348, #ffa502);
+  border-radius: 14rpx;
+  transition: width 0.5s ease;
+}
+
+.v-stock-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 18rpx;
+  font-weight: bold;
+  text-shadow: 0 1rpx 2rpx rgba(0,0,0,0.3);
 }
 
 .v-buy-btn {
@@ -1253,11 +1579,11 @@
   align-items: center;
   flex-shrink: 0;
   margin-left: 12rpx;
-  margin-top: 50rpx;
+  align-self: center;
   box-shadow: 0 6rpx 16rpx rgba(255,71,87,0.5);
 }
 
-/* 点赞动画（右下角） */
+/* ========== 点赞动画（右下角） ========== */
 .v-like-animations {
   position: absolute;
   right: 40rpx;
@@ -1276,12 +1602,13 @@
 }
 
 @keyframes vFloatUp {
-  0% { opacity: 1; transform: translateY(0) scale(1); }
-  50% { opacity: 1; transform: translateY(-200rpx) scale(1.3); }
-  100% { opacity: 0; transform: translateY(-400rpx) scale(0.8); }
+  0% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
+  30% { opacity: 1; transform: translateY(-120rpx) scale(1.4) rotate(-15deg); }
+  60% { opacity: 0.8; transform: translateY(-250rpx) scale(1.1) rotate(10deg); }
+  100% { opacity: 0; transform: translateY(-400rpx) scale(0.6) rotate(-5deg); }
 }
 
-/* 底部输入栏 */
+/* ========== 底部操作栏（升级版） ========== */
 .v-bottom-bar {
   position: absolute;
   left: 0;
@@ -1291,14 +1618,16 @@
   align-items: center;
   padding: 20rpx 24rpx;
   padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
-  background: linear-gradient(to top, rgba(0,0,0,0.6), transparent);
+  background: linear-gradient(to top, rgba(0,0,0,0.7), rgba(0,0,0,0.2), transparent);
   z-index: 10;
 }
 
 .v-input-box {
   flex: 1;
   height: 80rpx;
-  background: rgba(255,255,255,0.25);
+  background: rgba(255,255,255,0.2);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   border-radius: 40rpx;
   display: flex;
   align-items: center;
@@ -1315,21 +1644,29 @@
 }
 
 .v-direct-input::placeholder {
-  color: rgba(255,255,255,0.7);
+  color: rgba(255,255,255,0.5);
+}
+
+/* 快捷表情触发按钮 */
+.v-emoji-trigger {
+  font-size: 40rpx;
+  margin-right: 8rpx;
+  flex-shrink: 0;
 }
 
 /* 内联发送按钮 */
 .v-send-btn-inline {
-  padding: 12rpx 24rpx;
-  background: #ff4d4f;
+  padding: 10rpx 22rpx;
+  background: linear-gradient(135deg, #ff4757, #ff6348);
   color: #fff;
   font-size: 26rpx;
   border-radius: 30rpx;
   flex-shrink: 0;
+  font-weight: 500;
 }
 
 .v-input-placeholder {
-  color: rgba(255,255,255,0.7);
+  color: rgba(255,255,255,0.5);
   font-size: 28rpx;
 }
 
@@ -1348,6 +1685,8 @@
   justify-content: center;
   align-items: center;
   background: rgba(255,255,255,0.15);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   border-radius: 50%;
   margin-left: 16rpx;
   position: relative;
@@ -1355,12 +1694,18 @@
   padding: 0;
   box-sizing: border-box;
   flex-shrink: 0;
+  transition: transform 0.15s ease;
+}
+
+.v-bottom-btn:active {
+  transform: scale(0.9);
 }
 
 .v-bottom-btn::after {
   display: none;
 }
 
+/* Badge 弹跳动画 */
 .v-btn-badge {
   position: absolute;
   top: -4rpx;
@@ -1375,6 +1720,89 @@
   justify-content: center;
   align-items: center;
   padding: 0 6rpx;
+}
+
+.v-badge-bounce {
+  animation: badgeBounce 0.5s ease;
+}
+
+@keyframes badgeBounce {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.4); }
+  60% { transform: scale(0.8); }
+  100% { transform: scale(1); }
+}
+
+/* 点赞连击 Combo */
+.v-like-btn.v-like-active {
+  animation: likeActivePulse 0.3s ease;
+}
+
+@keyframes likeActivePulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+
+.v-like-combo {
+  position: absolute;
+  top: -18rpx;
+  right: -10rpx;
+  background: linear-gradient(135deg, #ff4757, #ffa502);
+  color: #fff;
+  font-size: 20rpx;
+  font-weight: bold;
+  padding: 2rpx 10rpx;
+  border-radius: 12rpx;
+  animation: comboPopIn 0.3s ease;
+}
+
+@keyframes comboPopIn {
+  from { transform: scale(0) translateY(10rpx); opacity: 0; }
+  to { transform: scale(1) translateY(0); opacity: 1; }
+}
+
+/* ========== 快捷表情面板 ========== */
+.v-emoji-panel {
+  position: absolute;
+  left: 24rpx;
+  right: 24rpx;
+  bottom: calc(120rpx + env(safe-area-inset-bottom));
+  background: rgba(0,0,0,0.7);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-radius: 20rpx;
+  padding: 24rpx;
+  z-index: 11;
+  animation: emojiPanelSlideUp 0.3s ease-out;
+}
+
+@keyframes emojiPanelSlideUp {
+  from { opacity: 0; transform: translateY(40rpx); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.v-emoji-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+}
+
+.v-emoji-item {
+  width: calc(20% - 16rpx);
+  height: 80rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 48rpx;
+  background: rgba(255,255,255,0.1);
+  border-radius: 16rpx;
+  transition: transform 0.15s ease;
+}
+
+.v-emoji-item:active {
+  transform: scale(1.2);
+  background: rgba(255,255,255,0.2);
 }
 
 .v-share-btn {
@@ -1410,7 +1838,7 @@
 .v-send-btn {
   margin-left: 20rpx;
   padding: 18rpx 40rpx;
-  background: #ff4d4f;
+  background: linear-gradient(135deg, #ff4757, #ff6348);
   color: #fff;
   font-size: 30rpx;
   border-radius: 40rpx;
@@ -1928,4 +2356,100 @@
   display: flex;
   justify-content: center;
   align-items: center;
+}
+
+/* ==================== 外链商品卡片 ==================== */
+
+/* 竖屏模式 - 外链卡片 */
+.v-external-card-wrapper {
+  position: absolute;
+  bottom: 200rpx;
+  left: 24rpx;
+  right: 120rpx;
+  z-index: 30;
+}
+
+.v-external-card {
+  background: rgba(0, 0, 0, 0.85);
+  border-radius: 16rpx;
+  overflow: hidden;
+  border: 1rpx solid rgba(255, 165, 0, 0.4);
+}
+
+.v-external-status {
+  background: rgba(255, 165, 0, 0.15) !important;
+}
+
+.v-external-dot {
+  background: #ff9800 !important;
+}
+
+.v-external-placeholder {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: rgba(255, 165, 0, 0.1);
+  font-size: 40rpx;
+}
+
+.v-external-buy-btn {
+  background: linear-gradient(135deg, #ff9800, #ff5722) !important;
+}
+
+.v-external-close {
+  position: absolute;
+  top: -10rpx;
+  right: -10rpx;
+  width: 40rpx;
+  height: 40rpx;
+  background: rgba(0, 0, 0, 0.6);
+  border-radius: 50%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* 横屏模式 - 外链卡片 */
+.external-product {
+  display: flex;
+  align-items: center;
+  margin: 20rpx 24rpx;
+  padding: 16rpx;
+  background: rgba(255, 165, 0, 0.1);
+  border: 1rpx solid rgba(255, 165, 0, 0.3);
+  border-radius: 12rpx;
+  position: relative;
+}
+
+.external-badge {
+  background: #ff9800 !important;
+}
+
+.external-placeholder {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: rgba(255, 165, 0, 0.1);
+  font-size: 40rpx;
+  border-radius: 8rpx;
+}
+
+.external-buy-btn {
+  background: linear-gradient(135deg, #ff9800, #ff5722) !important;
+}
+
+.external-close-btn {
+  position: absolute;
+  top: -8rpx;
+  right: -8rpx;
+  width: 36rpx;
+  height: 36rpx;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 24rpx;
+  border-radius: 50%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  line-height: 1;
 }

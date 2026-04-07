@@ -109,6 +109,36 @@ const routes: RouteRecordRaw[] = [
       { path: 'complaint/:id', name: 'ComplaintDetail', component: () => import('@/views/complaint/detail.vue'), meta: { title: '投诉详情' } },
       // 客服管理 - 暂时禁用
       // { path: 'service/workbench', name: 'ServiceWorkbench', component: () => import('@/views/service/ServiceWorkbench.vue'), meta: { title: '客服工作台', icon: 'Headset' } },
+      // ===== 第一批次新增模块 =====
+      // 积分体系
+      { path: 'member/points-settings', name: 'PointsSettings', component: () => import('@/views/member/PointsSettings.vue'), meta: { title: '积分配置' } },
+      { path: 'member/points-detail', name: 'PointsDetail', component: () => import('@/views/member/PointsDetail.vue'), meta: { title: '积分明细' } },
+      // 交易设置
+      { path: 'settings/trade', name: 'TradeSettings', component: () => import('@/views/settings/TradeSettings.vue'), meta: { title: '交易设置' } },
+      // 短信多通道
+      { path: 'settings/sms', name: 'SMSConfig', component: () => import('@/views/settings/SMSConfig.vue'), meta: { title: '短信通道配置' } },
+      // ===== 第二批次新增模块 =====
+      // 营销中心
+      { path: 'marketing/center', name: 'MarketingCenter', component: () => import('@/views/marketing/MarketingCenter.vue'), meta: { title: '营销中心' } },
+      { path: 'marketing/sign-in', name: 'SignInConfig', component: () => import('@/views/marketing/SignInConfig.vue'), meta: { title: '签到有礼' } },
+      { path: 'marketing/points-mall', name: 'PointsMall', component: () => import('@/views/marketing/PointsMall.vue'), meta: { title: '积分商城' } },
+      { path: 'marketing/task-center', name: 'TaskCenter', component: () => import('@/views/marketing/TaskCenter.vue'), meta: { title: '任务中心' } },
+      // ===== 第三批次新增模块 =====
+      // 门店O2O
+      { path: 'store/list', name: 'StoreList', component: () => import('@/views/store/StoreList.vue'), meta: { title: '门店管理' } },
+      { path: 'store/clerks', name: 'ClerkList', component: () => import('@/views/store/ClerkList.vue'), meta: { title: '店员管理' } },
+      { path: 'store/verifications', name: 'VerificationRecord', component: () => import('@/views/store/VerificationRecord.vue'), meta: { title: '核销记录' } },
+      // ===== 第四批次新增模块 =====
+      { path: 'marketing/bargain', name: 'BargainActivity', component: () => import('@/views/marketing/BargainActivity.vue'), meta: { title: '砍价活动' } },
+      { path: 'marketing/presale', name: 'PresaleActivity', component: () => import('@/views/marketing/PresaleActivity.vue'), meta: { title: '预售活动' } },
+      { path: 'marketing/lottery', name: 'LotteryActivity', component: () => import('@/views/marketing/LotteryActivity.vue'), meta: { title: '抽奖活动' } },
+      { path: 'logistics/waybill', name: 'WaybillConfig', component: () => import('@/views/logistics/WaybillConfig.vue'), meta: { title: '电子面单' } },
+      { path: 'settings/form', name: 'FormManager', component: () => import('@/views/settings/FormManager.vue'), meta: { title: '万能表单' } },
+      // ===== P0 升级模块 =====
+      { path: 'settings/operation-log', name: 'OperationLog', component: () => import('@/views/settings/operation-log.vue'), meta: { title: '操作日志' } },
+      { path: 'settings/attachment', name: 'AttachmentManager', component: () => import('@/views/settings/attachment.vue'), meta: { title: '素材管理' } },
+      { path: 'marketing/promotion', name: 'PromotionManage', component: () => import('@/views/marketing/promotion.vue'), meta: { title: '满减满折' } },
+      { path: 'marketing/newcomer', name: 'NewcomerBenefit', component: () => import('@/views/marketing/newcomer.vue'), meta: { title: '新人专享' } },
     ]
   }
 ]

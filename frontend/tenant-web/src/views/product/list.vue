@@ -4,7 +4,13 @@
       <template #header>
         <div class="card-header">
           <span>商品列表</span>
-          <el-button type="primary" @click="handleCreate">添加商品</el-button>
+          <div>
+            <el-button @click="handleExportProducts" :loading="exporting">
+              <el-icon><Download /></el-icon>
+              导出Excel
+            </el-button>
+            <el-button type="primary" @click="handleCreate">添加商品</el-button>
+          </div>
         </div>
       </template>
 
@@ -301,7 +307,8 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted, nextTick, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Loading } from '@element-plus/icons-vue'
+import { Loading, Download } from '@element-plus/icons-vue'
+import { exportProducts } from '@/api/export'
 import QRCode from 'qrcode'
 import ProductForm from '@/components/product/ProductForm.vue'
 import {
@@ -324,6 +331,7 @@ import {
 
 // State
 const loading = ref(false)
+const exporting = ref(false)
 const products = ref<Product[]>([])
 const categories = ref<Category[]>([])
 const productLabels = ref<ProductLabel[]>([])
@@ -754,6 +762,19 @@ function copyH5Link() {
   }).catch(() => {
     ElMessage.error('复制失败，请手动复制')
   })
+}
+
+// 导出商品
+async function handleExportProducts() {
+  exporting.value = true
+  try {
+    await exportProducts(filterForm)
+    ElMessage.success('导出成功')
+  } catch {
+    ElMessage.error('导出失败')
+  } finally {
+    exporting.value = false
+  }
 }
 
 // Initialize
