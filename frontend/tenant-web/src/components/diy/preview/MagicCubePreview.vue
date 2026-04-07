@@ -70,7 +70,7 @@ const displayItems = computed(() => {
 })
 
 // 获取单个格子的样式
-const getItemStyle = (item: MagicCubeItem, index: number) => {
+const getItemStyle = (item: MagicCubeItem) => {
   const style: Record<string, string> = {
     borderRadius: `${props.props.borderRadius || 0}px`
   }

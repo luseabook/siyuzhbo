@@ -210,7 +210,7 @@ async function loadRobots() {
   try {
     const res = await getScreenRobots(props.roomId)
     robots.value = res.data || []
-  } catch (err) {
+  } catch {
     ElMessage.error('加载机器人列表失败')
   } finally {
     loading.value = false
@@ -235,7 +235,7 @@ async function handleSendMessage(robot: ScreenRobotItem) {
     // Emit event for parent to add message to chat
     emit('robot-message', { robot, content })
     ElMessage.success('消息已发送')
-  } catch (err) {
+  } catch {
     ElMessage.error('发送失败')
   } finally {
     actionLoading.value = null
@@ -254,7 +254,7 @@ async function handleToggleAuto(robot: ScreenRobotItem) {
     
     robot.is_active = !robot.is_active
     ElMessage.success(robot.is_active ? '已开始自动发送' : '已停止自动发送')
-  } catch (err) {
+  } catch {
     ElMessage.error('操作失败')
   } finally {
     actionLoading.value = null
@@ -326,7 +326,7 @@ async function handleSaveConfig() {
     
     ElMessage.success('配置已保存')
     showConfigDialog.value = false
-  } catch (err) {
+  } catch {
     ElMessage.error('保存失败')
   } finally {
     configSaving.value = false

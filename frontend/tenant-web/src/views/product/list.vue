@@ -484,7 +484,7 @@ async function handleCopy(row: Product) {
       type: 'info'
     })
     
-    const res = await copyProduct(row.id)
+    await copyProduct(row.id)
     ElMessage.success('商品复制成功，新商品已设为下架状态')
     loadProducts()
   } catch (error) {
@@ -609,7 +609,7 @@ async function confirmBatchLabels() {
     batchLabelsVisible.value = false
     selectedIds.value = []
     loadProducts()
-  } catch (error) {
+  } catch {
     ElMessage.error('批量打标签失败')
   } finally {
     batchLabelsLoading.value = false
@@ -635,7 +635,7 @@ async function confirmBatchCategory() {
     batchCategoryVisible.value = false
     selectedIds.value = []
     loadProducts()
-  } catch (error) {
+  } catch {
     ElMessage.error('批量修改分类失败')
   } finally {
     batchCategoryLoading.value = false

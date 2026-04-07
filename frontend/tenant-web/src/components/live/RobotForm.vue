@@ -205,7 +205,7 @@ async function handleAvatarUpload(options: { file: File }) {
     const res = await uploadImage(options.file)
     formData.value.avatar = res.url
     ElMessage.success('头像上传成功')
-  } catch (err) {
+  } catch {
     ElMessage.error('头像上传失败')
   }
 }

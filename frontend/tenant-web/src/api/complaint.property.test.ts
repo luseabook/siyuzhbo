@@ -7,7 +7,7 @@
  * Test file naming: *.property.test.ts
  */
 
-import { describe, it, expect } from 'vitest'
+import { describe, it } from 'vitest'
 import * as fc from 'fast-check'
 import type { NegotiationRecord, Complaint } from './complaint'
 import { calculateSLARemaining } from './complaint'
@@ -281,8 +281,6 @@ describe('Complaint Property Tests', () => {
           // Complaints with undefined sla_deadline should have remaining time of 0
           // and should be grouped together at the beginning (most urgent)
           const undefinedDeadlineComplaints = sortedComplaints.filter(c => !c.sla_deadline)
-          const definedDeadlineComplaints = sortedComplaints.filter(c => c.sla_deadline)
-          
           // All undefined deadline complaints should have remaining time of 0
           for (const c of undefinedDeadlineComplaints) {
             if (calculateSLARemaining(c.sla_deadline) !== 0) return false

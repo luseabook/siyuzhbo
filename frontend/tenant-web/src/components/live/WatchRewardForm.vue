@@ -440,7 +440,7 @@ async function handleSubmit() {
     }
     emit('update:visible', false)
     emit('success')
-  } catch (err) {
+  } catch {
     ElMessage.error(isEdit.value ? '保存失败' : '创建失败')
   } finally {
     submitting.value = false

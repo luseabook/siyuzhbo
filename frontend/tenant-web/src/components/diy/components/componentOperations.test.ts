@@ -45,12 +45,6 @@ const componentArb = componentTypeArb.chain(type =>
 const componentListArb = (minLength: number, maxLength: number = 20) =>
   fc.array(componentArb, { minLength, maxLength })
 
-/**
- * Arbitrary for generating a valid index within a list
- */
-const validIndexArb = (listLength: number) =>
-  fc.integer({ min: 0, max: Math.max(0, listLength - 1) })
-
 // ============ Component Operation Functions ============
 
 /**

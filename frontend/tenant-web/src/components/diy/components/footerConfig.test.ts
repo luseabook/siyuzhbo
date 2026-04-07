@@ -246,7 +246,6 @@ describe('DIY Footer Configuration Property-Based Tests', () => {
           footerConfigArb.filter(c => c.items.length > 2),
           (config) => {
             const indexToRemove = Math.floor(Math.random() * config.items.length)
-            const removedItem = config.items[indexToRemove]
             const newConfig = removeFooterItem(config, indexToRemove)
             
             // All other items should still be present
@@ -263,15 +262,6 @@ describe('DIY Footer Configuration Property-Based Tests', () => {
             })
             
             // Removed item should not be present (by exact match)
-            const stillPresent = newConfig.items.some(
-              item => 
-                item.icon === removedItem.icon && 
-                item.activeIcon === removedItem.activeIcon &&
-                item.text === removedItem.text && 
-                item.link === removedItem.link
-            )
-            // Note: This might be true if there are duplicate items, which is valid
-            
             return true
           }
         ),

@@ -122,8 +122,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from 'vue'
-import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
+import { ref, computed, onMounted } from 'vue'
+import { ElMessage } from 'element-plus'
 import MerchantAccountList from '@/components/settings/MerchantAccountList.vue'
 import MerchantAccountForm from '@/components/settings/MerchantAccountForm.vue'
 import HuifuMerchantList from '@/components/settings/HuifuMerchantList.vue'
@@ -164,8 +164,6 @@ interface MerchantWithStats extends MerchantAccount {
   _testing?: boolean
 }
 
-const alipayFormRef = ref<FormInstance>()
-const huifuFormRef = ref<FormInstance>()
 const loading = ref(false)
 const saving = ref(false)
 const activeTab = ref('wechat-multi')

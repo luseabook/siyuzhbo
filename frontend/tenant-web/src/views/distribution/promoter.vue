@@ -173,15 +173,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
 import { Search, Download } from '@element-plus/icons-vue'
 import PromoterDetail from '@/components/distribution/PromoterDetail.vue'
 import PromoterAuditForm from '@/components/distribution/PromoterAuditForm.vue'
 import {
   getPromoterList,
-  getPromoterDetail,
   getPromoterLevels,
   exportPromoters,
   getPromoterStatusLabel,

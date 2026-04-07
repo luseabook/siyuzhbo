@@ -274,7 +274,7 @@ async function loadAnchors() {
     })
     anchorList.value = res.list || []
     total.value = res.total
-  } catch (err) {
+  } catch {
     ElMessage.error('加载主播列表失败')
   } finally {
     loading.value = false
@@ -322,7 +322,7 @@ async function handleViewRooms(anchor: Anchor) {
   try {
     const rooms = await getAnchorLiveRooms(anchor.id)
     liveRooms.value = rooms || []
-  } catch (err) {
+  } catch {
     ElMessage.error('加载直播记录失败')
   } finally {
     roomsLoading.value = false

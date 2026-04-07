@@ -128,7 +128,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed } from 'vue'
 import {
   Edit, Search, Link, Grid, InfoFilled,
   HomeFilled, Goods, ShoppingCart, User,

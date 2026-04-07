@@ -106,7 +106,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, computed, onMounted, nextTick } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowLeft, RefreshLeft, RefreshRight, ArrowDown, Files, Collection, DocumentAdd, View, DocumentChecked, Upload } from '@element-plus/icons-vue'
 import ComponentPanel from './ComponentPanel.vue'

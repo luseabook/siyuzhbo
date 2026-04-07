@@ -321,7 +321,7 @@ async function loadRoom() {
       is_visible: room.is_visible !== false,
       anchor_id: room.anchor_id || '',
     })
-  } catch (error) {
+  } catch {
     ElMessage.error('加载直播间信息失败')
   } finally {
     loading.value = false
@@ -380,7 +380,7 @@ async function handleSubmit() {
       }
       emit('success')
       handleClose()
-    } catch (error) {
+    } catch {
       ElMessage.error(isEdit.value ? '更新失败' : '创建失败')
     } finally {
       submitting.value = false

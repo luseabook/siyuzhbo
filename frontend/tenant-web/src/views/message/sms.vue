@@ -401,7 +401,7 @@
 
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, nextTick } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import {
   Plus, Search, Document, CircleCheck, Promotion, Select, CloseBold, Calendar, List
@@ -644,7 +644,7 @@ async function editTemplate(template: SmsTemplate) {
     formData.variables = [...(detail.variables || [])]
     formData.description = detail.description || ''
     showFormDialog.value = true
-  } catch (error) {
+  } catch {
     ElMessage.error('获取模板详情失败')
   }
 }

@@ -43,7 +43,7 @@ export const useUserStore = defineStore('user', () => {
     if (savedUser) {
       try {
         userInfo.value = JSON.parse(savedUser)
-      } catch (e) {
+      } catch {
         // ignore
       }
     }

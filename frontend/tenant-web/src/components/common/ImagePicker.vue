@@ -209,7 +209,7 @@ async function handleUpload(options: { file: File }) {
       await loadImages()
       activeTab.value = 'library'
     }
-  } catch (err) {
+  } catch {
     ElMessage.error('上传失败')
   } finally {
     uploading.value = false
@@ -226,7 +226,7 @@ async function handleDelete(url: string) {
     }
     // Reload images
     await loadImages()
-  } catch (err) {
+  } catch {
     ElMessage.error('删除失败')
   }
 }

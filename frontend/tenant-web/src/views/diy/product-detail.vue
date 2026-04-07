@@ -319,7 +319,7 @@ async function loadConfig() {
     if (res && res.data) {
       config.value = { ...config.value, ...res.data }
     }
-  } catch (e) {
+  } catch {
     console.log('使用默认商品详情配置')
   }
 }

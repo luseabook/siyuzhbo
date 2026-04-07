@@ -197,7 +197,7 @@ async function loadRobots() {
     })
     robotList.value = res.data || []
     total.value = res.total
-  } catch (err) {
+  } catch {
     ElMessage.error('加载机器人列表失败')
   } finally {
     loading.value = false
@@ -245,7 +245,7 @@ async function handleSubmit() {
           interval: configForm.value.interval,
         })
         successCount++
-      } catch (err) {
+      } catch {
         failCount++
       }
     }

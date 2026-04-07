@@ -70,6 +70,18 @@
         <view class="marquee-content" :style="marqueeStyle">{{ roomInfo.marquee.content }}</view>
       </view>
       
+      <!-- 外链商品推荐弹窗 -->
+      <view class="external-link-card" v-if="externalLinkProduct" @click="handleExternalLinkClick">
+        <view class="external-badge">推荐</view>
+        <image v-if="externalLinkProduct.image" :src="externalLinkProduct.image" class="external-image" mode="aspectFill" />
+        <view class="external-info">
+          <text class="external-title">{{ externalLinkProduct.title }}</text>
+          <text class="external-price" v-if="externalLinkProduct.price">¥{{ externalLinkProduct.price }}</text>
+          <text class="external-hint" v-else>点击复制链接</text>
+        </view>
+        <view class="external-btn">去看看</view>
+      </view>
+
       <!-- 当前讲解商品弹窗 -->
       <view class="explaining-product" v-if="explainingProduct" :class="{ 'is-sold-out': explainingProduct.is_sold_out }" @click="handleBuyProduct(explainingProduct)">
         <image :src="explainingProduct.product_image" class="explaining-image" />
@@ -259,7 +271,7 @@
 <script setup lang="ts">
 import { ref, computed, onUnmounted, nextTick } from 'vue'
 import { onLoad, onUnload, onShow, onHide, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app'
-import { getLiveRoomDetail, enterLiveRoom, leaveLiveRoom, likeLiveRoom, getLiveRoomProducts, sendComment, getRedPacketInfo, getActiveRedPackets } from '../../api'
+import { getLiveRoomDetail, getLiveRoomExternalProduct, enterLiveRoom, leaveLiveRoom, likeLiveRoom, getLiveRoomProducts, sendComment, getRedPacketInfo, getActiveRedPackets } from '../../api'
 import { getShareParams } from '../../utils/promoter'
 import { useFeatureSwitchStore } from '../../store/featureSwitch'
 import AliPlayer from '../../components/live/AliPlayer.vue'
@@ -277,7 +289,8 @@ const featureSwitchStore = useFeatureSwitchStore()
 
 interface DanmakuItem { id: string; nickname: string; avatar?: string; content: string; is_self?: boolean; is_official?: boolean; is_anchor?: boolean; type?: 'chat' | 'enter' | 'vip_enter' | 'system' | 'order'; level?: number; product_name?: string }
 interface RoomProduct { id: string; product_id: string; product_name: string; product_image: string; product_price: number; sales_count?: number; is_explaining?: boolean; stock?: number; is_sold_out?: boolean }
-interface LiveRoomInfo { id: string; name: string; cover?: string; status: string; play_url?: string; view_count: number; like_count: number; anchor_avatar?: string; enable_playback?: boolean; features?: { enable_marquee?: boolean; enableSignIn?: boolean; enable_sign_in?: boolean }; marquee?: { content?: string; speed?: number; color?: string } }
+interface ExternalLinkProduct { url: string; title: string; image?: string; price?: string }
+interface LiveRoomInfo { id: string; name: string; cover?: string; status: string; play_url?: string; view_count: number; like_count: number; anchor_avatar?: string; enable_playback?: boolean; features?: { enable_marquee?: boolean; enableSignIn?: boolean; enable_sign_in?: boolean }; marquee?: { content?: string; speed?: number; color?: string }; external_product?: ExternalLinkProduct | null }
 
 const roomId = ref('')
 const roomInfo = ref<LiveRoomInfo>({ id: '', name: '', status: 'pending', view_count: 0, like_count: 0 })
@@ -285,6 +298,7 @@ const loading = ref(true)
 const playerRef = ref<InstanceType<typeof AliPlayer> | null>(null)
 const productList = ref<RoomProduct[]>([])
 const explainingProduct = ref<RoomProduct | null>(null)
+const externalLinkProduct = ref<ExternalLinkProduct | null>(null)
 const danmakuList = ref<DanmakuItem[]>([])
 const danmakuScrollTop = ref(0)
 const inputContent = ref('')
@@ -332,6 +346,19 @@ const wsConnected = ref(false)
 
 const marqueeStyle = computed(() => ({ color: roomInfo.value.marquee?.color || '#ffffff', animationDuration: `${roomInfo.value.marquee?.speed || 50}s` }))
 
+const normalizeExternalLinkProduct = (product: Partial<ExternalLinkProduct> | null | undefined): ExternalLinkProduct | null => {
+  if (!product?.url || !product?.title) {
+    return null
+  }
+
+  return {
+    url: product.url,
+    title: product.title,
+    image: product.image || '',
+    price: product.price || '',
+  }
+}
+
 onLoad((options: any) => {
   // Check if live feature is enabled (Requirements 16.2)
   if (!featureSwitchStore.enableLive) {
@@ -356,8 +383,21 @@ const initRoom = async () => {
   finally { loading.value = false }
 }
 
-const fetchRoomInfo = async () => { const res = await getLiveRoomDetail(roomId.value); roomInfo.value = res || {}; uni.setNavigationBarTitle({ title: roomInfo.value.name || '直播间' }) }
+const fetchRoomInfo = async () => {
+  const res = await getLiveRoomDetail(roomId.value)
+  roomInfo.value = res || {}
+  externalLinkProduct.value = normalizeExternalLinkProduct(roomInfo.value.external_product)
+  uni.setNavigationBarTitle({ title: roomInfo.value.name || '直播间' })
+}
 const fetchProducts = async () => { const res = await getLiveRoomProducts(roomId.value); productList.value = res?.list || res || []; const explaining = productList.value.find(p => p.is_explaining); if (explaining) explainingProduct.value = explaining }
+const syncExternalLinkProduct = async () => {
+  try {
+    const res = await getLiveRoomExternalProduct(roomId.value)
+    externalLinkProduct.value = normalizeExternalLinkProduct(res)
+  } catch (e) {
+    console.error('Sync external product error:', e)
+  }
+}
 const fetchRTCStatus = async () => { try { const status = await getRTCStatus(roomId.value); rtcEnabled.value = status.enabled } catch (e) { console.error('Fetch RTC status error:', e); rtcEnabled.value = false } }
 const enterRoom = async () => { try { await enterLiveRoom(roomId.value); addSystemMessage('欢迎来到直播间') } catch (e) { console.error('Enter room error:', e) } }
 const leaveRoom = async () => { try { await leaveLiveRoom(roomId.value) } catch (e) { console.error('Leave room error:', e) } }
@@ -378,7 +418,7 @@ const connectWebSocket = () => {
   try {
     // #ifdef H5
     ws = new WebSocket(`${wsUrl}?token=${token}`)
-    ws.onopen = () => { wsConnected.value = true; startHeartbeat() }
+    ws.onopen = () => { wsConnected.value = true; startHeartbeat(); syncExternalLinkProduct() }
     ws.onmessage = (event) => { handleWsMessage(event.data) }
     ws.onclose = () => { wsConnected.value = false; stopHeartbeat(); scheduleReconnect() }
     ws.onerror = () => { wsConnected.value = false }
@@ -400,6 +440,7 @@ const connectWebSocket = () => {
     uni.onSocketOpen(() => {
       wsConnected.value = true
       startHeartbeat()
+      syncExternalLinkProduct()
     })
     
     uni.onSocketMessage((res) => {
@@ -526,6 +567,21 @@ const handleProductExplain = (msg: any) => {
 
 // 处理商品更新消息（库存变化、售罄等）
 const handleProductUpdate = (msg: any) => {
+  if (msg.action === 'external_link') {
+    externalLinkProduct.value = normalizeExternalLinkProduct({
+      url: msg.external_url,
+      title: msg.external_title,
+      image: msg.external_image,
+      price: msg.external_price
+    })
+    if (msg.external_title) addSystemMessage(`推荐外部商品: ${msg.external_title}`)
+    return
+  }
+  if (msg.action === 'close_external_link') {
+    externalLinkProduct.value = null
+    return
+  }
+  
   const product = productList.value.find(x => x.product_id === msg.product_id)
   if (product) {
     if (msg.stock !== undefined) product.stock = msg.stock
@@ -730,6 +786,19 @@ const handleBuyProduct = (product: RoomProduct) => {
   }
   goProductDetail(product)
 }
+const handleExternalLinkClick = () => {
+  if (!externalLinkProduct.value || !externalLinkProduct.value.url) return
+  uni.setClipboardData({
+    data: externalLinkProduct.value.url,
+    success: () => {
+      uni.showToast({
+        title: '链接已复制，请在浏览器中打开',
+        icon: 'none',
+        duration: 3000
+      })
+    }
+  })
+}
 const showAnchorInfo = () => {}
 const followAnchor = () => { isFollowed.value = true; uni.showToast({ title: '关注成功', icon: 'success' }) }
 const toggleMute = () => { 
@@ -806,6 +875,19 @@ onShareTimeline(() => { const shareParams = getShareParams(`/pages/live/room?roo
 .marquee-container { position: absolute; top: 140rpx; left: 0; right: 0; overflow: hidden; z-index: 4; }
 .marquee-content { white-space: nowrap; font-size: 24rpx; padding: 8rpx 20rpx; background: rgba(0, 0, 0, 0.5); animation: marquee 20s linear infinite; }
 @keyframes marquee { 0% { transform: translateX(100%); } 100% { transform: translateX(-100%); } }
+
+/* 外链商品推流卡片 */
+.external-link-card { position: absolute; bottom: 330rpx; left: 24rpx; right: 24rpx; background: rgba(255, 255, 255, 0.95); border-radius: 20rpx; display: flex; align-items: center; padding: 20rpx; z-index: 5; box-shadow: 0 8rpx 32rpx rgba(0, 0, 0, 0.15); backdrop-filter: blur(10px); animation: popIn 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28); }
+.external-badge { position: absolute; top: -14rpx; left: -14rpx; background: linear-gradient(135deg, #FF6B6B, #FF4757); color: #fff; font-size: 20rpx; font-weight: bold; padding: 4rpx 16rpx; border-radius: 20rpx 0 20rpx 0; box-shadow: 2rpx 4rpx 12rpx rgba(255, 71, 87, 0.4); z-index: 2; border: 2rpx solid #fff; }
+.external-image { width: 100rpx; height: 100rpx; border-radius: 12rpx; flex-shrink: 0; background: rgba(0,0,0,0.02); border: 1rpx solid rgba(0,0,0,0.05); }
+.external-info { flex: 1; margin-left: 16rpx; margin-right: 12rpx; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.external-title { font-size: 28rpx; color: #1a1a1a; font-weight: 600; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.external-price { font-size: 32rpx; color: #FF4757; font-weight: bold; margin-top: 6rpx; }
+.external-hint { font-size: 22rpx; color: #7f8c8d; margin-top: 6rpx; }
+.external-btn { background: #FF4757; color: #fff; height: 56rpx; line-height: 56rpx; padding: 0 28rpx; border-radius: 28rpx; font-size: 24rpx; font-weight: 600; flex-shrink: 0; box-shadow: 0 4rpx 12rpx rgba(255, 71, 87, 0.3); }
+
+@keyframes popIn { from { opacity: 0; transform: translateY(20rpx) scale(0.95); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
 .explaining-product { position: absolute; bottom: 200rpx; left: 24rpx; right: 24rpx; background: rgba(255, 255, 255, 0.98); border-radius: 20rpx; display: flex; align-items: center; padding: 20rpx; z-index: 5; box-shadow: 0 8rpx 32rpx rgba(0, 0, 0, 0.15); backdrop-filter: blur(10px); }
 .explaining-image { width: 100rpx; height: 100rpx; border-radius: 12rpx; flex-shrink: 0; }
 .explaining-info { flex: 1; margin-left: 16rpx; margin-right: 12rpx; overflow: hidden; min-width: 0; }

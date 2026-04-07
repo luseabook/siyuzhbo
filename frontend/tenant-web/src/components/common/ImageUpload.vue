@@ -116,11 +116,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Plus, ZoomIn, Delete, Crop } from '@element-plus/icons-vue'
 import type { UploadFile, UploadRequestOptions, UploadInstance } from 'element-plus'
-import { uploadImage, compressImage, isAllowedFileType, formatFileSize, type UploadProgress } from '@/api/upload'
+import { uploadImage, compressImage, isAllowedFileType } from '@/api/upload'
 
 // Props
 const props = withDefaults(defineProps<{
@@ -305,7 +305,7 @@ async function handleMultiUpload(options: UploadRequestOptions) {
 // Upload with retry logic
 async function uploadWithRetry(file: File): Promise<{ url: string }> {
   try {
-    return await uploadImage(file, (progress: UploadProgress) => {
+    return await uploadImage(file, (progress) => {
       uploadProgress.value = progress.percent
     })
   } catch (error) {
@@ -442,10 +442,8 @@ function onResize(e: MouseEvent) {
   if (!isResizing.value) return
   
   const dx = e.clientX - dragStart.value.x
-  const dy = e.clientY - dragStart.value.y
   const aspectRatio = props.cropOptions?.aspectRatio || 1
   const minWidth = props.cropOptions?.minWidth || 50
-  const minHeight = props.cropOptions?.minHeight || 50
   
   let { x, y, width, height } = { ...dragStart.value, x: dragStart.value.selX, y: dragStart.value.selY, width: dragStart.value.selW, height: dragStart.value.selH }
   
@@ -560,7 +558,7 @@ async function applyCrop() {
       finalFile = await compressImage(file, props.compressOptions)
     }
     
-    const result = await uploadImage(finalFile, (progress: UploadProgress) => {
+    const result = await uploadImage(finalFile, (_progress) => {
       // Progress tracking for crop upload
     })
     
@@ -568,7 +566,7 @@ async function applyCrop() {
     emit('success', result.url)
     ElMessage.success('裁剪成功')
     cropVisible.value = false
-  } catch (error) {
+  } catch {
     ElMessage.error('裁剪失败，请重试')
   } finally {
     cropLoading.value = false

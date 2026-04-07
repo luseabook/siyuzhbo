@@ -35,6 +35,13 @@ export interface LiveRoomSignIn {
   reward_value?: number
 }
 
+export interface LiveRoomExternalProduct {
+  url: string
+  title: string
+  image?: string
+  price?: string
+}
+
 export interface LiveRoom {
   id: string
   name: string
@@ -64,6 +71,7 @@ export interface LiveRoom {
   sensitive_words?: string[]
   url_scheme?: string
   short_link?: string
+  external_product?: LiveRoomExternalProduct | null
   created_at: string
   updated_at: string
 }
@@ -176,6 +184,18 @@ export function setRoomVisibility(id: string, visible: boolean): Promise<void> {
 
 export function setRoomRts(id: string, use_rts: boolean): Promise<void> {
   return request.post(`/operator/rooms/${id}/rts`, { use_rts })
+}
+
+export function getRoomExternalProduct(id: string): Promise<LiveRoomExternalProduct> {
+  return request.get(`/operator/rooms/${id}/external-product`)
+}
+
+export function updateRoomExternalProduct(id: string, data: LiveRoomExternalProduct): Promise<LiveRoomExternalProduct> {
+  return request.put(`/operator/rooms/${id}/external-product`, data)
+}
+
+export function clearRoomExternalProduct(id: string): Promise<void> {
+  return request.delete(`/operator/rooms/${id}/external-product`)
 }
 
 export interface URLSchemeInfo {

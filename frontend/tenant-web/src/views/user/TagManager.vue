@@ -361,7 +361,6 @@ const membersTotal = ref(0)
 
 // Batch tag state
 const showBatchDialog = ref(false)
-const selectedMembers = ref<string[]>([])
 const batchMemberIds = ref<string[]>([])
 const batchTagIds = ref<string[]>([])
 const batchSaving = ref(false)

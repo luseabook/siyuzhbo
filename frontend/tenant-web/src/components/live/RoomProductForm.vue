@@ -185,7 +185,7 @@ async function loadProducts() {
     })
     productList.value = res.data || []
     total.value = res.total
-  } catch (err) {
+  } catch {
     ElMessage.error('加载商品列表失败')
   } finally {
     loading.value = false
@@ -235,7 +235,7 @@ async function handleSubmit() {
     ElMessage.success(`成功添加 ${productIds.length} 个商品`)
     emit('success')
     handleClose()
-  } catch (err) {
+  } catch {
     ElMessage.error('添加商品失败')
   } finally {
     submitting.value = false

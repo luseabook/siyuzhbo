@@ -100,7 +100,7 @@ interface Props {
   quickReplies?: QuickReply[]
 }
 
-const props = withDefaults(defineProps<Props>(), {
+withDefaults(defineProps<Props>(), {
   disabled: false,
   submitting: false,
   completing: false,

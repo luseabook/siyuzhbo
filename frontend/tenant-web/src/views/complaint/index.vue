@@ -291,7 +291,7 @@ const handleExport = async () => {
   try {
     await complaintStore.exportData(filter)
     ElMessage.success('导出任务已创建，请稍后下载')
-  } catch (error) {
+  } catch {
     ElMessage.error('导出失败')
   }
 }
@@ -312,7 +312,7 @@ const handleComplete = async (row: Complaint) => {
     await complaintStore.markComplete(row.id)
     ElMessage.success('操作成功')
     handleSearch()
-  } catch (error) {
+  } catch {
     // User cancelled or error occurred
   }
 }
@@ -338,7 +338,7 @@ const submitBatchResponse = async () => {
     ElMessage.success('批量回复成功')
     batchResponseVisible.value = false
     handleSearch()
-  } catch (error) {
+  } catch {
     ElMessage.error('批量回复失败')
   }
 }
@@ -357,7 +357,7 @@ const handleBatchComplete = async () => {
     await complaintStore.submitBatchComplete()
     ElMessage.success('批量完成成功')
     handleSearch()
-  } catch (error) {
+  } catch {
     // User cancelled or error occurred
   }
 }

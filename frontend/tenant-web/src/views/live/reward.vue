@@ -519,7 +519,7 @@ async function loadRewards() {
     })
     rewardList.value = res.data || []
     total.value = res.total
-  } catch (err) {
+  } catch {
     ElMessage.error('加载奖励列表失败')
   } finally {
     loading.value = false
@@ -615,7 +615,7 @@ async function loadRecords() {
     })
     recordsList.value = res.data || []
     recordsTotal.value = res.total
-  } catch (err) {
+  } catch {
     ElMessage.error('加载记录失败')
   } finally {
     recordsLoading.value = false

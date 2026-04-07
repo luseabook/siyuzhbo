@@ -11,7 +11,6 @@ import * as fc from 'fast-check'
 import {
   serializeConfig,
   deserializeConfig,
-  normalizeConfig,
   configsAreEquivalent,
   createEmptyConfig,
   cloneConfig
@@ -22,8 +21,7 @@ import type {
   PageSettings,
   FooterConfig,
   FooterItem,
-  ComponentType,
-  LinkConfig
+  ComponentType
 } from './components/types'
 
 // ============ Arbitraries ============
@@ -42,12 +40,6 @@ const componentTypeArb: fc.Arbitrary<ComponentType> = fc.constantFrom(
 /**
  * Generate a valid link config
  */
-const linkConfigArb: fc.Arbitrary<LinkConfig> = fc.record({
-  type: fc.constantFrom('none', 'product', 'category', 'page', 'live', 'url'),
-  value: fc.string({ minLength: 0, maxLength: 100 }),
-  title: fc.option(fc.string({ minLength: 0, maxLength: 50 }), { nil: undefined })
-})
-
 /**
  * Generate a hex color string
  */

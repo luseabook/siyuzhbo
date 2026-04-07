@@ -152,7 +152,7 @@ async function handleUpload(options: UploadRequestOptions) {
       form.thumbnail = e.target?.result as string
     }
     reader.readAsDataURL(options.file)
-  } catch (error) {
+  } catch {
     ElMessage.error('上传失败')
   }
 }
@@ -177,7 +177,7 @@ async function handleSave() {
     
     handleClose()
     ElMessage.success('模板保存成功')
-  } catch (error) {
+  } catch {
     // Validation failed
   } finally {
     saving.value = false

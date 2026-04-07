@@ -343,7 +343,6 @@ import {
   updateProductCommission
 } from '@/api/product'
 import { type FreightTemplate, getAllFreightTemplates } from '@/api/freight'
-import { useRouter } from 'vue-router'
 import SkuEditor from './SkuEditor.vue'
 import type { SpecItem, SkuItem } from './SkuEditor.vue'
 
@@ -380,8 +379,6 @@ const brands = ref<Brand[]>([])
 const productLabels = ref<ProductLabel[]>([])
 const freightTemplates = ref<FreightTemplate[]>([])
 const carouselFileList = ref<UploadFile[]>([])
-const router = useRouter()
-
 // Form data
 const defaultFormData = {
   name: '',
@@ -460,7 +457,7 @@ async function refreshFreightTemplates() {
   try {
     freightTemplates.value = await getAllFreightTemplates() || []
     ElMessage.success('运费模板已刷新')
-  } catch (error) {
+  } catch {
     ElMessage.error('刷新运费模板失败')
   }
 }

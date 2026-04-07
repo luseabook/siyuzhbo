@@ -191,7 +191,7 @@ async function loadProducts() {
     const res = await getRoomProducts(props.roomId, { per_page: 100 })
     products.value = res.data || []
     emit('products-change', products.value)
-  } catch (err) {
+  } catch {
     ElMessage.error('加载商品列表失败')
   } finally {
     loading.value = false
@@ -208,7 +208,7 @@ async function handleSortChange() {
   try {
     await updateRoomProductSort(props.roomId, { updates })
     emit('products-change', products.value)
-  } catch (err) {
+  } catch {
     ElMessage.error('更新排序失败')
     loadProducts() // Reload to restore original order
   }
@@ -225,7 +225,7 @@ async function handleSetExplaining(product: RoomProduct) {
     })
     emit('explain-change', product)
     ElMessage.success(`正在讲解: ${product.product_name}`)
-  } catch (err) {
+  } catch {
     ElMessage.error('设置讲解失败')
   } finally {
     actionLoading.value = null
@@ -240,7 +240,7 @@ async function handleCancelExplaining(product: RoomProduct) {
     product.is_explaining = false
     emit('explain-change', null)
     ElMessage.success('已关闭讲解')
-  } catch (err) {
+  } catch {
     ElMessage.error('关闭讲解失败')
   } finally {
     actionLoading.value = null
@@ -268,7 +268,7 @@ async function handleHide(product: RoomProduct) {
     await hideRoomProduct(props.roomId, product.product_id)
     product.is_online = false
     ElMessage.success('商品已隐藏')
-  } catch (err) {
+  } catch {
     ElMessage.error('隐藏商品失败')
   }
 }
@@ -279,7 +279,7 @@ async function handleShow(product: RoomProduct) {
     await showRoomProduct(props.roomId, product.product_id)
     product.is_online = true
     ElMessage.success('商品已显示')
-  } catch (err) {
+  } catch {
     ElMessage.error('显示商品失败')
   }
 }
@@ -291,7 +291,7 @@ async function handleAddToCart(product: RoomProduct) {
     await addRoomProductToCart(props.roomId, product.product_id)
     product.in_cart = true
     ElMessage.success('商品已上架到购物袋')
-  } catch (err) {
+  } catch {
     ElMessage.error('上架失败')
   } finally {
     actionLoading.value = null
@@ -305,7 +305,7 @@ async function handleRemoveFromCart(product: RoomProduct) {
     await removeRoomProductFromCart(props.roomId, product.product_id)
     product.in_cart = false
     ElMessage.success('商品已从购物袋下架')
-  } catch (err) {
+  } catch {
     ElMessage.error('下架失败')
   } finally {
     actionLoading.value = null

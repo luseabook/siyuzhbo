@@ -424,8 +424,8 @@ onUnmounted(() => {
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  padding: 20px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  padding: 40px 20px;
+  background: #f4f6f8; /* 延续极简苹果风灰背景 */
   overflow: auto;
   min-height: 100%;
 }
@@ -434,38 +434,42 @@ onUnmounted(() => {
   width: 375px;
   min-height: 812px;
   background: #fff;
-  border-radius: 50px;
+  border-radius: 44px;
   box-shadow: 
-    0 0 0 12px #1a1a1a,
-    0 0 0 14px #333,
-    0 25px 50px rgba(0, 0, 0, 0.3);
+    0 0 0 10px #ffffff,
+    0 0 0 11px #e6e6e6,
+    0 0 0 20px #f0f0f0,
+    0 24px 48px rgba(0, 0, 0, 0.08); /* 极简的弥散柔和阴影 */
   overflow: hidden;
   display: flex;
   flex-direction: column;
   position: relative;
+  transition: transform 0.3s ease;
 }
 
-// 刘海
+// 灵动岛 (Dynamic Island)
 .phone-notch {
   position: absolute;
-  top: 0;
+  top: 10px;
   left: 50%;
   transform: translateX(-50%);
-  width: 150px;
-  height: 30px;
-  background: #1a1a1a;
-  border-radius: 0 0 20px 20px;
+  width: 100px;
+  height: 28px;
+  background: #000;
+  border-radius: 20px;
   z-index: 100;
   display: flex;
   justify-content: center;
-  align-items: flex-end;
-  padding-bottom: 4px;
+  align-items: center;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
   
   .notch-inner {
-    width: 60px;
-    height: 6px;
-    background: #333;
-    border-radius: 3px;
+    width: 8px;
+    height: 8px;
+    background: #111;
+    border: 1px solid #222;
+    border-radius: 50%;
+    margin-right: 30px;
   }
 }
 

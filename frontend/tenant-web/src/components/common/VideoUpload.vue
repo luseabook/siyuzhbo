@@ -88,7 +88,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { VideoCamera, VideoPlay, Delete } from '@element-plus/icons-vue'
 import type { UploadRequestOptions, UploadInstance } from 'element-plus'

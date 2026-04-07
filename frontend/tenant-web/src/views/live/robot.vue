@@ -258,7 +258,7 @@ async function loadRobots() {
     })
     robotList.value = res.data || []
     total.value = res.total
-  } catch (err) {
+  } catch {
     ElMessage.error('加载机器人列表失败')
   } finally {
     loading.value = false
@@ -339,7 +339,7 @@ async function handleSaveContent() {
     
     ElMessage.success('话术已保存')
     showContentDialog.value = false
-  } catch (err) {
+  } catch {
     ElMessage.error('保存失败')
   } finally {
     contentSaving.value = false

@@ -361,7 +361,21 @@ import {
   type OrderCreatedData,
   type UserEventData,
 } from '@/composables/useLiveWebSocket'
-import { getLiveRoom, getPushURL, sendScreenMessage, getScreenUsers, muteUser as muteUserApi, unmuteUser as unmuteUserApi, setScreenProductExplaining, type LiveRoom, type RoomProduct, type ScreenRobotItem } from '@/api/live'
+import {
+  clearRoomExternalProduct,
+  getLiveRoom,
+  getPushURL,
+  sendScreenMessage,
+  getScreenUsers,
+  muteUser as muteUserApi,
+  unmuteUser as unmuteUserApi,
+  setScreenProductExplaining,
+  updateRoomExternalProduct,
+  type LiveRoom,
+  type LiveRoomExternalProduct,
+  type RoomProduct,
+  type ScreenRobotItem,
+} from '@/api/live'
 import RoomProductList from '@/components/live/RoomProductList.vue'
 import RoomRobotList from '@/components/live/RoomRobotList.vue'
 import MessageList from '@/components/live/MessageList.vue'
@@ -447,7 +461,7 @@ async function applyHotSales() {
     currentHotSales.value = hotSalesInput.value
     hotSalesPopoverVisible.value = false
     ElMessage.success('热卖已应用')
-  } catch (err) {
+  } catch {
     ElMessage.error('设置热卖失败')
   }
 }
@@ -462,7 +476,7 @@ async function cancelHotSales() {
     hotSalesInput.value = ''
     hotSalesPopoverVisible.value = false
     ElMessage.success('热卖已关闭')
-  } catch (err) {
+  } catch {
     ElMessage.error('关闭热卖失败')
   }
 }
@@ -477,30 +491,61 @@ interface ExternalLinkInfo {
 const externalLinkForm = ref<ExternalLinkInfo>({ url: '', title: '', image: '', price: '' })
 const externalLinkProduct = ref<ExternalLinkInfo | null>(null)
 
-function pushExternalLink() {
+function applyExternalLinkState(product?: LiveRoomExternalProduct | null) {
+  if (!product?.url || !product.title) {
+    externalLinkProduct.value = null
+    externalLinkForm.value = { url: '', title: '', image: '', price: '' }
+    return
+  }
+
+  externalLinkProduct.value = {
+    url: product.url,
+    title: product.title,
+    image: product.image || '',
+    price: product.price || '',
+  }
+  externalLinkForm.value = { ...externalLinkProduct.value }
+}
+
+async function pushExternalLink() {
   const { url, title, image, price } = externalLinkForm.value
   if (!url || !title) {
     ElMessage.warning('请填写商品链接和标题')
     return
   }
+
+  const payload: LiveRoomExternalProduct = { url, title, image, price }
+  await updateRoomExternalProduct(roomId, payload)
+
   // 通过 WebSocket 推送外链商品卡片
-  sendMessage(WS_MSG_TYPES.PRODUCT_UPDATE, {
+  const sent = sendMessage(WS_MSG_TYPES.PRODUCT_UPDATE, {
     action: 'external_link',
     external_url: url,
     external_title: title,
     external_image: image,
     external_price: price,
   })
-  externalLinkProduct.value = { url, title, image, price }
+  applyExternalLinkState(payload)
+  if (!sent) {
+    ElMessage.warning('外链商品已保存，实时推送失败，观众将在下次同步时看到最新状态')
+    return
+  }
+
   ElMessage.success('外链商品已推送')
 }
 
-function closeExternalLink() {
-  sendMessage(WS_MSG_TYPES.PRODUCT_UPDATE, {
+async function closeExternalLink() {
+  await clearRoomExternalProduct(roomId)
+
+  const sent = sendMessage(WS_MSG_TYPES.PRODUCT_UPDATE, {
     action: 'close_external_link',
   })
-  externalLinkProduct.value = null
-  externalLinkForm.value = { url: '', title: '', image: '', price: '' }
+  applyExternalLinkState(null)
+  if (!sent) {
+    ElMessage.warning('外链商品已清除，实时推送失败，观众将在下次同步时移除该卡片')
+    return
+  }
+
   ElMessage.success('外链已关闭')
 }
 
@@ -628,7 +673,7 @@ async function muteUser(user: UserInfo) {
     mutedUserList.value.push(user)
     onlineUsers.value = onlineUsers.value.filter(u => u.id !== user.id)
     ElMessage.success(`已禁言 ${user.nickname}`)
-  } catch (err) {
+  } catch {
     ElMessage.error('禁言失败')
   }
 }
@@ -639,7 +684,7 @@ async function unmuteUser(user: UserInfo) {
     mutedUsers.value.delete(user.id)
     mutedUserList.value = mutedUserList.value.filter(u => u.id !== user.id)
     ElMessage.success(`已解除禁言 ${user.nickname}`)
-  } catch (err) {
+  } catch {
     ElMessage.error('解除禁言失败')
   }
 }
@@ -1000,7 +1045,8 @@ async function loadRoomData() {
     if (data.status === 'live' || data.status === 'pushing') {
       loadPlayUrl()
     }
-  } catch (err) {
+    applyExternalLinkState(data.external_product || null)
+  } catch {
     ElMessage.error('加载直播间信息失败')
   }
 }

@@ -296,7 +296,6 @@ import { ref, reactive, computed, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Upload, Delete } from '@element-plus/icons-vue'
 import {
-  type LiveRoom,
   type LiveRoomFeatures,
   type LiveRoomMarquee,
   type LiveRoomSignIn,

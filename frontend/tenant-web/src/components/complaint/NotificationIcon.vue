@@ -137,7 +137,7 @@ async function handleMarkRead(notification: ComplaintNotification) {
     if (unreadCount.value > 0) {
       unreadCount.value--
     }
-  } catch (error) {
+  } catch {
     ElMessage.error('标记已读失败')
   }
 }
@@ -153,7 +153,7 @@ async function handleMarkAllRead() {
     notifications.value.forEach(n => n.is_read = true)
     unreadCount.value = 0
     ElMessage.success('已全部标记为已读')
-  } catch (error) {
+  } catch {
     ElMessage.error('操作失败')
   }
 }

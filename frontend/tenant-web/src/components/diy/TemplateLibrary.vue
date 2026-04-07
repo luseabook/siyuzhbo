@@ -587,10 +587,3 @@ watch(visible, (newVal) => {
   font-size: 14px;
 }
 </style>
-</template>
-
-Now let me also add the template API functions to the diy.ts API file:
-
-<function_calls>
-<invoke name="strReplace">
-<parameter name="path">frontend/tenant-web/src/api/diy.ts

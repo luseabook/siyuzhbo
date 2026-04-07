@@ -148,7 +148,6 @@ import {
   updateWatchRewardRedPacketConfig,
   getMemberLevels,
   type WatchRewardRedPacketConfig,
-  type WatchRewardRedPacketLevelConfig,
   type MemberLevel,
 } from '@/api/live'
 
@@ -311,7 +310,7 @@ async function handleSave() {
     ElMessage.success('保存成功')
     emit('update:visible', false)
     emit('success')
-  } catch (err) {
+  } catch {
     ElMessage.error('保存失败')
   } finally {
     saving.value = false

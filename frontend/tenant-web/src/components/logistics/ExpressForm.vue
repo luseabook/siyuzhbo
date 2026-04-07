@@ -51,11 +51,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, watch } from 'vue'
+import { ref, reactive, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import {
-  type ExpressCompany,
   type CreateExpressCompanyRequest,
   type UpdateExpressCompanyRequest,
   getExpressCompany,

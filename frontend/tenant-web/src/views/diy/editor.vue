@@ -153,10 +153,13 @@ import ComponentPanel from '@/components/diy/ComponentPanel.vue'
 import PhonePreview from '@/components/diy/PhonePreview.vue'
 import PropertyPanel from '@/components/diy/PropertyPanel.vue'
 import TemplatePicker from '@/components/diy/TemplatePicker.vue'
+import { defaultFooterConfig } from '@/components/diy/components/defaults'
 import { getDiyPage, updateDiyPage, publishDiyPage, createDiyPage } from '@/api/diy'
-import type { DiyComponent, PageConfig } from '@/api/diy'
-import type { FooterConfig } from '@/components/diy/components/types'
+import type { PageConfig } from '@/api/diy'
+import type { FooterConfig, DIYComponent } from '@/components/diy/components/types'
 import QRCode from 'qrcode'
+
+import { createEditorSnapshot, restoreEditorSnapshot, type EditorStateSnapshot } from './editorHistory'
 
 // 预览组件映射
 const previewComponents: Record<string, any> = {
@@ -192,26 +195,18 @@ const router = useRouter()
 
 const pageId = computed(() => route.params.id as string || '')
 const pageName = ref('新建页面')
-const components = ref<DiyComponent[]>([])
+const components = ref<DIYComponent[]>([])
 const selectedIndex = ref(-1)
-const pageConfig = ref<PageConfig>({
+const createDefaultPageConfig = (): PageConfig => ({
   title: '首页',
   backgroundColor: '#f5f5f5',
   backgroundImage: ''
 })
-const footerConfig = ref<FooterConfig>({
-  enabled: true,
-  style: 'default' as const,
-  backgroundColor: '#ffffff',
-  activeColor: '#e93323',
-  inactiveColor: '#999999',
-  items: [
-    { icon: 'home', activeIcon: 'home-fill', text: '首页', link: '/pages/index/index' },
-    { icon: 'category', activeIcon: 'category-fill', text: '分类', link: '/pages/category/index' },
-    { icon: 'cart', activeIcon: 'cart-fill', text: '购物车', link: '/pages/cart/index' },
-    { icon: 'user', activeIcon: 'user-fill', text: '我的', link: '/pages/user/index' }
-  ]
-})
+
+const createDefaultFooterConfig = (): FooterConfig => JSON.parse(JSON.stringify(defaultFooterConfig)) as FooterConfig
+
+const pageConfig = ref<PageConfig>(createDefaultPageConfig())
+const footerConfig = ref<FooterConfig>(createDefaultFooterConfig())
 const isPublished = ref(false)
 const saving = ref(false)
 const publishing = ref(false)
@@ -238,7 +233,7 @@ function getPreviewComponent(type: string) {
 }
 
 function handleAddComponent(comp: any) {
-  const newComponent: DiyComponent = {
+  const newComponent: DIYComponent = {
     id: generateId(),
     type: comp.type,
     name: comp.name,
@@ -248,7 +243,7 @@ function handleAddComponent(comp: any) {
   selectedIndex.value = components.value.length - 1
 }
 
-function handleUpdateComponent(updatedComponent: DiyComponent) {
+function handleUpdateComponent(updatedComponent: DIYComponent) {
   if (selectedIndex.value >= 0 && selectedIndex.value < components.value.length) {
     components.value[selectedIndex.value] = updatedComponent
   }
@@ -360,8 +355,7 @@ async function handlePublish() {
   if (pageId.value && pageId.value !== '0') {
     publishing.value = true
     try {
-      const res = await publishDiyPage(pageId.value)
-      const pageData = res.data || res
+      await publishDiyPage(pageId.value)
       // Publish should set is_published to true
       isPublished.value = true
       ElMessage.success('发布成功，配置已应用到小程序端')
@@ -439,14 +433,36 @@ function openInNewWindow() {
 const MAX_HISTORY = 30
 const history = ref<string[]>([])
 const historyIndex = ref(-1)
-const isUndoRedo = ref(false)
+const isApplyingHistory = ref(false)
 
 const canUndo = computed(() => historyIndex.value > 0)
 const canRedo = computed(() => historyIndex.value < history.value.length - 1)
 
-function pushHistory() {
-  if (isUndoRedo.value) return
-  const snapshot = JSON.stringify(components.value)
+function buildEditorState(): EditorStateSnapshot {
+  return {
+    components: components.value,
+    pageConfig: pageConfig.value,
+    footerConfig: footerConfig.value
+  }
+}
+
+function applyEditorState(state: EditorStateSnapshot) {
+  isApplyingHistory.value = true
+  try {
+    components.value = state.components
+    pageConfig.value = state.pageConfig
+    footerConfig.value = state.footerConfig
+    if (selectedIndex.value >= state.components.length) {
+      selectedIndex.value = state.components.length > 0 ? state.components.length - 1 : -1
+    }
+  } finally {
+    isApplyingHistory.value = false
+  }
+}
+
+function pushHistory(snapshot = createEditorSnapshot(buildEditorState())) {
+  if (isApplyingHistory.value) return
+  if (history.value[historyIndex.value] === snapshot) return
   // 如果当前不在历史末尾，截断后续历史
   if (historyIndex.value < history.value.length - 1) {
     history.value = history.value.slice(0, historyIndex.value + 1)
@@ -458,24 +474,25 @@ function pushHistory() {
   historyIndex.value = history.value.length - 1
 }
 
+function resetHistory(state = buildEditorState()) {
+  const snapshot = createEditorSnapshot(state)
+  history.value = [snapshot]
+  historyIndex.value = 0
+}
+
 function undo() {
   if (!canUndo.value) return
-  isUndoRedo.value = true
   historyIndex.value--
-  components.value = JSON.parse(history.value[historyIndex.value])
-  isUndoRedo.value = false
+  applyEditorState(restoreEditorSnapshot(history.value[historyIndex.value]))
 }
 
 function redo() {
   if (!canRedo.value) return
-  isUndoRedo.value = true
   historyIndex.value++
-  components.value = JSON.parse(history.value[historyIndex.value])
-  isUndoRedo.value = false
+  applyEditorState(restoreEditorSnapshot(history.value[historyIndex.value]))
 }
 
-// 监听组件变化推入历史
-watch(components, () => {
+watch([components, pageConfig, footerConfig], () => {
   pushHistory()
 }, { deep: true })
 
@@ -491,13 +508,13 @@ async function handleReset() {
         type: 'warning'
       }
     )
-    components.value = []
-    pageConfig.value = { title: '首页', backgroundColor: '#f5f5f5', backgroundImage: '' }
+    applyEditorState({
+      components: [],
+      pageConfig: createDefaultPageConfig(),
+      footerConfig: createDefaultFooterConfig()
+    })
     selectedIndex.value = -1
-    // 清空历史
-    history.value = []
-    historyIndex.value = -1
-    pushHistory()
+    resetHistory()
     ElMessage.success('已重置为默认设置')
   } catch {
     // 用户取消
@@ -505,7 +522,7 @@ async function handleReset() {
 }
 
 // 应用模版
-async function handleApplyTemplate(data: { pageConfig: PageConfig; components: DiyComponent[] }) {
+async function handleApplyTemplate(data: { pageConfig: PageConfig; components: DIYComponent[] }) {
   if (components.value.length > 0) {
     try {
       await ElMessageBox.confirm(
@@ -517,13 +534,13 @@ async function handleApplyTemplate(data: { pageConfig: PageConfig; components: D
       return
     }
   }
-  pageConfig.value = data.pageConfig
-  components.value = data.components
+  applyEditorState({
+    components: data.components,
+    pageConfig: data.pageConfig,
+    footerConfig: createDefaultFooterConfig()
+  })
   selectedIndex.value = -1
-  // 重建历史
-  history.value = []
-  historyIndex.value = -1
-  pushHistory()
+  resetHistory()
   ElMessage.success('模版已应用')
 }
 
@@ -543,10 +560,13 @@ function handleKeyboard(e: KeyboardEvent) {
   }
 }
 
+async function initializeEditor() {
+  await loadPage()
+  resetHistory()
+}
+
 onMounted(() => {
-  loadPage()
-  // 初始化历史
-  pushHistory()
+  void initializeEditor()
   // 绑定快捷键
   window.addEventListener('keydown', handleKeyboard)
 })
@@ -561,30 +581,55 @@ onUnmounted(() => {
   height: 100vh;
   display: flex;
   flex-direction: column;
-  background: #f0f2f5;
+  background: #f4f6f8; /* 苹果极简风：高级冷灰背景 */
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
 .editor-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 12px 20px;
-  background: #fff;
-  border-bottom: 1px solid #e8e8e8;
+  height: 60px;
+  padding: 0 24px;
+  background: #ffffff;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.04);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+  z-index: 10;
 
   .header-left {
     display: flex;
     align-items: center;
     gap: 16px;
-  }
 
-  .page-name-input {
-    width: 200px;
+    .page-name-input {
+      width: 220px;
+      :deep(.el-input__wrapper) {
+        box-shadow: none;
+        background: transparent;
+        padding: 0 8px;
+        transition: all 0.2s ease;
+        &:hover {
+          background: #f0f2f5;
+          border-radius: 6px;
+        }
+        &.is-focus {
+          background: #fff;
+          box-shadow: 0 0 0 1px #e93323 inset;
+          border-radius: 6px;
+        }
+      }
+      :deep(input) {
+        font-size: 16px;
+        font-weight: 500;
+        color: #1a1a1a;
+      }
+    }
   }
 
   .header-right {
     display: flex;
-    gap: 10px;
+    gap: 12px;
+    align-items: center;
   }
 }
 
@@ -592,6 +637,7 @@ onUnmounted(() => {
   flex: 1;
   display: flex;
   overflow: hidden;
+  position: relative;
 }
 
 /* 预览弹窗样式 */
@@ -601,6 +647,7 @@ onUnmounted(() => {
       margin: 0;
       padding: 0 20px;
       background: #fafafa;
+      border-bottom: 1px solid #eaeaea;
     }
     
     :deep(.el-tabs__content) {

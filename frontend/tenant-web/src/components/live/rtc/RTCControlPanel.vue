@@ -145,7 +145,7 @@ let statusTimer: ReturnType<typeof setInterval> | null = null
 let expiresTimer: ReturnType<typeof setInterval> | null = null
 
 // Initialize RTC WebSocket for real-time updates (Requirements 3.1, 4.4)
-const rtcWs = useRTCWebSocket({
+useRTCWebSocket({
   roomId: props.roomId,
   autoConnect: true,
   onNewRequest: (data) => {
@@ -185,7 +185,7 @@ const rtcWs = useRTCWebSocket({
       sessionStatus.value = data.status
     }
   },
-  onRequestExpired: (data) => {
+  onRequestExpired: () => {
     // Update pending count
     if (pendingCount.value > 0) {
       pendingCount.value--
@@ -258,7 +258,7 @@ async function handleRTCToggle(enabled: boolean) {
   enableLoading.value = true
   try {
     if (enabled) {
-      const res = await enableRTC(props.roomId, {
+      await enableRTC(props.roomId, {
         session_type: sessionType.value,
         max_participants: sessionType.value === 'multi' ? maxParticipants.value : 2,
       })

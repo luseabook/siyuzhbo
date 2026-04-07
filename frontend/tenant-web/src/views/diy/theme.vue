@@ -262,7 +262,7 @@ async function loadConfig() {
     if (res && res.data) {
       themeConfig.value = { ...themeConfig.value, ...res.data }
     }
-  } catch (e) {
+  } catch {
     console.log('使用默认主题配置')
   }
 }

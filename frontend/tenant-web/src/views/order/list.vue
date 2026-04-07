@@ -132,7 +132,7 @@
         <el-table-column label="商品信息" min-width="200">
           <template #default="{ row }">
             <div v-if="row.items && row.items.length > 0" class="product-info">
-              <div v-for="(item, index) in row.items.slice(0, 2)" :key="item.id" class="product-item">
+              <div v-for="item in row.items.slice(0, 2)" :key="item.id" class="product-item">
                 <el-image 
                   v-if="item.product_img" 
                   :src="item.product_img" 

@@ -89,7 +89,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, defineAsyncComponent, nextTick } from 'vue'
+import { ref, computed, watch, defineAsyncComponent, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import { CopyDocument, HomeFilled, Grid, ShoppingCart, User } from '@element-plus/icons-vue'
 import QRCode from 'qrcode'

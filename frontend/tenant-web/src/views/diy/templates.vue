@@ -245,7 +245,7 @@ async function loadPageList() {
     }
     // 直接使用后端返回的列表，不再前端过滤
     pageList.value = list
-  } catch (e) {
+  } catch {
     pageList.value = []
     total.value = 0
   } finally {

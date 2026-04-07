@@ -35,7 +35,7 @@
     </el-option>
     <template #empty>
       <div class="empty-tip">
-        {{ loading ? '搜索�?..' : searchKeyword ? '未找到匹配的推广�? : '请输入关键词搜索' }}
+        {{ loading ? '搜索中...' : searchKeyword ? '未找到匹配的推广员' : '请输入关键词搜索' }}
       </div>
     </template>
   </el-select>

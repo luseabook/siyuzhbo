@@ -6,7 +6,7 @@
  * **Validates: Requirements 8.1-8.6**
  */
 
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import * as fc from 'fast-check'
 import { HistoryManager, HistoryState } from './HistoryManager'
 import type { DIYComponent, PageSettings, ComponentType } from './components/types'
@@ -70,12 +70,6 @@ const historyStatesArb = (minLength: number, maxLength: number): fc.Arbitrary<Hi
 // ============ Tests ============
 
 describe('HistoryManager Property-Based Tests', () => {
-  let historyManager: HistoryManager
-
-  beforeEach(() => {
-    historyManager = new HistoryManager()
-  })
-
   /**
    * **Feature: diy-enhancement, Property 10: History Stack Growth on Edit**
    * **Validates: Requirements 8.1**

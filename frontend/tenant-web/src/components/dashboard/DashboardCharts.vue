@@ -123,7 +123,7 @@ const fetchSalesData = async () => {
     const response = await getDashboardChartData('sales', days)
     salesData.value = response
     return response
-  } catch (error) {
+  } catch {
     // Use mock data on error
     const days = parseInt(salesRange.value)
     return {
@@ -148,7 +148,7 @@ const fetchOrderData = async () => {
     const response = await getDashboardChartData('orders', days)
     orderData.value = response
     return response
-  } catch (error) {
+  } catch {
     // Use mock data on error
     const days = parseInt(orderRange.value)
     return {
@@ -173,7 +173,7 @@ const fetchUserData = async () => {
     const response = await getDashboardChartData('users', days)
     userData.value = response
     return response
-  } catch (error) {
+  } catch {
     // Use mock data on error
     const days = parseInt(userRange.value)
     const baseUsers = 500

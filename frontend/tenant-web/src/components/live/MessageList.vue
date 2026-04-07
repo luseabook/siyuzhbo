@@ -307,7 +307,7 @@ async function confirmMute() {
       nickname: muteForm.nickname,
       avatar: muteForm.avatar,
     })
-  } catch (err) {
+  } catch {
     ElMessage.error('禁言失败')
   } finally {
     muting.value = false
@@ -359,7 +359,7 @@ async function confirmExport() {
     if (response.file_url) {
       window.open(response.file_url, '_blank')
     }
-  } catch (err) {
+  } catch {
     ElMessage.error('导出失败')
   } finally {
     exporting.value = false

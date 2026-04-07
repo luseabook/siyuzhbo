@@ -5,8 +5,6 @@ import {
   ErrorCode,
   showWebSocketError,
   logError,
-  WS_RETRYABLE_CODES,
-  isRetryableError,
 } from '@/utils/error'
 
 // WebSocket message types (matching backend constants)

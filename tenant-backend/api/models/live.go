@@ -99,8 +99,18 @@ type LiveRoom struct {
 	// URL Scheme short link (Requirements 33.1, 33.2)
 	URLScheme      string              `json:"url_scheme,omitempty"`
 	ShortLink      string              `json:"short_link,omitempty"`
+	// Current external product card pushed by live control
+	ExternalProduct *LiveRoomExternalProduct `json:"external_product,omitempty"`
 	CreatedAt      time.Time           `json:"created_at"`
 	UpdatedAt      time.Time           `json:"updated_at"`
+}
+
+// LiveRoomExternalProduct represents the currently pushed external product card.
+type LiveRoomExternalProduct struct {
+	URL   string `json:"url"`
+	Title string `json:"title"`
+	Image string `json:"image,omitempty"`
+	Price string `json:"price,omitempty"`
 }
 
 // LiveRoomFeatures represents feature switches for a live room

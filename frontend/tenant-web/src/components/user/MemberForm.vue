@@ -138,7 +138,6 @@ import {
   adjustMemberPoints,
   getLevelLabel,
   getLevelColor,
-  type Member,
   type MemberLevel,
   type CreateMemberRequest,
   type UpdateMemberRequest

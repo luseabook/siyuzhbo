@@ -392,7 +392,7 @@ async function fetchPolicyList() {
   try {
     const res = await request.get('/distribution/commission-policies/all')
     policyList.value = res.data || []
-  } catch (error) {
+  } catch {
     policyList.value = []
   }
 }
@@ -403,7 +403,7 @@ async function fetchPromoterPolicy() {
     if (res.data) {
       selectedPolicyId.value = res.data.id
     }
-  } catch (error) {
+  } catch {
     selectedPolicyId.value = ''
   }
 }
@@ -425,7 +425,7 @@ async function fetchHierarchy() {
             level_name: p.level_name
           }
         }
-      } catch (e) {
+      } catch {
         parentPromoter.value = null
       }
     } else {
@@ -445,10 +445,10 @@ async function fetchHierarchy() {
         avatar: item.member_avatar || item.avatar,
         level_name: item.level_name
       }))
-    } catch (e) {
+    } catch {
       subordinates.value = []
     }
-  } catch (error) {
+  } catch {
     parentPromoter.value = null
     subordinates.value = []
   }
@@ -490,7 +490,7 @@ async function searchPromoters(query: string) {
     // Filter out current promoter
     const items = res.items || res.data?.list || []
     promoterOptions.value = items.filter((item: any) => item.id !== promoterId.value)
-  } catch (error) {
+  } catch {
     promoterOptions.value = []
   }
 }
@@ -508,7 +508,7 @@ async function searchPromotersForSubordinate(query: string) {
     const items = res.items || res.data?.list || []
     const existingIds = new Set([promoterId.value, ...subordinates.value.map(s => s.id)])
     subordinateOptions.value = items.filter((item: any) => !existingIds.has(item.id))
-  } catch (error) {
+  } catch {
     subordinateOptions.value = []
   }
 }

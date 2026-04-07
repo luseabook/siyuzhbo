@@ -210,7 +210,6 @@ import * as echarts from 'echarts'
 import {
   getSalesStatistics,
   getProductSalesRank,
-  type SalesStatistics,
   type ProductRanking,
   type DailyStatistic
 } from '@/api/statistic'
@@ -334,7 +333,7 @@ const fetchSalesData = async () => {
     
     trendData.value = response.trend || []
     updateTrendChart()
-  } catch (error) {
+  } catch {
     // 显示空数据
     stats.value = {
       totalSales: 0,
@@ -363,7 +362,7 @@ const fetchProductRank = async () => {
     const response = await getProductSalesRank(rankRange.value, 10)
     // Ensure response is an array
     productRankList.value = Array.isArray(response) ? response : []
-  } catch (error) {
+  } catch {
     // 显示空数据
     productRankList.value = []
   } finally {

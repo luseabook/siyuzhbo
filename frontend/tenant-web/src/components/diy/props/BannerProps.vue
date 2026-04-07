@@ -129,7 +129,7 @@ function removeImage(index: number) {
   localProps.value.images.splice(index, 1)
 }
 
-function handleUploadImage(index: number) {
+function handleUploadImage(_index: number) {
   // TODO: 实现图片上传功能
 }
 

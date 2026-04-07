@@ -341,7 +341,7 @@ async function loadRedPackets() {
     })
     redPacketList.value = res.data || []
     total.value = res.total
-  } catch (err) {
+  } catch {
     ElMessage.error('加载红包列表失败')
   } finally {
     loading.value = false

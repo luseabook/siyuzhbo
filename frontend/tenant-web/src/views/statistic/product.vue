@@ -314,7 +314,7 @@ async function onExport() {
     await exportProductStats(dataTime.value)
     // 处理导出逻辑
     ElMessage.success('导出成功')
-  } catch (error) {
+  } catch {
     ElMessage.error('导出失败')
   }
 }
@@ -325,7 +325,7 @@ async function fetchBasicStats() {
   try {
     const res = await getProductBasicStats(dataTime.value)
     updateStatList(res)
-  } catch (error) {
+  } catch {
     // API调用失败时显示空数据
     updateStatList(getEmptyBasicStats())
   } finally {
@@ -371,7 +371,7 @@ async function fetchTrendData() {
   try {
     const res = await getProductTrendData(dataTime.value)
     renderTrendChart(res.xAxis, res.series)
-  } catch (error) {
+  } catch {
     // API调用失败时不渲染图表
   } finally {
     loading.trend = false
@@ -422,7 +422,7 @@ async function fetchRankList() {
     })
     // Ensure result is an array
     rankList.value = Array.isArray(res) ? res : []
-  } catch (error) {
+  } catch {
     // API调用失败时显示空数据
     rankList.value = []
   } finally {

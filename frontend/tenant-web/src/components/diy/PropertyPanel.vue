@@ -125,13 +125,15 @@ function getPropertyEditor(type: string) {
 
 <style scoped lang="scss">
 .property-panel {
-  width: 320px;
+  width: 360px; /* 拓宽提升高级参数面板的舒展空间 */
   height: 100%;
-  background: #fff;
-  border-left: 1px solid #e8e8e8;
+  background: #ffffff;
+  border-left: 1px solid rgba(0, 0, 0, 0.04);
+  box-shadow: -1px 0 3px rgba(0, 0, 0, 0.02);
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  z-index: 10;
 }
 
 .panel-tabs {
@@ -141,32 +143,82 @@ function getPropertyEditor(type: string) {
   
   :deep(.el-tabs__header) {
     margin: 0;
-    padding: 0 16px;
-    background: #fafafa;
-    border-bottom: 1px solid #e8e8e8;
+    padding: 6px 20px 0;
+    background: #ffffff;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.04);
+  }
+
+  :deep(.el-tabs__nav-wrap::after) {
+    height: 1px;
+    background-color: transparent;
+  }
+
+  :deep(.el-tabs__item) {
+    font-weight: 500;
+    font-size: 14px;
+    height: 48px;
+    line-height: 48px;
+    transition: color 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    
+    &.is-active {
+      color: #e93323;
+    }
+  }
+
+  :deep(.el-tabs__active-bar) {
+    background-color: #e93323;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
   }
   
   :deep(.el-tabs__content) {
     flex: 1;
     overflow: hidden;
+    background: #f7f8fa; /* 内部工作区采用极浅灰色，凸显白色表单卡片 */
   }
   
   :deep(.el-tab-pane) {
     height: 100%;
     overflow-y: auto;
+    
+    /* Custom scrollbar for premium feel */
+    &::-webkit-scrollbar {
+      width: 6px;
+    }
+    &::-webkit-scrollbar-thumb {
+      background: rgba(0, 0, 0, 0.15);
+      border-radius: 3px;
+    }
   }
 }
 
 .panel-content {
-  padding: 16px;
+  padding: 20px;
 }
 
 .section-title {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
-  color: #333;
-  margin-bottom: 12px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid #f0f0f0;
+  color: #1a1a1a;
+  margin-bottom: 16px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.04);
+  display: flex;
+  align-items: center;
+
+  &::before {
+    content: '';
+    display: inline-block;
+    width: 3px;
+    height: 14px;
+    background: #e93323;
+    border-radius: 2px;
+    margin-right: 8px;
+  }
+}
+
+:deep(.el-divider) {
+  margin: 24px 0;
+  border-color: rgba(0, 0, 0, 0.04);
 }
 </style>

@@ -108,7 +108,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, nextTick } from 'vue'
+import { ref, computed, watch, nextTick } from 'vue'
 import { CircleCheck, Warning, CircleClose } from '@element-plus/icons-vue'
 import type { MerchantAccount, MerchantPaymentStats, MerchantStatsSummary } from '@/api/merchantAccount'
 import { getMerchantStats, getMerchantStatsSummary } from '@/api/merchantAccount'

@@ -83,6 +83,7 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 	}
 
 	liveRoomService := service.NewLiveRoomServiceWithConfig(db, log, adminBaseURL)
+	liveRoomExternalProductStateService := service.NewLiveRoomExternalProductStateService(redisClient)
 	roomProductService := service.NewRoomProductService(db, log)
 	commentService := service.NewCommentService(db, log)
 	playbackService := service.NewPlaybackService(db, log)
@@ -114,7 +115,7 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 	}
 	pushStreamService := service.NewPushStreamService(db, log, pushStreamConfig, nil)
 
-	liveRoomHandler := handler.NewLiveRoomHandler(liveRoomService, pushStreamService)
+	liveRoomHandler := handler.NewLiveRoomHandler(liveRoomService, pushStreamService, liveRoomExternalProductStateService)
 
 	// Initialize Live RTC service and handler (Requirements 1.1, 2.1, 3.1, 4.1, 4.2, 4.3)
 	liveRTCService := service.NewLiveRTCService(db, wsHub, nil, log)
@@ -185,6 +186,7 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 	publicLive := public.Group("/live")
 	publicLive.GET("/rooms", liveRoomHandler.UserListRooms)                    // List live rooms
 	publicLive.GET("/rooms/:id", liveRoomHandler.UserGetRoom)                  // Get live room detail
+	publicLive.GET("/rooms/:id/external-product", liveRoomHandler.GetExternalProduct)
 	publicLive.GET("/rooms/:id/products", roomProductHandler.UserListProducts) // Get room products
 	publicLive.GET("/playbacks", playbackHandler.UserList)                     // List playbacks
 	publicLive.GET("/playbacks/:id", playbackHandler.UserGetByID)              // Get playback detail
@@ -384,6 +386,9 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 	rooms.POST("/:id/copy", liveRoomHandler.Copy)                           // Copy room (11.2)
 	rooms.POST("/:id/start", liveRoomHandler.StartLive)                     // Start live
 	rooms.POST("/:id/end", liveRoomHandler.EndLive)                         // End live
+	rooms.GET("/:id/external-product", liveRoomHandler.GetExternalProduct)
+	rooms.PUT("/:id/external-product", liveRoomHandler.SetExternalProduct)
+	rooms.DELETE("/:id/external-product", liveRoomHandler.ClearExternalProduct)
 	rooms.PUT("/:id/features", liveRoomHandler.UpdateFeatures)              // Update features (11.6, 11.7, 11.8)
 	rooms.PUT("/:id/marquee", liveRoomHandler.UpdateMarquee)                // Update marquee (11.9)
 	rooms.PUT("/:id/sign-in", liveRoomHandler.UpdateSignIn)                 // Update sign-in (11.10)

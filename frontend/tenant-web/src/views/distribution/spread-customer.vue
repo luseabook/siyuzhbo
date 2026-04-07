@@ -214,7 +214,7 @@ async function searchPromoters(query: string) {
       avatar: item.avatar || item.member_avatar || '',
       phone: item.phone || item.member_phone || ''
     }))
-  } catch (error) {
+  } catch {
     promoterOptions.value = []
   }
 }

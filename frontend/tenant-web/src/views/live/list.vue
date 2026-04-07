@@ -209,7 +209,6 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, onUnmounted } from 'vue'
-import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, ArrowDown, User } from '@element-plus/icons-vue'
 import LiveRoomForm from '@/components/live/LiveRoomForm.vue'
@@ -224,13 +223,10 @@ import {
   getLiveRooms,
   deleteLiveRoom,
   copyLiveRoom,
-  startLive,
   endLive,
   setRoomVisibility,
   setRoomRts
 } from '@/api/live'
-
-const router = useRouter()
 
 // Data
 const rooms = ref<(LiveRoom & { visibilityLoading?: boolean; rtsLoading?: boolean })[]>([])
@@ -437,24 +433,6 @@ function handleConfig(row: LiveRoom) {
 function handleConfigSuccess() {
   // Optionally reload rooms to reflect any changes
   loadRooms()
-}
-
-async function handleStartLive(row: LiveRoom) {
-  try {
-    await ElMessageBox.confirm('确定要开始直播吗？', '提示', {
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
-      type: 'info'
-    })
-    await startLive(row.id)
-    ElMessage.success('直播已开始')
-    loadRooms()
-  } catch (error) {
-    if (error !== 'cancel') {
-      ElMessage.error('开始直播失败')
-      console.error('Failed to start live:', error)
-    }
-  }
 }
 
 async function handleEndLive(row: LiveRoom) {

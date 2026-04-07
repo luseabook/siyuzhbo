@@ -338,7 +338,7 @@ async function handleSendNow(packet: RedPacket) {
     // Refresh list
     await loadRedPackets()
     selectedPacketId.value = null
-  } catch (err) {
+  } catch {
     ElMessage.error('红包发放失败')
   } finally {
     sendingPacketId.value = null
@@ -369,7 +369,7 @@ async function handleScheduleSend() {
     scheduledTime.value = ''
     selectedPacketId.value = null
     await loadRedPackets()
-  } catch (err) {
+  } catch {
     ElMessage.error('设置定时发放失败')
   } finally {
     scheduling.value = false

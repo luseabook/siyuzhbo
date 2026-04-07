@@ -97,8 +97,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import type { MerchantAccount, MerchantPaymentStats } from '@/api/merchantAccount'
 
@@ -108,7 +107,7 @@ interface MerchantWithStats extends MerchantAccount {
   _testing?: boolean
 }
 
-const props = defineProps<{
+defineProps<{
   merchants: MerchantWithStats[]
   loading?: boolean
 }>()

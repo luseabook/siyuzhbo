@@ -201,8 +201,7 @@ import {
   type StreamStatus,
   getPushURL,
   requestPushURL,
-  refreshPushURL,
-  getStreamStatus
+  refreshPushURL
 } from '@/api/live'
 
 // Props
@@ -363,7 +362,7 @@ async function copyToClipboard(text: string, label: string) {
   try {
     await navigator.clipboard.writeText(text)
     ElMessage.success(`${label}已复制到剪贴板`)
-  } catch (error) {
+  } catch {
     // Fallback for older browsers
     const textarea = document.createElement('textarea')
     textarea.value = text

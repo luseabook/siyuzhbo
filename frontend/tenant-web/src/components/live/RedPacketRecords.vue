@@ -226,7 +226,7 @@ async function loadRecords() {
     })
     recordsList.value = res.data || []
     total.value = res.total
-  } catch (err) {
+  } catch {
     ElMessage.error('加载领取记录失败')
   } finally {
     loading.value = false

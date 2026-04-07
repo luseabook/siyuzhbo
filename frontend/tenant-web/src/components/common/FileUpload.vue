@@ -92,7 +92,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Upload, UploadFilled, Document, Download } from '@element-plus/icons-vue'
 import type { UploadFile, UploadRequestOptions, UploadInstance } from 'element-plus'

@@ -27,8 +27,7 @@ import {
   defaultImageAdProps,
   defaultMagicCubeProps,
   defaultNavMenuProps,
-  defaultLinkConfig,
-  componentConfigs
+  defaultLinkConfig
 } from './defaults'
 
 /**

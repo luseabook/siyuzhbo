@@ -215,7 +215,7 @@ async function handleLogin() {
 
     ElMessage.success('登录成功')
     router.push('/dashboard')
-  } catch (error: any) {
+  } catch {
     // Error already handled by request interceptor
   } finally {
     loading.value = false

@@ -290,7 +290,7 @@ async function handleView(row: FreightTemplate) {
     const data = await getFreightTemplate(row.id)
     detailData.value = data
     detailVisible.value = true
-  } catch (error) {
+  } catch {
     ElMessage.error('加载模板详情失败')
   }
 }

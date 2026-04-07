@@ -295,7 +295,7 @@ const fetchDashboardData = async () => {
       status: room.status,
       scheduledTime: room.scheduled_time
     }))
-  } catch (error) {
+  } catch {
     // API失败时显示0
     stats.value = {
       todaySales: 0,
@@ -329,7 +329,7 @@ const fetchProductRank = async () => {
       quantity: item.quantity,
       amount: item.amount
     }))
-  } catch (error) {
+  } catch {
     // API失败时显示空列表
     productRankList.value = []
   }

@@ -423,7 +423,7 @@ function readExcelFile(file: File): Promise<any[]> {
         const worksheet = workbook.Sheets[sheetName]
         const jsonData = XLSX.utils.sheet_to_json(worksheet)
         resolve(jsonData)
-      } catch (error) {
+      } catch {
         reject(new Error('Excel文件解析失败，请检查文件格式'))
       }
     }

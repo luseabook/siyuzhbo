@@ -299,61 +299,64 @@ function handleClick(comp: ComponentConfig) {
 
 .component-list {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(2, 1fr); /* 2列更宽大显高级 */
+  gap: 12px;
 }
 
 .component-item {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 12px 4px 8px;
-  background: #f7f8fa;
-  border-radius: 8px;
+  padding: 16px 8px;
+  background: #ffffff;
+  border: 1px solid #ebedf0;
+  border-radius: 12px;
   cursor: grab;
-  transition: all 0.2s;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
+  overflow: hidden;
 
   &:hover:not(.is-disabled) {
-    background: #e6f7ff;
+    border-color: #e93323;
+    box-shadow: 0 4px 16px rgba(233, 51, 35, 0.08); /* 品牌色柔和阴影 */
     transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
 
     .component-icon-wrapper {
-      background: #1890ff;
+      background: rgba(233, 51, 35, 0.05);
     }
 
     .component-icon {
-      color: #fff;
+      color: #e93323;
     }
   }
 
   &:active:not(.is-disabled) {
     cursor: grabbing;
     transform: translateY(0);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
   }
 
   &.is-disabled {
     opacity: 0.5;
     cursor: not-allowed;
+    background: #f7f8fa;
 
     .component-icon-wrapper {
-      background: #e0e0e0;
+      background: transparent;
     }
   }
 }
 
 .component-icon-wrapper {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #fff;
-  border-radius: 8px;
-  margin-bottom: 6px;
-  transition: all 0.2s;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+  background: #f7f8fa;
+  border-radius: 10px;
+  margin-bottom: 8px;
+  transition: all 0.3s;
 }
 
 .component-icon {
@@ -383,16 +386,17 @@ function handleClick(comp: ComponentConfig) {
 // 拖拽幽灵样式
 .drag-ghost {
   opacity: 0.4;
-  background: #e6f7ff !important;
-  border: 2px dashed #1890ff;
-  border-radius: 8px;
+  background: rgba(233, 51, 35, 0.05) !important;
+  border: 2px dashed #e93323;
+  border-radius: 12px;
 }
 
 .drag-active {
-  opacity: 0.9;
+  opacity: 0.95;
   background: #fff;
-  box-shadow: 0 8px 24px rgba(24, 144, 255, 0.3);
-  border-radius: 8px;
-  transform: scale(1.05);
+  border-color: #e93323;
+  box-shadow: 0 8px 24px rgba(233, 51, 35, 0.15);
+  border-radius: 12px;
+  transform: scale(1.02);
 }
 </style>

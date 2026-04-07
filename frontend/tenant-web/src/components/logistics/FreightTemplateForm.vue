@@ -95,13 +95,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, watch } from 'vue'
+import { ref, reactive, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import RegionRuleEditor from './RegionRuleEditor.vue'
 import FreeRuleEditor from './FreeRuleEditor.vue'
 import {
-  type FreightTemplate,
   type CreateFreightTemplateRequest,
   type UpdateFreightTemplateRequest,
   type CreateFreightRegionItem,

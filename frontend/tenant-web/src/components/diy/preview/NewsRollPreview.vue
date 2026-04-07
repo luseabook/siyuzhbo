@@ -47,7 +47,11 @@ function startRoll() {
 }
 
 onMounted(() => { startRoll() })
-onUnmounted(() => { timer && clearInterval(timer) })
+onUnmounted(() => {
+  if (timer) {
+    clearInterval(timer)
+  }
+})
 </script>
 
 <style scoped lang="scss">

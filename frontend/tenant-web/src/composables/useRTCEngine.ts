@@ -118,9 +118,9 @@ export const RTC_ERROR_CODES = {
  */
 export function useRTCEngine(options: RTCEngineOptions) {
   const {
-    roomId,
-    userId,
-    isAnchor = false,
+    roomId: _roomId,
+    userId: _userId,
+    isAnchor: _isAnchor = false,
     videoConfig = { width: 640, height: 480, frameRate: 15 },
     audioConfig = { echoCancellation: true, noiseSuppression: true },
     onUserJoined,
@@ -142,10 +142,10 @@ export function useRTCEngine(options: RTCEngineOptions) {
   const channelId = ref<string>('')
   
   // 内部状态
-  let peerConnections: Map<string, RTCPeerConnection> = new Map()
-  let tokenInfo: RTCTokenInfo | null = null
-  let reconnectAttempts = 0
-  const maxReconnectAttempts = 3
+  const peerConnections: Map<string, RTCPeerConnection> = new Map()
+  let _tokenInfo: RTCTokenInfo | null = null
+  let _reconnectAttempts = 0
+  const _maxReconnectAttempts = 3
 
   // ============ 计算属性 ============
   
@@ -295,11 +295,11 @@ export function useRTCEngine(options: RTCEngineOptions) {
       return
     }
 
-    tokenInfo = token
+    _tokenInfo = token
     channelId.value = token.channel_id
     updateConnectionState('connecting')
     error.value = null
-    reconnectAttempts = 0
+    _reconnectAttempts = 0
 
     try {
       // 确保本地流已初始化
@@ -325,7 +325,7 @@ export function useRTCEngine(options: RTCEngineOptions) {
    */
   async function leave(): Promise<void> {
     // 关闭所有 PeerConnection
-    peerConnections.forEach((pc, id) => {
+    peerConnections.forEach((pc) => {
       pc.close()
     })
     peerConnections.clear()
@@ -339,7 +339,7 @@ export function useRTCEngine(options: RTCEngineOptions) {
       localStream.value = null
     }
 
-    tokenInfo = null
+    _tokenInfo = null
     channelId.value = ''
     updateConnectionState('disconnected')
     console.log('[RTC] Left channel')
@@ -389,7 +389,7 @@ export function useRTCEngine(options: RTCEngineOptions) {
       return
     }
 
-    const pc = createPeerConnection(remoteUserId)
+    createPeerConnection(remoteUserId)
     
     // 创建初始的 StreamInfo（流会在 ontrack 事件中更新）
     const streamInfo: MediaStreamInfo = {

@@ -1,8 +1,10 @@
 ﻿package handler
 
 import (
+	"context"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"live-commerce-tenant/api/models"
 	"live-commerce-tenant/internal/tenant/repository"
@@ -13,15 +15,21 @@ import (
 
 // LiveRoomHandler handles live room HTTP requests
 type LiveRoomHandler struct {
-	liveRoomService   *service.LiveRoomService
-	pushStreamService *service.PushStreamService
+	liveRoomService             *service.LiveRoomService
+	pushStreamService           *service.PushStreamService
+	externalProductStateService *service.LiveRoomExternalProductStateService
 }
 
 // NewLiveRoomHandler creates a new LiveRoomHandler
-func NewLiveRoomHandler(liveRoomService *service.LiveRoomService, pushStreamService *service.PushStreamService) *LiveRoomHandler {
+func NewLiveRoomHandler(
+	liveRoomService *service.LiveRoomService,
+	pushStreamService *service.PushStreamService,
+	externalProductStateService *service.LiveRoomExternalProductStateService,
+) *LiveRoomHandler {
 	return &LiveRoomHandler{
-		liveRoomService:   liveRoomService,
-		pushStreamService: pushStreamService,
+		liveRoomService:             liveRoomService,
+		pushStreamService:           pushStreamService,
+		externalProductStateService: externalProductStateService,
 	}
 }
 
@@ -119,6 +127,10 @@ func (h *LiveRoomHandler) GetByID(c echo.Context) error {
 			return echo.NewHTTPError(http.StatusNotFound, "live room not found")
 		}
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to get live room")
+	}
+
+	if err := h.attachExternalProduct(c.Request().Context(), tenantID, room); err != nil {
+		c.Logger().Warnf("failed to load external product for room %s: %v", id, err)
 	}
 
 	return c.JSON(http.StatusOK, room)
@@ -267,6 +279,10 @@ func (h *LiveRoomHandler) StartLive(c echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 	}
 
+	if err := h.clearExternalProductState(c.Request().Context(), tenantID, id); err != nil {
+		c.Logger().Warnf("failed to clear external product on live start for room %s: %v", id, err)
+	}
+
 	return c.JSON(http.StatusOK, map[string]string{"message": "live room started successfully"})
 }
 
@@ -290,7 +306,86 @@ func (h *LiveRoomHandler) EndLive(c echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 	}
 
+	if err := h.clearExternalProductState(c.Request().Context(), tenantID, id); err != nil {
+		c.Logger().Warnf("failed to clear external product on live end for room %s: %v", id, err)
+	}
+
 	return c.JSON(http.StatusOK, map[string]string{"message": "live room ended successfully"})
+}
+
+// GetExternalProduct gets the current external product card for a room.
+func (h *LiveRoomHandler) GetExternalProduct(c echo.Context) error {
+	tenantID := getTenantID(c)
+	if tenantID == "" {
+		return echo.NewHTTPError(http.StatusBadRequest, "tenant context not found")
+	}
+
+	id := c.Param("id")
+	if id == "" {
+		return echo.NewHTTPError(http.StatusBadRequest, "room ID is required")
+	}
+
+	product, err := h.getExternalProductState(c.Request().Context(), tenantID, id)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, "failed to get external product")
+	}
+	if product == nil {
+		return c.JSON(http.StatusOK, models.LiveRoomExternalProduct{})
+	}
+
+	return c.JSON(http.StatusOK, product)
+}
+
+// SetExternalProduct stores the current external product card for a room.
+func (h *LiveRoomHandler) SetExternalProduct(c echo.Context) error {
+	tenantID := getTenantID(c)
+	if tenantID == "" {
+		return echo.NewHTTPError(http.StatusBadRequest, "tenant context not found")
+	}
+
+	id := c.Param("id")
+	if id == "" {
+		return echo.NewHTTPError(http.StatusBadRequest, "room ID is required")
+	}
+
+	var req models.LiveRoomExternalProduct
+	if err := c.Bind(&req); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+	}
+
+	req.URL = strings.TrimSpace(req.URL)
+	req.Title = strings.TrimSpace(req.Title)
+	req.Image = strings.TrimSpace(req.Image)
+	req.Price = strings.TrimSpace(req.Price)
+
+	if req.URL == "" || req.Title == "" {
+		return echo.NewHTTPError(http.StatusBadRequest, "external product url and title are required")
+	}
+
+	if err := h.setExternalProductState(c.Request().Context(), tenantID, id, &req); err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, "failed to save external product")
+	}
+
+	return c.JSON(http.StatusOK, req)
+}
+
+// ClearExternalProduct clears the current external product card for a room.
+func (h *LiveRoomHandler) ClearExternalProduct(c echo.Context) error {
+	tenantID := getTenantID(c)
+	if tenantID == "" {
+		return echo.NewHTTPError(http.StatusBadRequest, "tenant context not found")
+	}
+
+	id := c.Param("id")
+	if id == "" {
+		return echo.NewHTTPError(http.StatusBadRequest, "room ID is required")
+	}
+
+	if err := h.clearExternalProductState(c.Request().Context(), tenantID, id); err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, "failed to clear external product")
+	}
+
+	return c.JSON(http.StatusOK, map[string]string{"message": "external product cleared"})
 }
 
 // UpdateFeatures updates live room features
@@ -607,7 +702,49 @@ func (h *LiveRoomHandler) UserGetRoom(c echo.Context) error {
 	// Increment view count
 	h.liveRoomService.IncrementViewCount(c.Request().Context(), tenantID, id)
 
+	if err := h.attachExternalProduct(c.Request().Context(), tenantID, room); err != nil {
+		c.Logger().Warnf("failed to load external product for room %s: %v", id, err)
+	}
+
 	return c.JSON(http.StatusOK, room)
+}
+
+func (h *LiveRoomHandler) attachExternalProduct(ctx context.Context, tenantID string, room *models.LiveRoom) error {
+	if room == nil {
+		return nil
+	}
+
+	product, err := h.getExternalProductState(ctx, tenantID, room.ID)
+	if err != nil {
+		return err
+	}
+
+	room.ExternalProduct = product
+	return nil
+}
+
+func (h *LiveRoomHandler) getExternalProductState(ctx context.Context, tenantID, roomID string) (*models.LiveRoomExternalProduct, error) {
+	if h.externalProductStateService == nil {
+		return nil, nil
+	}
+
+	return h.externalProductStateService.Get(ctx, tenantID, roomID)
+}
+
+func (h *LiveRoomHandler) setExternalProductState(ctx context.Context, tenantID, roomID string, product *models.LiveRoomExternalProduct) error {
+	if h.externalProductStateService == nil {
+		return nil
+	}
+
+	return h.externalProductStateService.Set(ctx, tenantID, roomID, product)
+}
+
+func (h *LiveRoomHandler) clearExternalProductState(ctx context.Context, tenantID, roomID string) error {
+	if h.externalProductStateService == nil {
+		return nil
+	}
+
+	return h.externalProductStateService.Clear(ctx, tenantID, roomID)
 }
 
 // UserEnterRoom handles user entering a room

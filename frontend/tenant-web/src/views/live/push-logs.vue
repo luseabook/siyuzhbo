@@ -392,7 +392,7 @@ async function exportLogs() {
     URL.revokeObjectURL(url)
     
     ElMessage.success('导出成功')
-  } catch (error) {
+  } catch {
     ElMessage.error('导出失败')
   } finally {
     exporting.value = false

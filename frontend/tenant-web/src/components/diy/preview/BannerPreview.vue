@@ -30,13 +30,26 @@ const defaultImage = 'https://via.placeholder.com/375x200?text=Banner'
 <style scoped lang="scss">
 .banner-preview {
   width: 100%;
-  background: #f5f5f5;
+  background: transparent;
+  padding: 0 12px;
+  box-sizing: border-box;
+
+  :deep(.el-carousel) {
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+  }
+
+  :deep(.el-carousel__indicators--outside) {
+    display: none;
+  }
 }
 
 .banner-image {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform 0.3s ease;
 }
 
 .empty-banner {
@@ -45,7 +58,11 @@ const defaultImage = 'https://via.placeholder.com/375x200?text=Banner'
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  color: #999;
+  color: #a0a5aa;
+  background: linear-gradient(135deg, #f0f2f5 0%, #e6e8eb 100%);
+  border-radius: 12px;
   gap: 8px;
+  border: 1px dashed #dcdfe6;
+  font-size: 13px;
 }
 </style>

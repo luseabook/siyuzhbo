@@ -9,7 +9,7 @@
 import { describe, it, expect } from 'vitest'
 import * as fc from 'fast-check'
 import type { ComponentType, DIYComponent, BaseComponentProps } from './types'
-import { createComponent, generateComponentId, getDefaultProps } from './defaults'
+import { createComponent } from './defaults'
 
 /**
  * Marketing component types (coupon, seckill, groupBuy)
@@ -57,26 +57,6 @@ function addComponentToList(
 ): DIYComponent<BaseComponentProps>[] {
   const newComponent = createComponent(componentType)
   return [...list, newComponent]
-}
-
-/**
- * Checks if a component exists in the list by ID
- */
-function componentExistsInList(
-  list: DIYComponent<BaseComponentProps>[],
-  componentId: string
-): boolean {
-  return list.some(c => c.id === componentId)
-}
-
-/**
- * Checks if a component with the given type exists in the list
- */
-function componentTypeExistsInList(
-  list: DIYComponent<BaseComponentProps>[],
-  componentType: ComponentType
-): boolean {
-  return list.some(c => c.type === componentType)
 }
 
 describe('DIY Component Addition', () => {

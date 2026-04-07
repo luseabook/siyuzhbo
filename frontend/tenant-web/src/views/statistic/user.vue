@@ -200,10 +200,9 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
-import { ElMessage } from 'element-plus'
 import { User, UserFilled, Promotion, Share, Download } from '@element-plus/icons-vue'
 import * as echarts from 'echarts'
-import { getUserStatistics, type UserStatistics, type DailyStatistic } from '@/api/statistic'
+import { getUserStatistics, type DailyStatistic } from '@/api/statistic'
 
 // Extended daily statistic with cumulative and active
 interface ExtendedDailyStatistic extends DailyStatistic {
@@ -353,7 +352,7 @@ const fetchUserData = async () => {
     
     updateTrendChart()
     updateActivityChart()
-  } catch (error) {
+  } catch {
     // 显示空数据
     stats.value = {
       totalUsers: 0,

@@ -147,8 +147,9 @@ async function initPlayer() {
       useAliPlayer.value = false
       await initHlsPlayer(hlsUrl)
     }
-  } catch (e) {
-    handleError(e as Error)
+  } catch (error) {
+    console.error('Init player failed:', error)
+    handleError(error as Error)
   }
 }
 
@@ -196,7 +197,7 @@ async function initRtsPlayer(rtsUrl: string, fallbackUrl?: string) {
           },
         ],
       },
-      function (player: any) {
+      function (_player: any) {
         console.log('Aliplayer created')
       }
     )
@@ -245,142 +246,134 @@ async function initRtsPlayer(rtsUrl: string, fallbackUrl?: string) {
 
 // HLS 播放器
 async function initHlsPlayer(url: string) {
-  try {
-    const Hls = (await import('hls.js')).default
+  const Hls = (await import('hls.js')).default
+  
+  if (Hls.isSupported()) {
+    hlsPlayer = new Hls({
+      enableWorker: true,
+      lowLatencyMode: true,
+      backBufferLength: 90,
+    })
     
-    if (Hls.isSupported()) {
-      hlsPlayer = new Hls({
-        enableWorker: true,
-        lowLatencyMode: true,
-        backBufferLength: 90,
-      })
-      
-      hlsPlayer.loadSource(url)
-      hlsPlayer.attachMedia(videoRef.value!)
-      
-      hlsPlayer.on(Hls.Events.MANIFEST_PARSED, async () => {
-        try {
-          await videoRef.value!.play()
-          loading.value = false
-          isPlaying.value = true
-          emit('playing')
-        } catch (e) {
-          // 自动播放被阻止，静音后重试
-          muted.value = true
-          videoRef.value!.muted = true
-          await videoRef.value!.play()
-          loading.value = false
-          isPlaying.value = true
-          emit('playing')
+    hlsPlayer.loadSource(url)
+    hlsPlayer.attachMedia(videoRef.value!)
+    
+    hlsPlayer.on(Hls.Events.MANIFEST_PARSED, async () => {
+      try {
+        await videoRef.value!.play()
+        loading.value = false
+        isPlaying.value = true
+        emit('playing')
+      } catch {
+        // 自动播放被阻止，静音后重试
+        muted.value = true
+        videoRef.value!.muted = true
+        await videoRef.value!.play()
+        loading.value = false
+        isPlaying.value = true
+        emit('playing')
+      }
+    })
+    
+    hlsPlayer.on(Hls.Events.ERROR, (_event: any, data: any) => {
+      if (data.fatal) {
+        switch (data.type) {
+          case Hls.ErrorTypes.NETWORK_ERROR:
+            console.error('HLS network error, trying to recover...')
+            hlsPlayer.startLoad()
+            break
+          case Hls.ErrorTypes.MEDIA_ERROR:
+            console.error('HLS media error, trying to recover...')
+            hlsPlayer.recoverMediaError()
+            break
+          default:
+            handleError(new Error(`HLS播放错误: ${data.details}`))
+            break
         }
-      })
-      
-      hlsPlayer.on(Hls.Events.ERROR, (_event: any, data: any) => {
-        if (data.fatal) {
-          switch (data.type) {
-            case Hls.ErrorTypes.NETWORK_ERROR:
-              console.error('HLS network error, trying to recover...')
-              hlsPlayer.startLoad()
-              break
-            case Hls.ErrorTypes.MEDIA_ERROR:
-              console.error('HLS media error, trying to recover...')
-              hlsPlayer.recoverMediaError()
-              break
-            default:
-              handleError(new Error(`HLS播放错误: ${data.details}`))
-              break
-          }
-        }
-      })
-    } else if (videoRef.value!.canPlayType('application/vnd.apple.mpegurl')) {
-      // Safari 原生支持 HLS
-      await initNativePlayer(url)
-    } else {
-      throw new Error('您的浏览器不支持HLS播放')
-    }
-  } catch (e) {
-    throw e
+      }
+    })
+  } else if (videoRef.value!.canPlayType('application/vnd.apple.mpegurl')) {
+    // Safari 原生支持 HLS
+    await initNativePlayer(url)
+  } else {
+    throw new Error('您的浏览器不支持HLS播放')
   }
 }
 
 // FLV 播放器
-async function initFlvPlayer(url: string) {
-  try {
-    const flvjs = (await import('flv.js')).default
+async function _initFlvPlayer(url: string) {
+  const flvjs = (await import('flv.js')).default
+  
+  if (!flvjs.isSupported()) {
+    throw new Error('您的浏览器不支持FLV播放')
+  }
+  
+  flvPlayer = flvjs.createPlayer({
+    type: 'flv',
+    url: url,
+    isLive: true,
+    hasAudio: true,
+    hasVideo: true,
+    cors: true,
+  }, {
+    enableWorker: true,
+    enableStashBuffer: false,
+    stashInitialSize: 128,
+  })
+  
+  flvPlayer.attachMediaElement(videoRef.value!)
+  flvPlayer.load()
+  
+  flvPlayer.on(flvjs.Events.ERROR, (errorType: string, errorDetail: string) => {
+    console.error('FLV Error:', errorType, errorDetail)
+    handleError(new Error(`FLV播放错误: ${errorDetail}`))
+  })
+  
+  // 监听视频元素的 canplay 事件
+  return new Promise<void>((resolve, reject) => {
+    const video = videoRef.value!
     
-    if (!flvjs.isSupported()) {
-      throw new Error('您的浏览器不支持FLV播放')
-    }
-    
-    flvPlayer = flvjs.createPlayer({
-      type: 'flv',
-      url: url,
-      isLive: true,
-      hasAudio: true,
-      hasVideo: true,
-      cors: true,
-    }, {
-      enableWorker: true,
-      enableStashBuffer: false,
-      stashInitialSize: 128,
-    })
-    
-    flvPlayer.attachMediaElement(videoRef.value!)
-    flvPlayer.load()
-    
-    flvPlayer.on(flvjs.Events.ERROR, (errorType: string, errorDetail: string) => {
-      console.error('FLV Error:', errorType, errorDetail)
-      handleError(new Error(`FLV播放错误: ${errorDetail}`))
-    })
-    
-    // 监听视频元素的 canplay 事件
-    return new Promise<void>((resolve, reject) => {
-      const video = videoRef.value!
-      
-      const onCanPlay = async () => {
-        video.removeEventListener('canplay', onCanPlay)
-        video.removeEventListener('error', onError)
+    const onCanPlay = async () => {
+      video.removeEventListener('canplay', onCanPlay)
+      video.removeEventListener('error', onError)
+      try {
+        await video.play()
+        loading.value = false
+        isPlaying.value = true
+        emit('playing')
+        resolve()
+      } catch {
+        // 自动播放被阻止，静音后重试
+        muted.value = true
+        video.muted = true
         try {
-          await video.play()
+          await videoRef.value!.play()
           loading.value = false
           isPlaying.value = true
           emit('playing')
           resolve()
-        } catch (e) {
-          // 自动播放被阻止，静音后重试
-          muted.value = true
-          video.muted = true
-          try {
-            await video.play()
-            loading.value = false
-            isPlaying.value = true
-            emit('playing')
-            resolve()
-          } catch (e2) {
-            reject(e2)
-          }
+        } catch (e2) {
+          reject(e2)
         }
       }
-      
-      const onError = () => {
-        video.removeEventListener('canplay', onCanPlay)
-        video.removeEventListener('error', onError)
-        reject(new Error('FLV视频加载失败'))
-      }
-      
-      video.addEventListener('canplay', onCanPlay)
-      video.addEventListener('error', onError)
-      
-      // 超时处理
-      setTimeout(() => {
-        video.removeEventListener('canplay', onCanPlay)
-        video.removeEventListener('error', onError)
-        reject(new Error('FLV加载超时'))
-      }, 15000)
-    })
-  } catch (e) {
-    throw e
-  }
+    }
+    
+    const onError = () => {
+      video.removeEventListener('canplay', onCanPlay)
+      video.removeEventListener('error', onError)
+      reject(new Error('FLV视频加载失败'))
+    }
+    
+    video.addEventListener('canplay', onCanPlay)
+    video.addEventListener('error', onError)
+    
+    // 超时处理
+    setTimeout(() => {
+      video.removeEventListener('canplay', onCanPlay)
+      video.removeEventListener('error', onError)
+      reject(new Error('FLV加载超时'))
+    }, 15000)
+  })
 }
 
 // 原生播放器
@@ -394,7 +387,7 @@ async function initNativePlayer(url: string) {
     loading.value = false
     isPlaying.value = true
     emit('playing')
-  } catch (e) {
+  } catch {
     muted.value = true
     videoRef.value.muted = true
     await videoRef.value.play()
@@ -418,8 +411,8 @@ function destroyAliPlayer() {
   if (aliPlayer) {
     try {
       aliPlayer.dispose()
-    } catch (e) {
-      console.error('Error destroying Ali player:', e)
+    } catch (error) {
+      console.error('Error destroying Ali player:', error)
     }
     aliPlayer = null
   }
@@ -432,8 +425,8 @@ function destroyPlayer() {
   if (hlsPlayer) {
     try {
       hlsPlayer.destroy()
-    } catch (e) {
-      console.error('Error destroying HLS player:', e)
+    } catch (error) {
+      console.error('Error destroying HLS player:', error)
     }
     hlsPlayer = null
   }
@@ -444,8 +437,8 @@ function destroyPlayer() {
       flvPlayer.unload()
       flvPlayer.detachMediaElement()
       flvPlayer.destroy()
-    } catch (e) {
-      console.error('Error destroying FLV player:', e)
+    } catch (error) {
+      console.error('Error destroying FLV player:', error)
     }
     flvPlayer = null
   }

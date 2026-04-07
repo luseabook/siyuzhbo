@@ -477,8 +477,6 @@ describe('Page Management Property-Based Tests', () => {
             const store = new PageStore()
             const pages = names.map(name => store.createPage(name, 'custom'))
             
-            const initialCount = store.getPageCount()
-            
             // Delete each page
             for (let i = 0; i < pages.length; i++) {
               const countBefore = store.getPageCount()

@@ -238,7 +238,6 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, nextTick, watch } from 'vue'
-import { ElMessage } from 'element-plus'
 import {
   VideoCamera, Calendar, View, TrendCharts, Star, Clock, Timer,
   Picture, DataAnalysis

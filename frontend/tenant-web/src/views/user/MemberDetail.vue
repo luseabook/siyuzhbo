@@ -234,14 +234,13 @@
 
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, computed } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
   getMember,
   getMemberOrders,
   getMemberPointsRecords,
-  getMemberCoupons,
   getMemberTags,
   getLevelLabel,
   getLevelColor,
@@ -249,8 +248,7 @@ import {
   getStatusType,
   getGenderLabel,
   type Member,
-  type PointsRecord,
-  type MemberCoupon
+  type PointsRecord
 } from '@/api/member'
 import MemberForm from '@/components/user/MemberForm.vue'
 
@@ -280,19 +278,6 @@ const pointsRecords = ref<PointsRecord[]>([])
 const pointsLoading = ref(false)
 const pointsPage = ref(1)
 const pointsTotal = ref(0)
-const pointsBalance = computed(() => {
-  if (pointsRecords.value.length > 0) {
-    return pointsRecords.value[0].balance
-  }
-  return 0
-})
-
-// Coupons state
-const coupons = ref<MemberCoupon[]>([])
-const couponsLoading = ref(false)
-const couponsPage = ref(1)
-const couponsTotal = ref(0)
-const couponStatus = ref('')
 
 // Tags state
 const memberTags = ref<any[]>([])
@@ -315,53 +300,6 @@ function getOrderStatusLabel(status: string): string {
 
 function getOrderStatusType(status: string): string {
   return ORDER_STATUS_MAP[status]?.type || 'info'
-}
-
-// Points type helpers
-function getPointsTypeLabel(type: string): string {
-  const map: Record<string, string> = {
-    earn: '获得',
-    spend: '消费',
-    adjust: '调整'
-  }
-  return map[type] || type
-}
-
-function getPointsTypeTag(type: string): string {
-  const map: Record<string, string> = {
-    earn: 'success',
-    spend: 'danger',
-    adjust: 'warning'
-  }
-  return map[type] || 'info'
-}
-
-// Coupon helpers
-function getCouponTypeLabel(type: string): string {
-  const map: Record<string, string> = {
-    full_reduce: '满减券',
-    discount: '折扣券',
-    product: '商品券'
-  }
-  return map[type] || type
-}
-
-function getCouponStatusLabel(status: string): string {
-  const map: Record<string, string> = {
-    unused: '未使用',
-    used: '已使用',
-    expired: '已过期'
-  }
-  return map[status] || status
-}
-
-function getCouponStatusType(status: string): string {
-  const map: Record<string, string> = {
-    unused: 'success',
-    used: 'info',
-    expired: 'danger'
-  }
-  return map[status] || 'info'
 }
 
 // Date formatters
@@ -448,30 +386,6 @@ async function loadPointsRecords() {
     pointsTotal.value = 0
   } finally {
     pointsLoading.value = false
-  }
-}
-
-// Load coupons
-async function loadCoupons() {
-  const memberId = route.params.id as string
-  if (!memberId) return
-
-  couponsLoading.value = true
-  try {
-    const result = await getMemberCoupons(memberId, { 
-      status: couponStatus.value || undefined, 
-      page: couponsPage.value, 
-      per_page: 10 
-    })
-    coupons.value = result.data || []
-    couponsTotal.value = result.total || 0
-  } catch (error) {
-    console.error('Failed to load coupons:', error)
-    // Use empty array on error
-    coupons.value = []
-    couponsTotal.value = 0
-  } finally {
-    couponsLoading.value = false
   }
 }
 

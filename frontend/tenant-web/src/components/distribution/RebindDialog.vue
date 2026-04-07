@@ -164,7 +164,7 @@ async function handleConfirm() {
       new_promoter_id: formData.value.new_promoter_id,
       remark: formData.value.remark
     })
-  } catch (error) {
+  } catch {
     // Validation failed
   }
 }
