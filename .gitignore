@@ -72,11 +72,14 @@ weipay/
 # Temp files
 nul
 
-# Scripts with server credentials
+# Scripts with server credentials or hardcoded passwords
 scripts/server_conn.py
 scripts/reset_admin_db.py
 scripts/reset_admin.go
 scripts/reset_admin_ssh.py
+scripts/genhash.go
+scripts/genhash/
+scripts/hashtest/
 
 # Build zip archives
 *.zip
