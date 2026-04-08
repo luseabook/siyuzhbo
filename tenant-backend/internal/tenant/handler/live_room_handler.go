@@ -2,7 +2,9 @@
 
 import (
 	"context"
+	"errors"
 	"net/http"
+	neturl "net/url"
 	"strconv"
 	"strings"
 
@@ -12,6 +14,8 @@ import (
 
 	"github.com/labstack/echo/v4"
 )
+
+var errInvalidExternalProductURL = errors.New("external product url must be a valid https url")
 
 // LiveRoomHandler handles live room HTTP requests
 type LiveRoomHandler struct {
@@ -361,6 +365,9 @@ func (h *LiveRoomHandler) SetExternalProduct(c echo.Context) error {
 	if req.URL == "" || req.Title == "" {
 		return echo.NewHTTPError(http.StatusBadRequest, "external product url and title are required")
 	}
+	if err := validateExternalProductURL(req.URL); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, errInvalidExternalProductURL.Error())
+	}
 
 	if err := h.setExternalProductState(c.Request().Context(), tenantID, id, &req); err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to save external product")
@@ -386,6 +393,18 @@ func (h *LiveRoomHandler) ClearExternalProduct(c echo.Context) error {
 	}
 
 	return c.JSON(http.StatusOK, map[string]string{"message": "external product cleared"})
+}
+
+func validateExternalProductURL(rawURL string) error {
+	parsedURL, err := neturl.ParseRequestURI(strings.TrimSpace(rawURL))
+	if err != nil {
+		return errInvalidExternalProductURL
+	}
+	if parsedURL.Scheme != "https" || parsedURL.Host == "" {
+		return errInvalidExternalProductURL
+	}
+
+	return nil
 }
 
 // UpdateFeatures updates live room features

@@ -11,7 +11,11 @@ import (
 
 func main() {
 	// 数据库连接信息
-	connStr := "postgres://live_user:***REMOVED***@pgm-bp1srt41c0ppoe1k.pg.rds.aliyuncs.com:5432/postgres?sslmode=disable"
+	connStr := os.Getenv("DATABASE_URL")
+	if connStr == "" {
+		connStr = "postgres://postgres:postgres@localhost:5432/live_commerce?sslmode=disable"
+		log.Println("警告: 未设置 DATABASE_URL 环境变量，使用本地默认连接")
+	}
 	
 	ctx := context.Background()
 	pool, err := pgxpool.New(ctx, connStr)

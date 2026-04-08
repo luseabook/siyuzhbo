@@ -21,6 +21,7 @@
     { "path": "pages/live/player", "style": { "navigationStyle": "custom" } },
     { "path": "pages/live/PlaybackList", "style": { "navigationBarTitleText": "回放列表" } },
     { "path": "pages/live/PlaybackPlayer", "style": { "navigationBarTitleText": "直播回放" } },
+    { "path": "pages/webview/index", "style": { "navigationBarTitleText": "第三方购买" } },
     { "path": "pages/login/index", "style": { "navigationBarTitleText": "登录" } }
   ],
   "subPackages": [

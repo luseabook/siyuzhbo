@@ -14,7 +14,7 @@
       </view>
       
       <view class="agreement-body">
-        <rich-text :nodes="content" class="rich-content"></rich-text>
+        <rich-text :nodes="formattedContent" class="rich-content"></rich-text>
       </view>
     </view>
 
@@ -30,9 +30,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { getAgreementConfig } from '../../../api/content'
+import { formatAgreementRichText } from '../../../utils/richText'
 
 // State
 const loading = ref(true)
@@ -49,6 +50,7 @@ const title = computed(() => {
 const content = computed(() => {
   return agreementType.value === 'user' ? userAgreement.value : privacyPolicy.value
 })
+const formattedContent = computed(() => formatAgreementRichText(content.value))
 
 // Load agreement config
 async function loadAgreement() {
@@ -149,87 +151,6 @@ onLoad((options: any) => {
   font-size: 28rpx;
   color: #333;
   line-height: 1.8;
-}
-
-/* Rich text styles */
-.rich-content :deep(p) {
-  margin: 16rpx 0;
-  text-align: justify;
-}
-
-.rich-content :deep(h1) {
-  font-size: 36rpx;
-  margin: 32rpx 0 16rpx;
-  font-weight: bold;
-}
-
-.rich-content :deep(h2) {
-  font-size: 32rpx;
-  margin: 28rpx 0 14rpx;
-  font-weight: bold;
-}
-
-.rich-content :deep(h3) {
-  font-size: 30rpx;
-  margin: 24rpx 0 12rpx;
-  font-weight: bold;
-}
-
-.rich-content :deep(h4) {
-  font-size: 28rpx;
-  margin: 20rpx 0 10rpx;
-  font-weight: bold;
-}
-
-.rich-content :deep(ul),
-.rich-content :deep(ol) {
-  padding-left: 32rpx;
-  margin: 16rpx 0;
-}
-
-.rich-content :deep(li) {
-  margin: 8rpx 0;
-}
-
-.rich-content :deep(a) {
-  color: #ff6b35;
-  text-decoration: underline;
-}
-
-.rich-content :deep(strong),
-.rich-content :deep(b) {
-  font-weight: bold;
-}
-
-.rich-content :deep(em),
-.rich-content :deep(i) {
-  font-style: italic;
-}
-
-.rich-content :deep(blockquote) {
-  padding: 16rpx 24rpx;
-  background: #f9f9f9;
-  border-left: 4rpx solid #ff6b35;
-  margin: 16rpx 0;
-  color: #666;
-}
-
-.rich-content :deep(table) {
-  width: 100%;
-  border-collapse: collapse;
-  margin: 16rpx 0;
-}
-
-.rich-content :deep(th),
-.rich-content :deep(td) {
-  border: 1rpx solid #ddd;
-  padding: 12rpx;
-  text-align: left;
-}
-
-.rich-content :deep(th) {
-  background: #f5f5f5;
-  font-weight: bold;
 }
 
 /* Empty State */

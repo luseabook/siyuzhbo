@@ -272,6 +272,7 @@
 import { ref, computed, onUnmounted, nextTick } from 'vue'
 import { onLoad, onUnload, onShow, onHide, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app'
 import { getLiveRoomDetail, getLiveRoomExternalProduct, enterLiveRoom, leaveLiveRoom, likeLiveRoom, getLiveRoomProducts, sendComment, getRedPacketInfo, getActiveRedPackets } from '../../api'
+import { buildExternalLinkWebViewRoute, isSupportedExternalLinkUrl, sanitizeExternalLinkUrl } from '../../utils/externalLink'
 import { getShareParams } from '../../utils/promoter'
 import { useFeatureSwitchStore } from '../../store/featureSwitch'
 import AliPlayer from '../../components/live/AliPlayer.vue'
@@ -786,18 +787,47 @@ const handleBuyProduct = (product: RoomProduct) => {
   }
   goProductDetail(product)
 }
-const handleExternalLinkClick = () => {
-  if (!externalLinkProduct.value || !externalLinkProduct.value.url) return
+const copyExternalLink = (url: string, title = '链接已复制，请在浏览器中打开') => {
   uni.setClipboardData({
-    data: externalLinkProduct.value.url,
+    data: url,
     success: () => {
       uni.showToast({
-        title: '链接已复制，请在浏览器中打开',
+        title,
         icon: 'none',
         duration: 3000
       })
     }
   })
+}
+const handleExternalLinkClick = () => {
+  const targetUrl = sanitizeExternalLinkUrl(externalLinkProduct.value?.url || '')
+  if (!targetUrl) return
+  if (!isSupportedExternalLinkUrl(targetUrl)) {
+    copyExternalLink(targetUrl, '链接格式不支持，已复制到剪贴板')
+    return
+  }
+
+  let handled = false
+
+  // #ifdef H5
+  window.location.href = targetUrl
+  handled = true
+  // #endif
+
+  // #ifdef MP-WEIXIN
+  uni.navigateTo({
+    url: buildExternalLinkWebViewRoute(targetUrl),
+    fail: (error) => {
+      console.error('Open external link web-view error:', error)
+      copyExternalLink(targetUrl)
+    }
+  })
+  handled = true
+  // #endif
+
+  if (!handled) {
+    copyExternalLink(targetUrl)
+  }
 }
 const showAnchorInfo = () => {}
 const followAnchor = () => { isFollowed.value = true; uni.showToast({ title: '关注成功', icon: 'success' }) }

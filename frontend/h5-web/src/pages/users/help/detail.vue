@@ -31,7 +31,7 @@
 
       <!-- Article Body -->
       <view class="article-body">
-        <rich-text :nodes="article.content" class="rich-content"></rich-text>
+        <rich-text :nodes="formattedArticleContent" class="rich-content"></rich-text>
       </view>
 
       <!-- Article Footer -->
@@ -87,9 +87,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { getHelpArticleDetail, getHelpArticles, type Article } from '../../../api/content'
+import { formatHelpArticleRichText } from '../../../utils/richText'
 
 // State
 const loading = ref(true)
@@ -97,6 +98,7 @@ const articleId = ref('')
 const article = ref<Article | null>(null)
 const relatedArticles = ref<Article[]>([])
 const feedback = ref<'helpful' | 'not_helpful' | null>(null)
+const formattedArticleContent = computed(() => formatHelpArticleRichText(article.value?.content || ''))
 
 // Format date
 function formatDate(dateStr: string): string {
@@ -297,61 +299,6 @@ onLoad((options: any) => {
   font-size: 30rpx;
   color: #333;
   line-height: 1.8;
-}
-
-/* Rich text styles */
-.rich-content :deep(p) {
-  margin: 16rpx 0;
-}
-
-.rich-content :deep(h1),
-.rich-content :deep(h2),
-.rich-content :deep(h3),
-.rich-content :deep(h4) {
-  margin: 24rpx 0 16rpx;
-  font-weight: bold;
-}
-
-.rich-content :deep(img) {
-  max-width: 100%;
-  border-radius: 8rpx;
-  margin: 16rpx 0;
-}
-
-.rich-content :deep(ul),
-.rich-content :deep(ol) {
-  padding-left: 32rpx;
-  margin: 16rpx 0;
-}
-
-.rich-content :deep(li) {
-  margin: 8rpx 0;
-}
-
-.rich-content :deep(a) {
-  color: #ff6b35;
-}
-
-.rich-content :deep(blockquote) {
-  padding: 16rpx 24rpx;
-  background: #f9f9f9;
-  border-left: 4rpx solid #ddd;
-  margin: 16rpx 0;
-  color: #666;
-}
-
-.rich-content :deep(code) {
-  background: #f5f5f5;
-  padding: 4rpx 8rpx;
-  border-radius: 4rpx;
-  font-family: monospace;
-}
-
-.rich-content :deep(pre) {
-  background: #f5f5f5;
-  padding: 16rpx;
-  border-radius: 8rpx;
-  overflow-x: auto;
 }
 
 /* Article Footer */
