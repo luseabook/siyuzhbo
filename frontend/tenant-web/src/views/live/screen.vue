@@ -154,7 +154,7 @@
                   <span class="label">当前讲解:</span>
                   <img :src="currentProduct.product_image || '/placeholder.png'" class="mini-image" />
                   <span class="name">{{ currentProduct.product_name }}</span>
-                  <span class="price">¥{{ currentProduct.product_price.toFixed(2) }}</span>
+                  <span class="price">{{ getRoomProductPriceLabel(currentProduct) }}</span>
                 </div>
                 <!-- 热卖控制 -->
                 <div class="hot-sales-control">
@@ -442,7 +442,7 @@ function handleExplainChange(product: RoomProduct | null) {
   hotSalesInput.value = ''
   if (product) {
     sendMessage(WS_MSG_TYPES.PRODUCT_UPDATE, {
-      product_id: product.product_id,
+      product_id: product.id,
       action: 'explain',
     })
   } else {
@@ -457,7 +457,7 @@ async function applyHotSales() {
   if (!currentProduct.value) return
   try {
     // 调用 HTTP API 设置讲解商品（带热卖数字）
-    await setScreenProductExplaining(roomId, currentProduct.value.product_id, hotSalesInput.value)
+    await setScreenProductExplaining(roomId, currentProduct.value.id, hotSalesInput.value)
     currentHotSales.value = hotSalesInput.value
     hotSalesPopoverVisible.value = false
     ElMessage.success('热卖已应用')
@@ -471,7 +471,7 @@ async function cancelHotSales() {
   if (!currentProduct.value) return
   try {
     // 调用 HTTP API 设置讲解商品（不带热卖数字）
-    await setScreenProductExplaining(roomId, currentProduct.value.product_id, '')
+    await setScreenProductExplaining(roomId, currentProduct.value.id, '')
     currentHotSales.value = ''
     hotSalesInput.value = ''
     hotSalesPopoverVisible.value = false
@@ -1115,6 +1115,17 @@ watch(() => room.value.status, (newStatus) => {
     rtsUrl.value = ''
   }
 })
+
+function getRoomProductPriceLabel(product: RoomProduct) {
+  if (product.product_type === 'external') {
+    if (product.external_price) {
+      return `¥${product.external_price}`
+    }
+    return '外链商品'
+  }
+
+  return `¥${product.product_price.toFixed(2)}`
+}
 
 // Initialize
 onMounted(() => {
