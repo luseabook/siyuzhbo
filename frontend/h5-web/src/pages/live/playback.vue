@@ -44,7 +44,7 @@
         <view class="product-item" v-for="product in productList" :key="product.id" @click="goProductDetail(product)">
           <image :src="product.product_image" class="product-image" mode="aspectFill" />
           <text class="product-name">{{ product.product_name }}</text>
-          <text class="product-price">¥{{ product.product_price }}</text>
+          <text class="product-price">{{ getLiveRoomProductPriceLabel(product) }}</text>
         </view>
       </scroll-view>
     </view>
@@ -67,10 +67,12 @@
 import { ref, onMounted } from 'vue'
 import { onLoad, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app'
 import { getPlaybackDetail, getLiveRoomProducts } from '../../api'
+import { buildExternalLinkWebViewRoute } from '../../utils/externalLink'
+import { getLiveRoomProductPriceLabel, resolveLiveRoomProductNavigation } from '../../utils/liveRoomProduct'
 import { getShareParams } from '../../utils/promoter'
 
 interface PlaybackInfo { id: string; room_id: string; room_name?: string; title: string; cover?: string; video_url?: string; duration: number; view_count: number; like_count?: number; live_start_at?: string }
-interface RoomProduct { id: string; product_id: string; product_name: string; product_image: string; product_price: number }
+interface RoomProduct { id: string; product_id?: string; product_type?: 'internal' | 'external'; product_name: string; product_image: string; product_price: number; external_url?: string; external_price?: string }
 
 const playbackId = ref('')
 const roomId = ref('')
@@ -107,7 +109,26 @@ const onVideoError = (e: any) => { console.error('Video error:', e); loading.val
 const onTimeUpdate = (e: any) => { currentTime.value = e.detail.currentTime }
 const onVideoEnded = () => { uni.showToast({ title: '播放结束', icon: 'none' }) }
 
-const goProductDetail = (product: RoomProduct) => { uni.navigateTo({ url: `/pages/goods/detail?id=${product.product_id}` }) }
+const goProductDetail = (product: RoomProduct) => {
+  const target = resolveLiveRoomProductNavigation(product)
+  if (!target) {
+    uni.showToast({ title: '商品链接无效', icon: 'none' })
+    return
+  }
+  if (target.kind === 'internal') {
+    uni.navigateTo({ url: target.url })
+    return
+  }
+  openExternalProduct(target.url)
+}
+const openExternalProduct = (targetUrl: string) => {
+  // #ifdef H5
+  window.location.href = targetUrl
+  // #endif
+  // #ifdef MP-WEIXIN
+  uni.navigateTo({ url: buildExternalLinkWebViewRoute(targetUrl) })
+  // #endif
+}
 const handleShare = () => { uni.showToast({ title: '请点击右上角分享', icon: 'none' }) }
 const handleLike = () => { playbackInfo.value.like_count = (playbackInfo.value.like_count || 0) + 1; uni.showToast({ title: '点赞成功', icon: 'success' }) }
 

@@ -88,7 +88,7 @@
         <view class="explaining-info">
           <text class="explaining-name">{{ explainingProduct.product_name }}</text>
           <view class="explaining-price-row">
-            <text class="explaining-price">¥{{ explainingProduct.product_price }}</text>
+            <text class="explaining-price">{{ getRoomProductPriceLabel(explainingProduct) }}</text>
             <text class="explaining-sales">已售{{ explainingProduct.sales_count || 0 }}件</text>
             <text class="explaining-sold-out" v-if="explainingProduct.is_sold_out">已售罄</text>
           </view>
@@ -240,10 +240,10 @@
             <image :src="product.product_image" class="product-image" mode="aspectFill" />
             <view class="product-info">
               <text class="product-name">{{ product.product_name }}</text>
-              <view class="product-price-row">
-                <text class="product-price">¥{{ product.product_price }}</text>
-                <text class="product-sales" v-if="product.sales_count">已售{{ product.sales_count }}件</text>
-              </view>
+            <view class="product-price-row">
+              <text class="product-price">{{ getRoomProductPriceLabel(product) }}</text>
+              <text class="product-sales" v-if="product.sales_count">已售{{ product.sales_count }}件</text>
+            </view>
             </view>
             <view class="product-action">
               <view class="explaining-tag" v-if="product.is_explaining">讲解中</view>
@@ -273,6 +273,7 @@ import { ref, computed, onUnmounted, nextTick } from 'vue'
 import { onLoad, onUnload, onShow, onHide, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app'
 import { getLiveRoomDetail, getLiveRoomExternalProduct, enterLiveRoom, leaveLiveRoom, likeLiveRoom, getLiveRoomProducts, sendComment, getRedPacketInfo, getActiveRedPackets } from '../../api'
 import { buildExternalLinkWebViewRoute, isSupportedExternalLinkUrl, sanitizeExternalLinkUrl } from '../../utils/externalLink'
+import { getLiveRoomProductPriceLabel, resolveLiveRoomProductNavigation } from '../../utils/liveRoomProduct'
 import { getShareParams } from '../../utils/promoter'
 import { useFeatureSwitchStore } from '../../store/featureSwitch'
 import AliPlayer from '../../components/live/AliPlayer.vue'
@@ -289,7 +290,7 @@ import { getRTCStatus, type RTCStatusResponse } from '../../api/rtc'
 const featureSwitchStore = useFeatureSwitchStore()
 
 interface DanmakuItem { id: string; nickname: string; avatar?: string; content: string; is_self?: boolean; is_official?: boolean; is_anchor?: boolean; type?: 'chat' | 'enter' | 'vip_enter' | 'system' | 'order'; level?: number; product_name?: string }
-interface RoomProduct { id: string; product_id: string; product_name: string; product_image: string; product_price: number; sales_count?: number; is_explaining?: boolean; stock?: number; is_sold_out?: boolean }
+interface RoomProduct { id: string; product_id?: string; product_type?: 'internal' | 'external'; product_name: string; product_image: string; product_price: number; external_url?: string; external_title?: string; external_image?: string; external_price?: string; sales_count?: number; is_explaining?: boolean; stock?: number; is_sold_out?: boolean }
 interface ExternalLinkProduct { url: string; title: string; image?: string; price?: string }
 interface LiveRoomInfo { id: string; name: string; cover?: string; status: string; play_url?: string; view_count: number; like_count: number; anchor_avatar?: string; enable_playback?: boolean; features?: { enable_marquee?: boolean; enableSignIn?: boolean; enable_sign_in?: boolean }; marquee?: { content?: string; speed?: number; color?: string }; external_product?: ExternalLinkProduct | null }
 
@@ -541,7 +542,7 @@ const handleProductExplain = (msg: any) => {
   // 更新商品列表中的讲解状态
   productList.value.forEach(p => { p.is_explaining = false })
   
-  const product = productList.value.find(x => x.product_id === msg.product_id)
+  const product = productList.value.find(x => x.id === msg.room_product_id || x.product_id === msg.product_id)
   if (product) {
     product.is_explaining = true
     // 更新库存状态
@@ -549,14 +550,19 @@ const handleProductExplain = (msg: any) => {
     if (msg.is_sold_out !== undefined) product.is_sold_out = msg.is_sold_out
     explainingProduct.value = { ...product }
     addSystemMessage(`主播正在讲解: ${product.product_name}`)
-  } else if (msg.product_id) {
+  } else if (msg.room_product_id || msg.product_id) {
     // 商品不在列表中，使用消息中的数据
     explainingProduct.value = {
-      id: msg.id || '',
+      id: msg.room_product_id || msg.id || '',
       product_id: msg.product_id,
+      product_type: msg.product_type || 'internal',
       product_name: msg.product_name || '',
       product_image: msg.product_image || '',
       product_price: msg.product_price || 0,
+      external_url: msg.external_url || '',
+      external_title: msg.external_title || '',
+      external_image: msg.external_image || '',
+      external_price: msg.external_price || '',
       sales_count: msg.sales_count || 0,
       is_explaining: true,
       stock: msg.stock,
@@ -779,7 +785,19 @@ const handleShare = () => { uni.showToast({ title: '请点击右上角分享', i
 
 const closeLive = () => { leaveRoom(); uni.navigateBack() }
 const goPlayback = () => { uni.navigateTo({ url: `/pages/live/playback?room_id=${roomId.value}` }) }
-const goProductDetail = (product: RoomProduct) => { showProductList.value = false; uni.navigateTo({ url: `/pages/goods/detail?id=${product.product_id}` }) }
+const goProductDetail = (product: RoomProduct) => {
+  showProductList.value = false
+  const target = resolveLiveRoomProductNavigation(product)
+  if (!target) {
+    uni.showToast({ title: '商品链接无效', icon: 'none' })
+    return
+  }
+  if (target.kind === 'internal') {
+    uni.navigateTo({ url: target.url })
+    return
+  }
+  openExternalProduct(target.url)
+}
 const handleBuyProduct = (product: RoomProduct) => {
   if (product.is_sold_out) {
     uni.showToast({ title: '该商品已售罄', icon: 'none' })
@@ -787,26 +805,7 @@ const handleBuyProduct = (product: RoomProduct) => {
   }
   goProductDetail(product)
 }
-const copyExternalLink = (url: string, title = '链接已复制，请在浏览器中打开') => {
-  uni.setClipboardData({
-    data: url,
-    success: () => {
-      uni.showToast({
-        title,
-        icon: 'none',
-        duration: 3000
-      })
-    }
-  })
-}
-const handleExternalLinkClick = () => {
-  const targetUrl = sanitizeExternalLinkUrl(externalLinkProduct.value?.url || '')
-  if (!targetUrl) return
-  if (!isSupportedExternalLinkUrl(targetUrl)) {
-    copyExternalLink(targetUrl, '链接格式不支持，已复制到剪贴板')
-    return
-  }
-
+const openExternalProduct = (targetUrl: string) => {
   let handled = false
 
   // #ifdef H5
@@ -828,6 +827,27 @@ const handleExternalLinkClick = () => {
   if (!handled) {
     copyExternalLink(targetUrl)
   }
+}
+const copyExternalLink = (url: string, title = '链接已复制，请在浏览器中打开') => {
+  uni.setClipboardData({
+    data: url,
+    success: () => {
+      uni.showToast({
+        title,
+        icon: 'none',
+        duration: 3000
+      })
+    }
+  })
+}
+const handleExternalLinkClick = () => {
+  const targetUrl = sanitizeExternalLinkUrl(externalLinkProduct.value?.url || '')
+  if (!targetUrl) return
+  if (!isSupportedExternalLinkUrl(targetUrl)) {
+    copyExternalLink(targetUrl, '链接格式不支持，已复制到剪贴板')
+    return
+  }
+  openExternalProduct(targetUrl)
 }
 const showAnchorInfo = () => {}
 const followAnchor = () => { isFollowed.value = true; uni.showToast({ title: '关注成功', icon: 'success' }) }
