@@ -1,4 +1,4 @@
-﻿package repository
+package repository
 
 import (
 	"context"
@@ -155,33 +155,17 @@ func (r *UserTagRepository) Update(ctx context.Context, tenantID, id string, req
 	return r.GetByID(ctx, tenantID, id)
 }
 
-// Delete deletes a user tag and removes all associations
-// Requirements 48.3: Delete tag and remove all user associations
-func (r *UserTagRepository) Delete(ctx context.Context, tenantID, id string) error {
-	schema := database.GetSchemaName(tenantID)
-
-	// Start transaction
-	tx, err := r.db.Pool().Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("failed to begin transaction: %w", err)
-	}
-	defer tx.Rollback(ctx)
-
-	// Delete all member-tag associations first
+func (r *UserTagRepository) DeleteWithTx(ctx context.Context, tx pgx.Tx, schema, id string) error {
 	deleteAssocQuery := fmt.Sprintf(`DELETE FROM %s.member_tags WHERE tag_id = $1`, schema)
-	_, err = tx.Exec(ctx, deleteAssocQuery, id)
-	if err != nil {
+	if _, err := tx.Exec(ctx, deleteAssocQuery, id); err != nil {
 		return fmt.Errorf("failed to delete member-tag associations: %w", err)
 	}
 
-	// Delete auto-tag rules associated with this tag
 	deleteRulesQuery := fmt.Sprintf(`DELETE FROM %s.auto_tag_rules WHERE tag_id = $1`, schema)
-	_, err = tx.Exec(ctx, deleteRulesQuery, id)
-	if err != nil {
+	if _, err := tx.Exec(ctx, deleteRulesQuery, id); err != nil {
 		return fmt.Errorf("failed to delete auto-tag rules: %w", err)
 	}
 
-	// Delete the tag
 	deleteTagQuery := fmt.Sprintf(`DELETE FROM %s.user_tags WHERE id = $1`, schema)
 	result, err := tx.Exec(ctx, deleteTagQuery, id)
 	if err != nil {
@@ -189,11 +173,6 @@ func (r *UserTagRepository) Delete(ctx context.Context, tenantID, id string) err
 	}
 	if result.RowsAffected() == 0 {
 		return ErrUserTagNotFound
-	}
-
-	// Commit transaction
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("failed to commit transaction: %w", err)
 	}
 
 	return nil
@@ -314,27 +293,16 @@ func (r *UserTagRepository) ListAll(ctx context.Context, tenantID string) ([]*mo
 	return tags, nil
 }
 
-
-// AddMemberTag adds a tag to a member
-// Requirements 48.4: Add tags to a single user
-func (r *UserTagRepository) AddMemberTag(ctx context.Context, tenantID, memberID, tagID string) error {
-	schema := database.GetSchemaName(tenantID)
-
-	// Start transaction
-	tx, err := r.db.Pool().Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("failed to begin transaction: %w", err)
-	}
-	defer tx.Rollback(ctx)
-
-	// Insert member-tag association (ignore if already exists)
+func (r *UserTagRepository) AddMemberTagWithTx(ctx context.Context, tx pgx.Tx, schema, memberID, tagID string) error {
+	// Insert member-tag association and adjust the denormalized counter only on first write.
 	insertQuery := fmt.Sprintf(`
 		INSERT INTO %s.member_tags (id, member_id, tag_id, created_at)
 		VALUES ($1, $2, $3, $4)
 		ON CONFLICT (member_id, tag_id) DO NOTHING
 	`, schema)
 
-	result, err := tx.Exec(ctx, insertQuery, uuid.New().String(), memberID, tagID, time.Now())
+	now := time.Now()
+	result, err := tx.Exec(ctx, insertQuery, uuid.New().String(), memberID, tagID, now)
 	if err != nil {
 		return fmt.Errorf("failed to add member tag: %w", err)
 	}
@@ -344,57 +312,15 @@ func (r *UserTagRepository) AddMemberTag(ctx context.Context, tenantID, memberID
 		updateCountQuery := fmt.Sprintf(`
 			UPDATE %s.user_tags SET user_count = user_count + 1, updated_at = $1 WHERE id = $2
 		`, schema)
-		_, err = tx.Exec(ctx, updateCountQuery, time.Now(), tagID)
-		if err != nil {
+		if _, err := tx.Exec(ctx, updateCountQuery, now, tagID); err != nil {
 			return fmt.Errorf("failed to update tag user count: %w", err)
 		}
 	}
 
-	// Commit transaction
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("failed to commit transaction: %w", err)
-	}
-
 	return nil
 }
 
-// AddMemberTags adds multiple tags to a member
-// Requirements 48.4: Add multiple tags to a single user
-func (r *UserTagRepository) AddMemberTags(ctx context.Context, tenantID, memberID string, tagIDs []string) error {
-	for _, tagID := range tagIDs {
-		if err := r.AddMemberTag(ctx, tenantID, memberID, tagID); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// BatchAddMemberTags adds tags to multiple members
-// Requirements 48.5: Batch add tags to multiple users
-func (r *UserTagRepository) BatchAddMemberTags(ctx context.Context, tenantID string, memberIDs, tagIDs []string) error {
-	for _, memberID := range memberIDs {
-		for _, tagID := range tagIDs {
-			if err := r.AddMemberTag(ctx, tenantID, memberID, tagID); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
-// RemoveMemberTag removes a tag from a member
-// Requirements 48.6: Remove tag from user
-func (r *UserTagRepository) RemoveMemberTag(ctx context.Context, tenantID, memberID, tagID string) error {
-	schema := database.GetSchemaName(tenantID)
-
-	// Start transaction
-	tx, err := r.db.Pool().Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("failed to begin transaction: %w", err)
-	}
-	defer tx.Rollback(ctx)
-
-	// Delete member-tag association
+func (r *UserTagRepository) RemoveMemberTagWithTx(ctx context.Context, tx pgx.Tx, schema, memberID, tagID string) error {
 	deleteQuery := fmt.Sprintf(`DELETE FROM %s.member_tags WHERE member_id = $1 AND tag_id = $2`, schema)
 	result, err := tx.Exec(ctx, deleteQuery, memberID, tagID)
 	if err != nil {
@@ -406,15 +332,9 @@ func (r *UserTagRepository) RemoveMemberTag(ctx context.Context, tenantID, membe
 		updateCountQuery := fmt.Sprintf(`
 			UPDATE %s.user_tags SET user_count = GREATEST(user_count - 1, 0), updated_at = $1 WHERE id = $2
 		`, schema)
-		_, err = tx.Exec(ctx, updateCountQuery, time.Now(), tagID)
-		if err != nil {
+		if _, err := tx.Exec(ctx, updateCountQuery, time.Now(), tagID); err != nil {
 			return fmt.Errorf("failed to update tag user count: %w", err)
 		}
-	}
-
-	// Commit transaction
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("failed to commit transaction: %w", err)
 	}
 
 	return nil
@@ -606,7 +526,6 @@ func (r *UserTagRepository) GetStatistics(ctx context.Context, tenantID string) 
 
 	return stats, nil
 }
-
 
 // CreateAutoTagRule creates a new auto-tag rule
 // Requirements 48.8: Configure auto-tag rules
@@ -848,14 +767,15 @@ func (r *UserTagRepository) ListAutoTagRules(ctx context.Context, tenantID strin
 	}, nil
 }
 
-// ExecuteAutoTagRule executes an auto-tag rule and applies tags to matching members
-// Requirements 48.9: Automatically add tags when users meet conditions
-func (r *UserTagRepository) ExecuteAutoTagRule(ctx context.Context, tenantID string, rule *models.AutoTagRule) (int64, error) {
+func (r *UserTagRepository) ExecuteAutoTagRuleWithTx(ctx context.Context, tx pgx.Tx, tenantID string, rule *models.AutoTagRule) (int64, error) {
 	schema := database.GetSchemaName(tenantID)
+	whereClause, args, argIndex := r.buildAutoTagRuleFilter(rule)
+	return r.executeAutoTagRuleWithTx(ctx, tx, schema, rule, whereClause, args, argIndex)
+}
 
-	// Build WHERE clause based on conditions
+func (r *UserTagRepository) buildAutoTagRuleFilter(rule *models.AutoTagRule) (string, []interface{}, int) {
 	conditions := []string{"m.status != 'removed'"}
-	args := []interface{}{}
+	args := make([]interface{}, 0, len(rule.Conditions))
 	argIndex := 1
 
 	for _, cond := range rule.Conditions {
@@ -894,15 +814,10 @@ func (r *UserTagRepository) ExecuteAutoTagRule(ctx context.Context, tenantID str
 		argIndex++
 	}
 
-	whereClause := strings.Join(conditions, " AND ")
+	return strings.Join(conditions, " AND "), args, argIndex
+}
 
-	// Start transaction
-	tx, err := r.db.Pool().Begin(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("failed to begin transaction: %w", err)
-	}
-	defer tx.Rollback(ctx)
-
+func (r *UserTagRepository) executeAutoTagRuleWithTx(ctx context.Context, tx pgx.Tx, schema string, rule *models.AutoTagRule, whereClause string, args []interface{}, argIndex int) (int64, error) {
 	// Find members matching conditions who don't already have the tag
 	selectQuery := fmt.Sprintf(`
 		SELECT m.id FROM %s.members m
@@ -911,35 +826,33 @@ func (r *UserTagRepository) ExecuteAutoTagRule(ctx context.Context, tenantID str
 			SELECT 1 FROM %s.member_tags mt WHERE mt.member_id = m.id AND mt.tag_id = $%d
 		)
 	`, schema, whereClause, schema, argIndex)
-	args = append(args, rule.TagID)
+	selectArgs := append(append([]interface{}{}, args...), rule.TagID)
 
-	rows, err := tx.Query(ctx, selectQuery, args...)
+	rows, err := tx.Query(ctx, selectQuery, selectArgs...)
 	if err != nil {
 		return 0, fmt.Errorf("failed to find matching members: %w", err)
 	}
+	defer rows.Close()
 
 	memberIDs := []string{}
 	for rows.Next() {
 		var memberID string
 		if err := rows.Scan(&memberID); err != nil {
-			rows.Close()
 			return 0, fmt.Errorf("failed to scan member ID: %w", err)
 		}
 		memberIDs = append(memberIDs, memberID)
 	}
-	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, fmt.Errorf("failed to iterate matching members: %w", err)
+	}
 
 	if len(memberIDs) == 0 {
 		// Update last run time even if no members matched
 		updateQuery := fmt.Sprintf(`
 			UPDATE %s.auto_tag_rules SET last_run_at = $1, updated_at = $1 WHERE id = $2
 		`, schema)
-		_, err = tx.Exec(ctx, updateQuery, time.Now(), rule.ID)
-		if err != nil {
+		if _, err := tx.Exec(ctx, updateQuery, time.Now(), rule.ID); err != nil {
 			return 0, fmt.Errorf("failed to update rule last run time: %w", err)
-		}
-		if err := tx.Commit(ctx); err != nil {
-			return 0, fmt.Errorf("failed to commit transaction: %w", err)
 		}
 		return 0, nil
 	}
@@ -952,8 +865,7 @@ func (r *UserTagRepository) ExecuteAutoTagRule(ctx context.Context, tenantID str
 			VALUES ($1, $2, $3, $4)
 			ON CONFLICT (member_id, tag_id) DO NOTHING
 		`, schema)
-		_, err = tx.Exec(ctx, insertQuery, uuid.New().String(), memberID, rule.TagID, now)
-		if err != nil {
+		if _, err := tx.Exec(ctx, insertQuery, uuid.New().String(), memberID, rule.TagID, now); err != nil {
 			return 0, fmt.Errorf("failed to add member tag: %w", err)
 		}
 	}
@@ -962,8 +874,7 @@ func (r *UserTagRepository) ExecuteAutoTagRule(ctx context.Context, tenantID str
 	updateTagQuery := fmt.Sprintf(`
 		UPDATE %s.user_tags SET user_count = user_count + $1, updated_at = $2 WHERE id = $3
 	`, schema)
-	_, err = tx.Exec(ctx, updateTagQuery, len(memberIDs), now, rule.TagID)
-	if err != nil {
+	if _, err := tx.Exec(ctx, updateTagQuery, len(memberIDs), now, rule.TagID); err != nil {
 		return 0, fmt.Errorf("failed to update tag user count: %w", err)
 	}
 
@@ -971,14 +882,8 @@ func (r *UserTagRepository) ExecuteAutoTagRule(ctx context.Context, tenantID str
 	updateRuleQuery := fmt.Sprintf(`
 		UPDATE %s.auto_tag_rules SET last_run_at = $1, affected_count = affected_count + $2, updated_at = $1 WHERE id = $3
 	`, schema)
-	_, err = tx.Exec(ctx, updateRuleQuery, now, len(memberIDs), rule.ID)
-	if err != nil {
+	if _, err := tx.Exec(ctx, updateRuleQuery, now, len(memberIDs), rule.ID); err != nil {
 		return 0, fmt.Errorf("failed to update rule: %w", err)
-	}
-
-	// Commit transaction
-	if err := tx.Commit(ctx); err != nil {
-		return 0, fmt.Errorf("failed to commit transaction: %w", err)
 	}
 
 	return int64(len(memberIDs)), nil

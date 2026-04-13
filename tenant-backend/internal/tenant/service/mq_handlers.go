@@ -2,28 +2,46 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"log"
 
 	"gorm.io/gorm"
+	"live-commerce-tenant/pkg/database"
+	"live-commerce-tenant/pkg/middleware"
 	"live-commerce-tenant/pkg/mq"
 )
 
 // MQHandlerService 消息队列处理服务
 type MQHandlerService struct {
-	db                   *gorm.DB
-	stockService         *StockService
-	commissionService    *CommissionServiceV2
-	roomProductService   *RoomProductServiceV2
+	db                 *gorm.DB
+	stockService       *StockService
+	commissionService  *CommissionServiceV2
+	roomProductService *RoomProductServiceV2
 }
 
 // NewMQHandlerService 创建消息处理服务
 func NewMQHandlerService(db *gorm.DB) *MQHandlerService {
 	return &MQHandlerService{
-		db:                   db,
-		stockService:         NewStockService(db),
-		commissionService:    NewCommissionServiceV2(db),
-		roomProductService:   NewRoomProductServiceV2(db),
+		db:                 db,
+		stockService:       NewStockService(db),
+		commissionService:  NewCommissionServiceV2(db),
+		roomProductService: NewRoomProductServiceV2(db),
 	}
+}
+
+func mqTenantContext(tenantID string) (context.Context, error) {
+	if tenantID == "" {
+		return nil, fmt.Errorf("tenant id is required for mq processing")
+	}
+	ctx := context.WithValue(context.Background(), middleware.TenantIDKey, tenantID)
+	return ctx, nil
+}
+
+func mqTenantTableName(tenantID, tableName string) (string, error) {
+	if tenantID == "" {
+		return "", fmt.Errorf("tenant id is required for mq processing")
+	}
+	return database.TenantGormTableName(tenantID, tableName)
 }
 
 // RegisterHandlers 注册消息处理器
@@ -38,7 +56,10 @@ func (s *MQHandlerService) RegisterHandlers(manager *mq.ConsumerManager) {
 
 // handleOrderPaid 处理订单支付成功
 func (s *MQHandlerService) handleOrderPaid(msg *mq.OrderPaidMessage) error {
-	ctx := context.Background()
+	ctx, err := mqTenantContext(msg.TenantID)
+	if err != nil {
+		return err
+	}
 	log.Printf("[MQ] Processing order paid: %s", msg.OrderNo)
 
 	// 1. 确认库存扣减
@@ -57,12 +78,16 @@ func (s *MQHandlerService) handleOrderPaid(msg *mq.OrderPaidMessage) error {
 
 	// 3. 更新直播间统计（如果来自直播间）
 	if msg.RoomID != "" {
+		orderItemsTable, err := mqTenantTableName(msg.TenantID, "order_items")
+		if err != nil {
+			return err
+		}
 		// 获取订单商品信息并更新统计
 		var items []struct {
 			ProductID string  `gorm:"column:product_id"`
 			Total     float64 `gorm:"column:total_amount"`
 		}
-		s.db.Table("order_items").
+		s.db.WithContext(ctx).Table(orderItemsTable).
 			Where("order_id = ?", msg.OrderID).
 			Select("product_id, total_amount").
 			Scan(&items)
@@ -78,7 +103,10 @@ func (s *MQHandlerService) handleOrderPaid(msg *mq.OrderPaidMessage) error {
 
 // handleOrderRefund 处理订单退款
 func (s *MQHandlerService) handleOrderRefund(msg *mq.OrderRefundMessage) error {
-	ctx := context.Background()
+	ctx, err := mqTenantContext(msg.TenantID)
+	if err != nil {
+		return err
+	}
 	log.Printf("[MQ] Processing order refund: %s", msg.OrderNo)
 
 	// 1. 回滚佣金
@@ -96,7 +124,10 @@ func (s *MQHandlerService) handleOrderRefund(msg *mq.OrderRefundMessage) error {
 
 // handleStockDeduct 处理库存扣减
 func (s *MQHandlerService) handleStockDeduct(msg *mq.StockDeductMessage) error {
-	ctx := context.Background()
+	ctx, err := mqTenantContext(msg.TenantID)
+	if err != nil {
+		return err
+	}
 	log.Printf("[MQ] Processing stock deduct: product=%s, quantity=%d", msg.ProductID, msg.Quantity)
 
 	switch msg.Type {
@@ -114,8 +145,11 @@ func (s *MQHandlerService) handleStockDeduct(msg *mq.StockDeductMessage) error {
 
 // handleStockRelease 处理库存释放
 func (s *MQHandlerService) handleStockRelease(msg *mq.StockReleaseMessage) error {
-	ctx := context.Background()
-	log.Printf("[MQ] Processing stock release: product=%s, quantity=%d, reason=%s", 
+	ctx, err := mqTenantContext(msg.TenantID)
+	if err != nil {
+		return err
+	}
+	log.Printf("[MQ] Processing stock release: product=%s, quantity=%d, reason=%s",
 		msg.ProductID, msg.Quantity, msg.Reason)
 
 	return s.stockService.ReleaseStock(ctx, msg.OrderID, msg.Reason)
@@ -123,7 +157,10 @@ func (s *MQHandlerService) handleStockRelease(msg *mq.StockReleaseMessage) error
 
 // handleCommissionCalc 处理佣金计算
 func (s *MQHandlerService) handleCommissionCalc(msg *mq.CommissionCalcMessage) error {
-	ctx := context.Background()
+	ctx, err := mqTenantContext(msg.TenantID)
+	if err != nil {
+		return err
+	}
 	log.Printf("[MQ] Processing commission calc: order=%s, promoter=%s", msg.OrderNo, msg.PromoterID)
 
 	return s.commissionService.CalculateCommission(ctx, msg.OrderID, msg.MemberID, msg.OrderAmount)
@@ -131,12 +168,20 @@ func (s *MQHandlerService) handleCommissionCalc(msg *mq.CommissionCalcMessage) e
 
 // handleLiveTraffic 处理直播流量统计
 func (s *MQHandlerService) handleLiveTraffic(msg *mq.LiveTrafficMessage) error {
-	ctx := context.Background()
+	ctx, err := mqTenantContext(msg.TenantID)
+	if err != nil {
+		return err
+	}
 	log.Printf("[MQ] Processing live traffic: room=%s, traffic=%d bytes", msg.RoomID, msg.TrafficBytes)
+
+	pushDataTable, err := mqTenantTableName(msg.TenantID, "room_live_push_data")
+	if err != nil {
+		return err
+	}
 
 	// 更新直播间流量统计
 	return s.db.WithContext(ctx).
-		Table("room_live_push_data").
+		Table(pushDataTable).
 		Where("room_id = ? AND group_id = ?", msg.RoomID, msg.GroupID).
 		Updates(map[string]interface{}{
 			"traffic_used":  gorm.Expr("traffic_used + ?", msg.TrafficBytes),

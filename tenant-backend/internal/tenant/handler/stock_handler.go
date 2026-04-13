@@ -4,7 +4,6 @@ import (
 	"net/http"
 
 	"github.com/labstack/echo/v4"
-	"gorm.io/gorm"
 	"live-commerce-tenant/internal/tenant/service"
 )
 
@@ -14,10 +13,8 @@ type StockHandler struct {
 }
 
 // NewStockHandler 创建库存处理器
-func NewStockHandler(db *gorm.DB) *StockHandler {
-	return &StockHandler{
-		stockService: service.NewStockService(db),
-	}
+func NewStockHandler(stockService *service.StockService) *StockHandler {
+	return &StockHandler{stockService: stockService}
 }
 
 // LockStockRequest 锁定库存请求
@@ -32,6 +29,13 @@ type LockStockRequest struct {
 
 // LockStock 锁定库存
 func (h *StockHandler) LockStock(c echo.Context) error {
+	if getTenantID(c) == "" {
+		return c.JSON(http.StatusBadRequest, map[string]interface{}{
+			"code":    400,
+			"message": "tenant context not found",
+		})
+	}
+
 	var req LockStockRequest
 	if err := c.Bind(&req); err != nil {
 		return c.JSON(http.StatusBadRequest, map[string]interface{}{
@@ -65,6 +69,13 @@ func (h *StockHandler) LockStock(c echo.Context) error {
 
 // ConfirmStock 确认库存扣减
 func (h *StockHandler) ConfirmStock(c echo.Context) error {
+	if getTenantID(c) == "" {
+		return c.JSON(http.StatusBadRequest, map[string]interface{}{
+			"code":    400,
+			"message": "tenant context not found",
+		})
+	}
+
 	orderID := c.Param("order_id")
 	if orderID == "" {
 		return c.JSON(http.StatusBadRequest, map[string]interface{}{
@@ -95,6 +106,13 @@ type ReleaseStockRequest struct {
 
 // ReleaseStock 释放库存
 func (h *StockHandler) ReleaseStock(c echo.Context) error {
+	if getTenantID(c) == "" {
+		return c.JSON(http.StatusBadRequest, map[string]interface{}{
+			"code":    400,
+			"message": "tenant context not found",
+		})
+	}
+
 	var req ReleaseStockRequest
 	if err := c.Bind(&req); err != nil {
 		return c.JSON(http.StatusBadRequest, map[string]interface{}{

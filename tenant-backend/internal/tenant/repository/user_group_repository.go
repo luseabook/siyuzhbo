@@ -1,4 +1,4 @@
-﻿package repository
+package repository
 
 import (
 	"context"
@@ -71,7 +71,6 @@ func (r *UserGroupRepository) Create(ctx context.Context, tenantID string, group
 	}
 	return nil
 }
-
 
 // isUniqueViolation checks if the error is a unique constraint violation
 func isUniqueViolation(err error) bool {
@@ -182,33 +181,17 @@ func (r *UserGroupRepository) Update(ctx context.Context, tenantID, id string, r
 	return r.GetByID(ctx, tenantID, id)
 }
 
-// Delete deletes a user group and removes all member associations
-// Requirements 49.8: Delete group without affecting users
-func (r *UserGroupRepository) Delete(ctx context.Context, tenantID, id string) error {
-	schema := database.GetSchemaName(tenantID)
-
-	// Start transaction
-	tx, err := r.db.Pool().Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("failed to begin transaction: %w", err)
-	}
-	defer tx.Rollback(ctx)
-
-	// Delete all group member associations first (cascade should handle this, but explicit is safer)
+func (r *UserGroupRepository) DeleteWithTx(ctx context.Context, tx pgx.Tx, schema, id string) error {
 	deleteAssocQuery := fmt.Sprintf(`DELETE FROM %s.group_members WHERE group_id = $1`, schema)
-	_, err = tx.Exec(ctx, deleteAssocQuery, id)
-	if err != nil {
+	if _, err := tx.Exec(ctx, deleteAssocQuery, id); err != nil {
 		return fmt.Errorf("failed to delete group member associations: %w", err)
 	}
 
-	// Delete group activities
 	deleteActivitiesQuery := fmt.Sprintf(`DELETE FROM %s.group_activities WHERE group_id = $1`, schema)
-	_, err = tx.Exec(ctx, deleteActivitiesQuery, id)
-	if err != nil {
+	if _, err := tx.Exec(ctx, deleteActivitiesQuery, id); err != nil {
 		return fmt.Errorf("failed to delete group activities: %w", err)
 	}
 
-	// Delete the group
 	deleteGroupQuery := fmt.Sprintf(`DELETE FROM %s.user_groups WHERE id = $1`, schema)
 	result, err := tx.Exec(ctx, deleteGroupQuery, id)
 	if err != nil {
@@ -218,14 +201,8 @@ func (r *UserGroupRepository) Delete(ctx context.Context, tenantID, id string) e
 		return ErrUserGroupNotFound
 	}
 
-	// Commit transaction
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("failed to commit transaction: %w", err)
-	}
-
 	return nil
 }
-
 
 // List lists user groups with pagination and filtering
 func (r *UserGroupRepository) List(ctx context.Context, tenantID string, filter *models.UserGroupFilter) (*models.UserGroupListResponse, error) {
@@ -416,20 +393,7 @@ func (r *UserGroupRepository) GetStatistics(ctx context.Context, tenantID string
 	return stats, nil
 }
 
-
-// AddGroupMember adds a member to a group
-// Requirements 49.3: Manually add user to group
-func (r *UserGroupRepository) AddGroupMember(ctx context.Context, tenantID, groupID, memberID, addedType string) error {
-	schema := database.GetSchemaName(tenantID)
-
-	// Start transaction
-	tx, err := r.db.Pool().Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("failed to begin transaction: %w", err)
-	}
-	defer tx.Rollback(ctx)
-
-	// Insert group member association (ignore if already exists)
+func (r *UserGroupRepository) AddGroupMemberWithTx(ctx context.Context, tx pgx.Tx, schema, groupID, memberID, addedType string) error {
 	insertQuery := fmt.Sprintf(`
 		INSERT INTO %s.group_members (id, group_id, member_id, added_type, created_at)
 		VALUES ($1, $2, $3, $4, $5)
@@ -441,74 +405,32 @@ func (r *UserGroupRepository) AddGroupMember(ctx context.Context, tenantID, grou
 		return fmt.Errorf("failed to add group member: %w", err)
 	}
 
-	// Update member count if a new association was created
 	if result.RowsAffected() > 0 {
 		updateCountQuery := fmt.Sprintf(`
 			UPDATE %s.user_groups SET member_count = member_count + 1, updated_at = $1 WHERE id = $2
 		`, schema)
-		_, err = tx.Exec(ctx, updateCountQuery, time.Now(), groupID)
-		if err != nil {
+		if _, err := tx.Exec(ctx, updateCountQuery, time.Now(), groupID); err != nil {
 			return fmt.Errorf("failed to update group member count: %w", err)
 		}
 	}
-
-	// Commit transaction
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("failed to commit transaction: %w", err)
-	}
-
 	return nil
 }
 
-// BatchAddGroupMembers adds multiple members to a group
-// Requirements 49.4: Batch add users to group
-func (r *UserGroupRepository) BatchAddGroupMembers(ctx context.Context, tenantID, groupID string, memberIDs []string, addedType string) (int64, error) {
-	var addedCount int64
-	for _, memberID := range memberIDs {
-		err := r.AddGroupMember(ctx, tenantID, groupID, memberID, addedType)
-		if err != nil {
-			return addedCount, err
-		}
-		addedCount++
-	}
-	return addedCount, nil
-}
-
-// RemoveGroupMember removes a member from a group
-// Requirements 49.5: Remove user from group
-func (r *UserGroupRepository) RemoveGroupMember(ctx context.Context, tenantID, groupID, memberID string) error {
-	schema := database.GetSchemaName(tenantID)
-
-	// Start transaction
-	tx, err := r.db.Pool().Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("failed to begin transaction: %w", err)
-	}
-	defer tx.Rollback(ctx)
-
-	// Delete group member association
+func (r *UserGroupRepository) RemoveGroupMemberWithTx(ctx context.Context, tx pgx.Tx, schema, groupID, memberID string) error {
 	deleteQuery := fmt.Sprintf(`DELETE FROM %s.group_members WHERE group_id = $1 AND member_id = $2`, schema)
 	result, err := tx.Exec(ctx, deleteQuery, groupID, memberID)
 	if err != nil {
 		return fmt.Errorf("failed to remove group member: %w", err)
 	}
 
-	// Update member count if an association was deleted
 	if result.RowsAffected() > 0 {
 		updateCountQuery := fmt.Sprintf(`
 			UPDATE %s.user_groups SET member_count = GREATEST(member_count - 1, 0), updated_at = $1 WHERE id = $2
 		`, schema)
-		_, err = tx.Exec(ctx, updateCountQuery, time.Now(), groupID)
-		if err != nil {
+		if _, err := tx.Exec(ctx, updateCountQuery, time.Now(), groupID); err != nil {
 			return fmt.Errorf("failed to update group member count: %w", err)
 		}
 	}
-
-	// Commit transaction
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("failed to commit transaction: %w", err)
-	}
-
 	return nil
 }
 
@@ -661,19 +583,20 @@ func (r *UserGroupRepository) IsMemberInGroup(ctx context.Context, tenantID, gro
 	return exists, nil
 }
 
-
-// SyncDynamicGroup syncs members for a dynamic group based on conditions
-// Requirements 49.6: Automatically update group members based on conditions
-func (r *UserGroupRepository) SyncDynamicGroup(ctx context.Context, tenantID string, group *models.UserGroup) (int64, error) {
+func (r *UserGroupRepository) SyncDynamicGroupWithTx(ctx context.Context, tx pgx.Tx, tenantID string, group *models.UserGroup) (int64, error) {
 	if group.Type != "dynamic" || len(group.Conditions) == 0 {
 		return 0, nil
 	}
 
 	schema := database.GetSchemaName(tenantID)
+	whereClause, args, argIndex := r.buildDynamicGroupFilter(group)
 
-	// Build WHERE clause based on conditions
+	return r.syncDynamicGroupWithTx(ctx, tx, schema, group, whereClause, args, argIndex)
+}
+
+func (r *UserGroupRepository) buildDynamicGroupFilter(group *models.UserGroup) (string, []interface{}, int) {
 	conditions := []string{"m.status != 'removed'"}
-	args := []interface{}{}
+	args := make([]interface{}, 0, len(group.Conditions))
 	argIndex := 1
 
 	for _, cond := range group.Conditions {
@@ -685,19 +608,13 @@ func (r *UserGroupRepository) SyncDynamicGroup(ctx context.Context, tenantID str
 		}
 	}
 
-	whereClause := strings.Join(conditions, " AND ")
+	return strings.Join(conditions, " AND "), args, argIndex
+}
 
-	// Start transaction
-	tx, err := r.db.Pool().Begin(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("failed to begin transaction: %w", err)
-	}
-	defer tx.Rollback(ctx)
-
+func (r *UserGroupRepository) syncDynamicGroupWithTx(ctx context.Context, tx pgx.Tx, schema string, group *models.UserGroup, whereClause string, args []interface{}, argIndex int) (int64, error) {
 	// Remove all auto-added members first
 	deleteQuery := fmt.Sprintf(`DELETE FROM %s.group_members WHERE group_id = $1 AND added_type = 'auto'`, schema)
-	_, err = tx.Exec(ctx, deleteQuery, group.ID)
-	if err != nil {
+	if _, err := tx.Exec(ctx, deleteQuery, group.ID); err != nil {
 		return 0, fmt.Errorf("failed to remove auto members: %w", err)
 	}
 
@@ -709,34 +626,35 @@ func (r *UserGroupRepository) SyncDynamicGroup(ctx context.Context, tenantID str
 			SELECT 1 FROM %s.group_members gm WHERE gm.group_id = $%d AND gm.member_id = m.id AND gm.added_type = 'manual'
 		)
 	`, schema, whereClause, schema, argIndex)
-	args = append(args, group.ID)
+	selectArgs := append(append([]interface{}{}, args...), group.ID)
 
-	rows, err := tx.Query(ctx, selectQuery, args...)
+	rows, err := tx.Query(ctx, selectQuery, selectArgs...)
 	if err != nil {
 		return 0, fmt.Errorf("failed to find matching members: %w", err)
 	}
+	defer rows.Close()
 
 	memberIDs := []string{}
 	for rows.Next() {
 		var memberID string
 		if err := rows.Scan(&memberID); err != nil {
-			rows.Close()
 			return 0, fmt.Errorf("failed to scan member ID: %w", err)
 		}
 		memberIDs = append(memberIDs, memberID)
 	}
-	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, fmt.Errorf("failed to iterate matching members: %w", err)
+	}
 
 	// Insert new auto members
 	now := time.Now()
 	for _, memberID := range memberIDs {
 		insertQuery := fmt.Sprintf(`
 			INSERT INTO %s.group_members (id, group_id, member_id, added_type, created_at)
-			VALUES ($1, $2, $3, 'auto', $4)
+		VALUES ($1, $2, $3, 'auto', $4)
 			ON CONFLICT (group_id, member_id) DO NOTHING
 		`, schema)
-		_, err = tx.Exec(ctx, insertQuery, uuid.New().String(), group.ID, memberID, now)
-		if err != nil {
+		if _, err := tx.Exec(ctx, insertQuery, uuid.New().String(), group.ID, memberID, now); err != nil {
 			return 0, fmt.Errorf("failed to add auto member: %w", err)
 		}
 	}
@@ -744,22 +662,15 @@ func (r *UserGroupRepository) SyncDynamicGroup(ctx context.Context, tenantID str
 	// Update group member count and last sync time
 	countQuery := fmt.Sprintf(`SELECT COUNT(*) FROM %s.group_members WHERE group_id = $1`, schema)
 	var memberCount int64
-	err = tx.QueryRow(ctx, countQuery, group.ID).Scan(&memberCount)
-	if err != nil {
+	if err := tx.QueryRow(ctx, countQuery, group.ID).Scan(&memberCount); err != nil {
 		return 0, fmt.Errorf("failed to count group members: %w", err)
 	}
 
 	updateQuery := fmt.Sprintf(`
 		UPDATE %s.user_groups SET member_count = $1, last_sync_at = $2, updated_at = $2 WHERE id = $3
 	`, schema)
-	_, err = tx.Exec(ctx, updateQuery, memberCount, now, group.ID)
-	if err != nil {
+	if _, err := tx.Exec(ctx, updateQuery, memberCount, now, group.ID); err != nil {
 		return 0, fmt.Errorf("failed to update group: %w", err)
-	}
-
-	// Commit transaction
-	if err := tx.Commit(ctx); err != nil {
-		return 0, fmt.Errorf("failed to commit transaction: %w", err)
 	}
 
 	return int64(len(memberIDs)), nil
@@ -889,7 +800,6 @@ func (r *UserGroupRepository) GetDynamicGroups(ctx context.Context, tenantID str
 
 	return groups, nil
 }
-
 
 // CreateGroupActivity creates a group-exclusive activity
 // Requirements 49.10: Set up group-exclusive activities
@@ -1030,7 +940,7 @@ func (r *UserGroupRepository) GetAllGroupMemberIDs(ctx context.Context, tenantID
 // CreateSiteMessage creates a site message for a member
 func (r *UserGroupRepository) CreateSiteMessage(ctx context.Context, tenantID string, msg *models.SiteMessage) error {
 	schema := database.GetSchemaName(tenantID)
-	
+
 	if msg.ID == "" {
 		msg.ID = uuid.New().String()
 	}

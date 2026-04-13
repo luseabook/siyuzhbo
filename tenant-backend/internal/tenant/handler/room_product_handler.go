@@ -1,8 +1,11 @@
 ﻿package handler
 
 import (
+	"errors"
 	"net/http"
+	neturl "net/url"
 	"strconv"
+	"strings"
 
 	"live-commerce-tenant/api/models"
 	"live-commerce-tenant/internal/tenant/repository"
@@ -18,6 +21,8 @@ type RoomProductHandler struct {
 	roomProductService *service.RoomProductService
 	wsHub              *websocket.Hub
 }
+
+var errInvalidExternalRoomProductURL = errors.New("external room product url must be a valid https url")
 
 // NewRoomProductHandler creates a new RoomProductHandler
 func NewRoomProductHandler(roomProductService *service.RoomProductService, wsHub *websocket.Hub) *RoomProductHandler {
@@ -90,8 +95,8 @@ func (h *RoomProductHandler) Add(c echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
 	}
 
-	if req.ProductID == "" {
-		return echo.NewHTTPError(http.StatusBadRequest, "product_id is required")
+	if err := validateAddRoomProductRequest(&req); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 	}
 
 	rp, err := h.roomProductService.AddProduct(c.Request().Context(), tenantID, roomID, &req)
@@ -106,6 +111,49 @@ func (h *RoomProductHandler) Add(c echo.Context) error {
 	}
 
 	return c.JSON(http.StatusCreated, rp)
+}
+
+func validateAddRoomProductRequest(req *models.AddRoomProductRequest) error {
+	req.ProductType = strings.TrimSpace(req.ProductType)
+	req.ProductID = strings.TrimSpace(req.ProductID)
+	req.ExternalURL = strings.TrimSpace(req.ExternalURL)
+	req.ExternalTitle = strings.TrimSpace(req.ExternalTitle)
+	req.ExternalImage = strings.TrimSpace(req.ExternalImage)
+	req.ExternalPrice = strings.TrimSpace(req.ExternalPrice)
+
+	if req.ProductType == "" {
+		req.ProductType = models.RoomProductTypeInternal
+	}
+
+	switch req.ProductType {
+	case models.RoomProductTypeInternal:
+		if req.ProductID == "" {
+			return errors.New("product_id is required")
+		}
+	case models.RoomProductTypeExternal:
+		if req.ExternalURL == "" || req.ExternalTitle == "" {
+			return errors.New("external_url and external_title are required")
+		}
+		if err := validateExternalRoomProductURL(req.ExternalURL); err != nil {
+			return err
+		}
+	default:
+		return errors.New("product_type must be internal or external")
+	}
+
+	return nil
+}
+
+func validateExternalRoomProductURL(rawURL string) error {
+	parsedURL, err := neturl.ParseRequestURI(strings.TrimSpace(rawURL))
+	if err != nil {
+		return errInvalidExternalRoomProductURL
+	}
+	if parsedURL.Scheme != "https" || parsedURL.Host == "" {
+		return errInvalidExternalRoomProductURL
+	}
+
+	return nil
 }
 
 // BatchAdd adds multiple products to a live room
@@ -229,11 +277,18 @@ func (h *RoomProductHandler) SetExplaining(c echo.Context) error {
 		product, _ := h.roomProductService.GetByRoomAndProduct(c.Request().Context(), tenantID, roomID, productID)
 		if product != nil {
 			h.wsHub.BroadcastToRoom(tenantID, roomID, "product_explain", map[string]interface{}{
-				"product_id":    productID,
+				"room_product_id": product.ID,
+				"product_id":    product.ProductID,
+				"product_type":  product.ProductType,
 				"product_name":  product.ProductName,
 				"product_image": product.ProductImage,
+				"product_price": product.ProductPrice,
 				"price":         product.Price,
 				"live_price":    product.LivePrice,
+				"external_url":  product.ExternalURL,
+				"external_title": product.ExternalTitle,
+				"external_image": product.ExternalImage,
+				"external_price": product.ExternalPrice,
 				"stock":         product.Stock,
 				"is_sold_out":   product.IsSoldOut,
 			})
@@ -454,11 +509,12 @@ func (h *RoomProductHandler) UserListProducts(c echo.Context) error {
 	isOnline := true
 	inCart := true
 	filter := &models.RoomProductFilter{
-		ProductName: c.QueryParam("product_name"),
-		IsOnline:    &isOnline,
-		InCart:      &inCart,
-		Page:        page,
-		PerPage:     perPage,
+		ProductName:           c.QueryParam("product_name"),
+		IsOnline:              &isOnline,
+		InCart:                &inCart,
+		IncludeExternalVisible: true,
+		Page:                  page,
+		PerPage:               perPage,
 	}
 
 	result, err := h.roomProductService.ListProducts(c.Request().Context(), tenantID, roomID, filter)
@@ -491,6 +547,9 @@ func (h *RoomProductHandler) AddToCart(c echo.Context) error {
 		if err == repository.ErrRoomProductNotFound {
 			return echo.NewHTTPError(http.StatusNotFound, "product not found in room")
 		}
+		if err == service.ErrRoomProductCartUnsupported {
+			return echo.NewHTTPError(http.StatusBadRequest, err.Error())
+		}
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to add product to cart")
 	}
 
@@ -502,15 +561,23 @@ func (h *RoomProductHandler) AddToCart(c echo.Context) error {
 			// 推送商品更新消息
 			h.wsHub.BroadcastToRoom(tenantID, roomID, "product_update", map[string]interface{}{
 				"action":  "add_to_cart",
+				"product_id": product.ID,
 				"product": product,
 			})
 			// 推送商品讲解消息（因为上车自动开始讲解）
 			h.wsHub.BroadcastToRoom(tenantID, roomID, "product_explain", map[string]interface{}{
-				"product_id":    productID,
+				"room_product_id": product.ID,
+				"product_id":    product.ProductID,
+				"product_type":  product.ProductType,
 				"product_name":  product.ProductName,
 				"product_image": product.ProductImage,
+				"product_price": product.ProductPrice,
 				"price":         product.Price,
 				"live_price":    product.LivePrice,
+				"external_url":  product.ExternalURL,
+				"external_title": product.ExternalTitle,
+				"external_image": product.ExternalImage,
+				"external_price": product.ExternalPrice,
 				"stock":         product.Stock,
 				"is_sold_out":   product.IsSoldOut,
 			})
@@ -545,6 +612,9 @@ func (h *RoomProductHandler) RemoveFromCart(c echo.Context) error {
 	if err := h.roomProductService.RemoveFromCart(c.Request().Context(), tenantID, roomID, productID); err != nil {
 		if err == repository.ErrRoomProductNotFound {
 			return echo.NewHTTPError(http.StatusNotFound, "product not found in room")
+		}
+		if err == service.ErrRoomProductCartUnsupported {
+			return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 		}
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to remove product from cart")
 	}

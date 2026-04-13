@@ -4,7 +4,6 @@ import (
 	"net/http"
 
 	"github.com/labstack/echo/v4"
-	"gorm.io/gorm"
 	"live-commerce-tenant/internal/tenant/service"
 )
 
@@ -14,10 +13,8 @@ type LiveRoomProductHandler struct {
 }
 
 // NewLiveRoomProductHandler 创建直播间商品处理器
-func NewLiveRoomProductHandler(db *gorm.DB) *LiveRoomProductHandler {
-	return &LiveRoomProductHandler{
-		roomProductService: service.NewRoomProductServiceV2(db),
-	}
+func NewLiveRoomProductHandler(roomProductService *service.RoomProductServiceV2) *LiveRoomProductHandler {
+	return &LiveRoomProductHandler{roomProductService: roomProductService}
 }
 
 // AddProductRequest 添加商品请求
@@ -29,6 +26,13 @@ type AddProductRequest struct {
 
 // AddProduct 添加商品到直播间
 func (h *LiveRoomProductHandler) AddProduct(c echo.Context) error {
+	if getTenantID(c) == "" {
+		return c.JSON(http.StatusBadRequest, map[string]interface{}{
+			"code":    400,
+			"message": "tenant context not found",
+		})
+	}
+
 	roomID := c.Param("room_id")
 	if roomID == "" {
 		return c.JSON(http.StatusBadRequest, map[string]interface{}{
@@ -68,6 +72,13 @@ func (h *LiveRoomProductHandler) AddProduct(c echo.Context) error {
 
 // RemoveProduct 从直播间移除商品
 func (h *LiveRoomProductHandler) RemoveProduct(c echo.Context) error {
+	if getTenantID(c) == "" {
+		return c.JSON(http.StatusBadRequest, map[string]interface{}{
+			"code":    400,
+			"message": "tenant context not found",
+		})
+	}
+
 	roomID := c.Param("room_id")
 	productID := c.Param("product_id")
 
@@ -94,6 +105,13 @@ func (h *LiveRoomProductHandler) RemoveProduct(c echo.Context) error {
 
 // GetProducts 获取直播间商品列表
 func (h *LiveRoomProductHandler) GetProducts(c echo.Context) error {
+	if getTenantID(c) == "" {
+		return c.JSON(http.StatusBadRequest, map[string]interface{}{
+			"code":    400,
+			"message": "tenant context not found",
+		})
+	}
+
 	roomID := c.Param("room_id")
 	if roomID == "" {
 		return c.JSON(http.StatusBadRequest, map[string]interface{}{
@@ -118,6 +136,13 @@ func (h *LiveRoomProductHandler) GetProducts(c echo.Context) error {
 
 // StartExplaining 开始讲解商品
 func (h *LiveRoomProductHandler) StartExplaining(c echo.Context) error {
+	if getTenantID(c) == "" {
+		return c.JSON(http.StatusBadRequest, map[string]interface{}{
+			"code":    400,
+			"message": "tenant context not found",
+		})
+	}
+
 	roomID := c.Param("room_id")
 	productID := c.Param("product_id")
 
@@ -144,6 +169,13 @@ func (h *LiveRoomProductHandler) StartExplaining(c echo.Context) error {
 
 // StopExplaining 停止讲解商品
 func (h *LiveRoomProductHandler) StopExplaining(c echo.Context) error {
+	if getTenantID(c) == "" {
+		return c.JSON(http.StatusBadRequest, map[string]interface{}{
+			"code":    400,
+			"message": "tenant context not found",
+		})
+	}
+
 	roomID := c.Param("room_id")
 	if roomID == "" {
 		return c.JSON(http.StatusBadRequest, map[string]interface{}{
@@ -168,6 +200,13 @@ func (h *LiveRoomProductHandler) StopExplaining(c echo.Context) error {
 
 // GetCurrentExplaining 获取当前正在讲解的商品
 func (h *LiveRoomProductHandler) GetCurrentExplaining(c echo.Context) error {
+	if getTenantID(c) == "" {
+		return c.JSON(http.StatusBadRequest, map[string]interface{}{
+			"code":    400,
+			"message": "tenant context not found",
+		})
+	}
+
 	roomID := c.Param("room_id")
 	if roomID == "" {
 		return c.JSON(http.StatusBadRequest, map[string]interface{}{
@@ -192,6 +231,13 @@ func (h *LiveRoomProductHandler) GetCurrentExplaining(c echo.Context) error {
 
 // GetExplainLogs 获取商品讲解记录（用于回放跳转）
 func (h *LiveRoomProductHandler) GetExplainLogs(c echo.Context) error {
+	if getTenantID(c) == "" {
+		return c.JSON(http.StatusBadRequest, map[string]interface{}{
+			"code":    400,
+			"message": "tenant context not found",
+		})
+	}
+
 	roomID := c.Param("room_id")
 	if roomID == "" {
 		return c.JSON(http.StatusBadRequest, map[string]interface{}{
@@ -216,6 +262,13 @@ func (h *LiveRoomProductHandler) GetExplainLogs(c echo.Context) error {
 
 // RecordClick 记录商品点击
 func (h *LiveRoomProductHandler) RecordClick(c echo.Context) error {
+	if getTenantID(c) == "" {
+		return c.JSON(http.StatusBadRequest, map[string]interface{}{
+			"code":    400,
+			"message": "tenant context not found",
+		})
+	}
+
 	roomID := c.Param("room_id")
 	productID := c.Param("product_id")
 

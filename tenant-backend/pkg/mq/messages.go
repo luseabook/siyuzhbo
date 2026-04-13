@@ -4,19 +4,21 @@ import "time"
 
 // OrderPaidMessage 订单支付成功消息
 type OrderPaidMessage struct {
+	TenantID    string    `json:"tenant_id,omitempty"`
 	OrderID     string    `json:"order_id"`
 	OrderNo     string    `json:"order_no"`
 	MemberID    string    `json:"member_id"`
 	TotalAmount float64   `json:"total_amount"`
 	PayAmount   float64   `json:"pay_amount"`
 	PayChannel  string    `json:"pay_channel"`
-	RoomID      string    `json:"room_id,omitempty"` // 来源直播间
+	RoomID      string    `json:"room_id,omitempty"`     // 来源直播间
 	PromoterID  string    `json:"promoter_id,omitempty"` // 推广员ID
 	PaidAt      time.Time `json:"paid_at"`
 }
 
 // OrderRefundMessage 订单退款消息
 type OrderRefundMessage struct {
+	TenantID     string    `json:"tenant_id,omitempty"`
 	OrderID      string    `json:"order_id"`
 	OrderNo      string    `json:"order_no"`
 	RefundID     string    `json:"refund_id"`
@@ -27,6 +29,7 @@ type OrderRefundMessage struct {
 
 // CommissionCalcMessage 佣金计算消息
 type CommissionCalcMessage struct {
+	TenantID    string  `json:"tenant_id,omitempty"`
 	OrderID     string  `json:"order_id"`
 	OrderNo     string  `json:"order_no"`
 	MemberID    string  `json:"member_id"`
@@ -44,6 +47,7 @@ type CommissionSettleMessage struct {
 
 // StockDeductMessage 库存扣减消息
 type StockDeductMessage struct {
+	TenantID  string `json:"tenant_id,omitempty"`
 	ProductID string `json:"product_id"`
 	SkuID     string `json:"sku_id,omitempty"`
 	Quantity  int    `json:"quantity"`
@@ -53,6 +57,7 @@ type StockDeductMessage struct {
 
 // StockReleaseMessage 库存释放消息
 type StockReleaseMessage struct {
+	TenantID  string `json:"tenant_id,omitempty"`
 	ProductID string `json:"product_id"`
 	SkuID     string `json:"sku_id,omitempty"`
 	Quantity  int    `json:"quantity"`
@@ -62,6 +67,7 @@ type StockReleaseMessage struct {
 
 // LiveTrafficMessage 直播流量统计消息
 type LiveTrafficMessage struct {
+	TenantID     string    `json:"tenant_id,omitempty"`
 	RoomID       string    `json:"room_id"`
 	GroupID      string    `json:"group_id"`
 	TrafficBytes int64     `json:"traffic_bytes"`
@@ -72,7 +78,7 @@ type LiveTrafficMessage struct {
 
 // NotificationMessage 通知消息
 type NotificationMessage struct {
-	Type      string                 `json:"type"` // sms, wechat, push
+	Type      string                 `json:"type"`      // sms, wechat, push
 	TargetID  string                 `json:"target_id"` // 用户ID或手机号
 	Template  string                 `json:"template"`
 	Params    map[string]interface{} `json:"params"`

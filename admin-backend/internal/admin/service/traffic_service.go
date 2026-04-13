@@ -1,4 +1,4 @@
-﻿package service
+package service
 
 import (
 	"context"
@@ -10,6 +10,8 @@ import (
 	"live-commerce-admin/internal/admin/repository"
 	"live-commerce-admin/pkg/database"
 	"live-commerce-admin/pkg/logger"
+
+	"github.com/jackc/pgx/v5"
 )
 
 var (
@@ -108,14 +110,15 @@ func (s *TrafficService) DeletePurchaseLog(ctx context.Context, id string) error
 	}
 
 	// Delete and adjust pool
-	if err := s.repo.DeleteTrafficPurchaseLog(ctx, id, log.Amount); err != nil {
+	if err := s.db.Transaction(ctx, func(tx pgx.Tx) error {
+		return s.repo.DeleteTrafficPurchaseLogWithTx(ctx, tx, id, log.Amount)
+	}); err != nil {
 		return err
 	}
 
 	s.log.Info("Traffic purchase log deleted", "id", id, "amount_gb", log.Amount)
 	return nil
 }
-
 
 // AllocateTraffic allocates traffic from the pool to a tenant
 func (s *TrafficService) AllocateTraffic(ctx context.Context, req *models.AllocateTrafficRequest) error {
@@ -322,7 +325,6 @@ func (s *TrafficService) ListTenantConsumptions(ctx context.Context, tenantID st
 	}
 	return s.repo.ListTrafficConsumptions(ctx, tenantID, limit)
 }
-
 
 const (
 	// PrepaidAlertThreshold is the threshold for prepaid balance warning (CNY)

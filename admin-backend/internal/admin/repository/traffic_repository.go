@@ -1,4 +1,4 @@
-﻿package repository
+package repository
 
 import (
 	"context"
@@ -15,9 +15,9 @@ import (
 )
 
 var (
-	ErrTrafficPoolNotFound      = errors.New("traffic pool not found")
+	ErrTrafficPoolNotFound       = errors.New("traffic pool not found")
 	ErrTrafficAllocationNotFound = errors.New("traffic allocation not found")
-	ErrInsufficientTraffic      = errors.New("insufficient traffic in pool")
+	ErrInsufficientTraffic       = errors.New("insufficient traffic in pool")
 	ErrInsufficientTenantTraffic = errors.New("insufficient tenant traffic")
 )
 
@@ -66,7 +66,6 @@ func (r *TrafficRepository) UpdateTrafficPool(ctx context.Context, totalTraffic,
 	}
 	return nil
 }
-
 
 // AddTrafficToPool adds traffic to the pool (purchase)
 func (r *TrafficRepository) AddTrafficToPool(ctx context.Context, amount float64) error {
@@ -157,16 +156,8 @@ func (r *TrafficRepository) GetTrafficPurchaseLog(ctx context.Context, id string
 	return log, nil
 }
 
-// DeleteTrafficPurchaseLog deletes a traffic purchase log and adjusts the pool
-func (r *TrafficRepository) DeleteTrafficPurchaseLog(ctx context.Context, id string, amount float64) error {
-	// Start transaction
-	tx, err := r.db.Pool().Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("failed to begin transaction: %w", err)
-	}
-	defer tx.Rollback(ctx)
-
-	// Delete the log
+// DeleteTrafficPurchaseLogWithTx deletes a traffic purchase log and adjusts the pool inside an existing transaction.
+func (r *TrafficRepository) DeleteTrafficPurchaseLogWithTx(ctx context.Context, tx pgx.Tx, id string, amount float64) error {
 	deleteQuery := `DELETE FROM admin.traffic_purchase_logs WHERE id = $1`
 	result, err := tx.Exec(ctx, deleteQuery, id)
 	if err != nil {
@@ -176,14 +167,13 @@ func (r *TrafficRepository) DeleteTrafficPurchaseLog(ctx context.Context, id str
 		return fmt.Errorf("purchase log not found")
 	}
 
-	// Subtract from pool
 	updateQuery := `UPDATE admin.traffic_pool SET total_traffic = total_traffic - $1, updated_at = $2 WHERE id = 'main'`
 	_, err = tx.Exec(ctx, updateQuery, amount, time.Now())
 	if err != nil {
 		return fmt.Errorf("failed to update traffic pool: %w", err)
 	}
 
-	return tx.Commit(ctx)
+	return nil
 }
 
 // GetTrafficOverview gets the traffic overview
@@ -285,7 +275,6 @@ func (r *TrafficRepository) ListTrafficAllocations(ctx context.Context, tenantID
 	return allocations, nil
 }
 
-
 // UpdateAllocatedTraffic updates the allocated traffic in the pool
 func (r *TrafficRepository) UpdateAllocatedTraffic(ctx context.Context, delta float64) error {
 	query := `
@@ -320,7 +309,7 @@ func (r *TrafficRepository) CreateTrafficAdjustmentLog(ctx context.Context, tena
 // AdjustTenantTraffic adjusts a tenant's traffic allocation
 func (r *TrafficRepository) AdjustTenantTraffic(ctx context.Context, tenantID string, delta float64) error {
 	// 同时更新 traffic_allocations 和 tenant_configs 表
-	
+
 	// 1. 更新 traffic_allocations 表（保持兼容）
 	query := `
 		SELECT id, amount, used FROM admin.traffic_allocations
@@ -466,7 +455,6 @@ func (r *TrafficRepository) ListTrafficConsumptions(ctx context.Context, tenantI
 	}
 	return consumptions, nil
 }
-
 
 // GetTenantPrepaidBalance gets the prepaid balance for a tenant
 func (r *TrafficRepository) GetTenantPrepaidBalance(ctx context.Context, tenantID string) (*models.PrepaidBalance, error) {

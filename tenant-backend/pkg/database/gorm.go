@@ -2,6 +2,8 @@ package database
 
 import (
 	"fmt"
+	"regexp"
+	"strings"
 
 	"live-commerce-tenant/internal/config"
 
@@ -11,6 +13,7 @@ import (
 )
 
 var gormDB *gorm.DB
+var gormTableNamePattern = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*$`)
 
 // InitGorm 初始化 GORM 连接
 func InitGorm(cfg config.DatabaseConfig) (*gorm.DB, error) {
@@ -58,34 +61,26 @@ func (p *PostgresPool) GetGormDB() *gorm.DB {
 	return db
 }
 
-// WithTenantSchema 设置 GORM 使用指定租户的 schema
-func WithTenantSchema(db *gorm.DB, tenantID string) *gorm.DB {
-	schemaName := GetSchemaName(tenantID)
-	return db.Exec(fmt.Sprintf("SET search_path TO %s, public", schemaName))
+func quoteSQLIdentifier(identifier string) string {
+	return `"` + strings.ReplaceAll(identifier, `"`, `""`) + `"`
 }
 
-// TenantGormDB 租户专用的 GORM 封装
-type TenantGormDB struct {
-	db       *gorm.DB
-	tenantID string
-}
-
-// NewTenantGormDB 创建租户专用的 GORM 实例
-func NewTenantGormDB(tenantID string) *TenantGormDB {
-	return &TenantGormDB{
-		db:       gormDB,
-		tenantID: tenantID,
+func validateGormTableName(tableName string) error {
+	if !gormTableNamePattern.MatchString(tableName) {
+		return fmt.Errorf("invalid table name: %s", tableName)
 	}
+	return nil
 }
 
-// DB 获取设置了租户 schema 的 GORM 实例
-func (t *TenantGormDB) DB() *gorm.DB {
-	schemaName := GetSchemaName(t.tenantID)
-	return t.db.Session(&gorm.Session{}).
-		Exec(fmt.Sprintf("SET search_path TO %s, public", schemaName))
-}
-
-// Transaction 在租户上下文中执行事务
-func (t *TenantGormDB) Transaction(fn func(tx *gorm.DB) error) error {
-	return t.DB().Transaction(fn)
+// TenantGormTableName returns a schema-qualified table name for GORM queries.
+// It avoids mutable search_path state by always using an explicit schema prefix.
+func TenantGormTableName(tenantID, tableName string) (string, error) {
+	schemaName, err := GetSafeSchemaName(tenantID)
+	if err != nil {
+		return "", err
+	}
+	if err := validateGormTableName(tableName); err != nil {
+		return "", err
+	}
+	return quoteSQLIdentifier(schemaName) + "." + quoteSQLIdentifier(tableName), nil
 }

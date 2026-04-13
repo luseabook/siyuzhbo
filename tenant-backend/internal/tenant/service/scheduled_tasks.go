@@ -8,6 +8,7 @@ import (
 	"gorm.io/gorm"
 	"live-commerce-tenant/pkg/database"
 	"live-commerce-tenant/pkg/logger"
+	"live-commerce-tenant/pkg/middleware"
 	"live-commerce-tenant/pkg/scheduler"
 )
 
@@ -91,26 +92,70 @@ func (s *ScheduledTaskService) Stop() {
 	s.scheduler.Stop()
 }
 
+func (s *ScheduledTaskService) tenantIDs(ctx context.Context) ([]string, error) {
+	if s.pgPool == nil {
+		return nil, nil
+	}
+
+	schemaManager := database.NewSchemaManager(s.pgPool)
+	schemas, err := schemaManager.ListTenantSchemas(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	tenantIDs := make([]string, 0, len(schemas))
+	for _, schema := range schemas {
+		tenantIDs = append(tenantIDs, database.GetTenantIDFromSchema(schema))
+	}
+	return tenantIDs, nil
+}
+
+func taskTenantContext(ctx context.Context, tenantID string) context.Context {
+	return context.WithValue(ctx, middleware.TenantIDKey, tenantID)
+}
+
+func taskTenantTableName(tenantID, tableName string) (string, error) {
+	return database.TenantGormTableName(tenantID, tableName)
+}
+
 // releaseExpiredStockLocks 释放过期库存锁定
 func (s *ScheduledTaskService) releaseExpiredStockLocks(ctx context.Context) error {
-	count, err := s.stockService.ReleaseExpiredLocks(ctx)
+	tenantIDs, err := s.tenantIDs(ctx)
 	if err != nil {
 		return err
 	}
-	if count > 0 {
-		log.Printf("[Task] Released %d expired stock locks", count)
+
+	totalReleased := 0
+	for _, tenantID := range tenantIDs {
+		count, err := s.stockService.ReleaseExpiredLocks(taskTenantContext(ctx, tenantID))
+		if err != nil {
+			return err
+		}
+		totalReleased += count
+	}
+	if totalReleased > 0 {
+		log.Printf("[Task] Released %d expired stock locks", totalReleased)
 	}
 	return nil
 }
 
 // settleFrozenCommissions 结算冻结期已过的佣金
 func (s *ScheduledTaskService) settleFrozenCommissions(ctx context.Context) error {
-	count, err := s.commissionService.SettleFrozenCommissions(ctx)
+	tenantIDs, err := s.tenantIDs(ctx)
 	if err != nil {
 		return err
 	}
-	if count > 0 {
-		log.Printf("[Task] Settled %d frozen commissions", count)
+
+	totalSettled := 0
+	for _, tenantID := range tenantIDs {
+		count, err := s.commissionService.SettleFrozenCommissions(taskTenantContext(ctx, tenantID))
+		if err != nil {
+			return err
+		}
+		totalSettled += count
+	}
+	if totalSettled > 0 {
+		log.Printf("[Task] Settled %d frozen commissions", totalSettled)
 	}
 	return nil
 }
@@ -118,57 +163,70 @@ func (s *ScheduledTaskService) settleFrozenCommissions(ctx context.Context) erro
 // expireGrouponGroups 处理过期的拼团
 func (s *ScheduledTaskService) expireGrouponGroups(ctx context.Context) error {
 	now := time.Now()
-
-	// 查找过期的拼团
-	var expiredGroups []struct {
-		ID      string
-		OrderID string
-	}
-	err := s.db.WithContext(ctx).
-		Table("groupon_groups").
-		Select("id, order_id").
-		Where("status = ? AND expire_at < ?", "pending", now).
-		Find(&expiredGroups).Error
-
+	tenantIDs, err := s.tenantIDs(ctx)
 	if err != nil {
 		return err
 	}
 
-	if len(expiredGroups) == 0 {
-		return nil
-	}
+	for _, tenantID := range tenantIDs {
+		groupTable, err := taskTenantTableName(tenantID, "groupon_groups")
+		if err != nil {
+			return err
+		}
 
-	// 更新拼团状态为失败
-	result := s.db.WithContext(ctx).
-		Table("groupon_groups").
-		Where("status = ? AND expire_at < ?", "pending", now).
-		Update("status", "failed")
-
-	if result.Error != nil {
-		return result.Error
-	}
-
-	log.Printf("[Task] Expired %d groupon groups", result.RowsAffected)
-
-	// 触发退款流程
-	for _, group := range expiredGroups {
-		if group.OrderID == "" {
+		var expiredGroups []struct {
+			ID      string
+			OrderID string
+		}
+		tenantCtx := taskTenantContext(ctx, tenantID)
+		err = s.db.WithContext(tenantCtx).
+			Table(groupTable).
+			Select("id, order_id").
+			Where("status = ? AND expire_at < ?", "pending", now).
+			Find(&expiredGroups).Error
+		if err != nil {
+			return err
+		}
+		if len(expiredGroups) == 0 {
 			continue
 		}
-		
-		// 创建退款申请
-		if err := s.createGrouponRefund(ctx, group.OrderID); err != nil {
-			log.Printf("[Task] Failed to create refund for groupon order %s: %v", group.OrderID, err)
-			continue
+
+		result := s.db.WithContext(tenantCtx).
+			Table(groupTable).
+			Where("status = ? AND expire_at < ?", "pending", now).
+			Update("status", "failed")
+		if result.Error != nil {
+			return result.Error
 		}
-		log.Printf("[Task] Created refund for expired groupon order %s", group.OrderID)
+
+		log.Printf("[Task] Expired %d groupon groups for tenant %s", result.RowsAffected, tenantID)
+
+		for _, group := range expiredGroups {
+			if group.OrderID == "" {
+				continue
+			}
+			if err := s.createGrouponRefund(tenantCtx, tenantID, group.OrderID); err != nil {
+				log.Printf("[Task] Failed to create refund for tenant %s groupon order %s: %v", tenantID, group.OrderID, err)
+				continue
+			}
+			log.Printf("[Task] Created refund for tenant %s expired groupon order %s", tenantID, group.OrderID)
+		}
 	}
 
 	return nil
 }
 
 // createGrouponRefund 为过期拼团创建退款
-func (s *ScheduledTaskService) createGrouponRefund(ctx context.Context, orderID string) error {
+func (s *ScheduledTaskService) createGrouponRefund(ctx context.Context, tenantID, orderID string) error {
+	ordersTable, err := taskTenantTableName(tenantID, "orders")
+	if err != nil {
+		return err
+	}
+	refundsTable, err := taskTenantTableName(tenantID, "refunds")
+	if err != nil {
+		return err
+	}
+
 	// 获取订单信息
 	var order struct {
 		ID         string
@@ -176,8 +234,8 @@ func (s *ScheduledTaskService) createGrouponRefund(ctx context.Context, orderID 
 		PaidAmount float64
 		Status     string
 	}
-	err := s.db.WithContext(ctx).
-		Table("orders").
+	err = s.db.WithContext(ctx).
+		Table(ordersTable).
 		Where("id = ?", orderID).
 		First(&order).Error
 	if err != nil {
@@ -193,7 +251,7 @@ func (s *ScheduledTaskService) createGrouponRefund(ctx context.Context, orderID 
 	refundID := generateRefundID()
 	now := time.Now()
 	err = s.db.WithContext(ctx).
-		Table("refunds").
+		Table(refundsTable).
 		Create(map[string]interface{}{
 			"id":          refundID,
 			"order_id":    orderID,
@@ -212,7 +270,7 @@ func (s *ScheduledTaskService) createGrouponRefund(ctx context.Context, orderID 
 
 	// 更新订单状态为退款中
 	return s.db.WithContext(ctx).
-		Table("orders").
+		Table(ordersTable).
 		Where("id = ?", orderID).
 		Updates(map[string]interface{}{
 			"status":     "refunding",
@@ -239,18 +297,28 @@ func randomString(n int) string {
 // updateSeckillStatus 更新秒杀活动状态
 func (s *ScheduledTaskService) updateSeckillStatus(ctx context.Context) error {
 	now := time.Now()
+	tenantIDs, err := s.tenantIDs(ctx)
+	if err != nil {
+		return err
+	}
 
-	// 开始活动
-	s.db.WithContext(ctx).
-		Table("seckill_activities").
-		Where("status = ? AND start_time <= ?", "pending", now).
-		Update("status", "active")
+	for _, tenantID := range tenantIDs {
+		seckillTable, err := taskTenantTableName(tenantID, "seckill_activities")
+		if err != nil {
+			return err
+		}
+		tenantCtx := taskTenantContext(ctx, tenantID)
 
-	// 结束活动
-	s.db.WithContext(ctx).
-		Table("seckill_activities").
-		Where("status = ? AND end_time <= ?", "active", now).
-		Update("status", "ended")
+		s.db.WithContext(tenantCtx).
+			Table(seckillTable).
+			Where("status = ? AND start_time <= ?", "pending", now).
+			Update("status", "active")
+
+		s.db.WithContext(tenantCtx).
+			Table(seckillTable).
+			Where("status = ? AND end_time <= ?", "active", now).
+			Update("status", "ended")
+	}
 
 	return nil
 }
@@ -259,37 +327,47 @@ func (s *ScheduledTaskService) updateSeckillStatus(ctx context.Context) error {
 func (s *ScheduledTaskService) cancelExpiredOrders(ctx context.Context) error {
 	// 订单超时时间：30分钟
 	expireTime := time.Now().Add(-30 * time.Minute)
-
-	// 查找过期订单
-	var orderIDs []string
-	err := s.db.WithContext(ctx).
-		Table("orders").
-		Where("pay_status = ? AND created_at < ?", "unpaid", expireTime).
-		Pluck("id", &orderIDs).Error
-
+	tenantIDs, err := s.tenantIDs(ctx)
 	if err != nil {
 		return err
 	}
 
-	for _, orderID := range orderIDs {
-		// 释放库存
-		if err := s.stockService.ReleaseStock(ctx, orderID, "timeout"); err != nil {
-			log.Printf("[Task] Failed to release stock for order %s: %v", orderID, err)
-			continue
+	totalCancelled := 0
+	for _, tenantID := range tenantIDs {
+		ordersTable, err := taskTenantTableName(tenantID, "orders")
+		if err != nil {
+			return err
+		}
+		tenantCtx := taskTenantContext(ctx, tenantID)
+
+		var orderIDs []string
+		err = s.db.WithContext(tenantCtx).
+			Table(ordersTable).
+			Where("pay_status = ? AND created_at < ?", "unpaid", expireTime).
+			Pluck("id", &orderIDs).Error
+		if err != nil {
+			return err
 		}
 
-		// 更新订单状态
-		s.db.WithContext(ctx).
-			Table("orders").
-			Where("id = ?", orderID).
-			Updates(map[string]interface{}{
-				"status":     "cancelled",
-				"updated_at": time.Now(),
-			})
+		for _, orderID := range orderIDs {
+			if err := s.stockService.ReleaseStock(tenantCtx, orderID, "timeout"); err != nil {
+				log.Printf("[Task] Failed to release stock for tenant %s order %s: %v", tenantID, orderID, err)
+				continue
+			}
+
+			s.db.WithContext(tenantCtx).
+				Table(ordersTable).
+				Where("id = ?", orderID).
+				Updates(map[string]interface{}{
+					"status":     "cancelled",
+					"updated_at": time.Now(),
+				})
+			totalCancelled++
+		}
 	}
 
-	if len(orderIDs) > 0 {
-		log.Printf("[Task] Cancelled %d expired orders", len(orderIDs))
+	if totalCancelled > 0 {
+		log.Printf("[Task] Cancelled %d expired orders", totalCancelled)
 	}
 
 	return nil
@@ -303,49 +381,58 @@ func (s *ScheduledTaskService) GetStatus() []map[string]interface{} {
 // sendScheduledRedPackets 发放定时红包
 func (s *ScheduledTaskService) sendScheduledRedPackets(ctx context.Context) error {
 	now := time.Now()
-
-	// 查找所有到期的定时红包
-	var packets []struct {
-		ID     string
-		RoomID string
-	}
-
-	err := s.db.WithContext(ctx).
-		Table("red_packets").
-		Select("id, room_id").
-		Where("status = ? AND scheduled_at IS NOT NULL AND scheduled_at <= ?", "pending", now).
-		Find(&packets).Error
-
+	tenantIDs, err := s.tenantIDs(ctx)
 	if err != nil {
 		return err
 	}
 
-	for _, packet := range packets {
-		// 更新红包状态为已发送
-		err := s.db.WithContext(ctx).
-			Table("red_packets").
-			Where("id = ? AND status = ?", packet.ID, "pending").
-			Updates(map[string]interface{}{
-				"status":     "sent",
-				"sent_at":    now,
-				"updated_at": now,
-			}).Error
-
+	totalSent := 0
+	for _, tenantID := range tenantIDs {
+		redPacketsTable, err := taskTenantTableName(tenantID, "red_packets")
 		if err != nil {
-			log.Printf("[Task] Failed to send scheduled red packet %s: %v", packet.ID, err)
-			continue
+			return err
+		}
+		tenantCtx := taskTenantContext(ctx, tenantID)
+
+		var packets []struct {
+			ID     string
+			RoomID string
 		}
 
-		log.Printf("[Task] Sent scheduled red packet %s to room %s", packet.ID, packet.RoomID)
+		err = s.db.WithContext(tenantCtx).
+			Table(redPacketsTable).
+			Select("id, room_id").
+			Where("status = ? AND scheduled_at IS NOT NULL AND scheduled_at <= ?", "pending", now).
+			Find(&packets).Error
+		if err != nil {
+			return err
+		}
+
+		for _, packet := range packets {
+			err := s.db.WithContext(tenantCtx).
+				Table(redPacketsTable).
+				Where("id = ? AND status = ?", packet.ID, "pending").
+				Updates(map[string]interface{}{
+					"status":     "sent",
+					"sent_at":    now,
+					"updated_at": now,
+				}).Error
+			if err != nil {
+				log.Printf("[Task] Failed to send tenant %s scheduled red packet %s: %v", tenantID, packet.ID, err)
+				continue
+			}
+
+			totalSent++
+			log.Printf("[Task] Sent tenant %s scheduled red packet %s to room %s", tenantID, packet.ID, packet.RoomID)
+		}
 	}
 
-	if len(packets) > 0 {
-		log.Printf("[Task] Sent %d scheduled red packets", len(packets))
+	if totalSent > 0 {
+		log.Printf("[Task] Sent %d scheduled red packets", totalSent)
 	}
 
 	return nil
 }
-
 
 // syncWechatComplaints 同步微信客诉数据
 // Requirements: 7.1, 7.2, 7.3, 9.2 - Sync complaints from Huifu API, detect SLA warnings and breaches

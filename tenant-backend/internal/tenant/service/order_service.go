@@ -207,63 +207,54 @@ func (s *OrderService) Create(ctx context.Context, tenantID, memberID string, re
 		Remark:          req.Remark,
 	}
 
-	tx, err := s.db.Pool().Begin(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("failed to begin transaction: %w", err)
-	}
-	defer tx.Rollback(ctx)
+	if err := s.db.Transaction(ctx, func(tx pgx.Tx) error {
+		if err := s.repo.CreateWithTx(ctx, tx, tenantID, order); err != nil {
+			return err
+		}
 
-	if err := s.repo.CreateWithTx(ctx, tx, tenantID, order); err != nil {
+		for _, item := range orderItems {
+			item.OrderID = order.ID
+			if err := s.repo.CreateItemWithTx(ctx, tx, tenantID, item); err != nil {
+				return fmt.Errorf("failed to create order item: %w", err)
+			}
+		}
+		order.Items = orderItems
+
+		for _, lock := range stockLocks {
+			lock.OrderID = order.ID
+			if err := s.repo.CreateStockLockWithTx(ctx, tx, tenantID, lock); err != nil {
+				return fmt.Errorf("failed to create stock lock: %w", err)
+			}
+
+			if lock.SKUID != "" {
+				if _, err := s.productRepo.UpdateSKUStockWithTx(ctx, tx, tenantID, lock.SKUID, -lock.Quantity); err != nil {
+					return fmt.Errorf("failed to deduct SKU stock: %w", err)
+				}
+			} else {
+				if _, err := s.productRepo.UpdateProductStockWithTx(ctx, tx, tenantID, lock.ProductID, -lock.Quantity); err != nil {
+					return fmt.Errorf("failed to deduct product stock: %w", err)
+				}
+			}
+		}
+
+		statusLog := &models.OrderStatusLog{
+			OrderID:  order.ID,
+			ToStatus: models.OrderStatusPending,
+			Remark:   "Order created",
+		}
+		if err := s.repo.CreateStatusLogWithTx(ctx, tx, tenantID, statusLog); err != nil {
+			s.log.Error("Failed to create status log", "error", err)
+		}
+
+		if userCouponID != "" {
+			if err := s.markCouponUsedWithTx(ctx, tx, tenantID, userCouponID, order.ID); err != nil {
+				return fmt.Errorf("failed to mark coupon as used: %w", err)
+			}
+		}
+
+		return nil
+	}); err != nil {
 		return nil, err
-	}
-
-	// Create order items
-	for _, item := range orderItems {
-		item.OrderID = order.ID
-		if err := s.repo.CreateItemWithTx(ctx, tx, tenantID, item); err != nil {
-			return nil, fmt.Errorf("failed to create order item: %w", err)
-		}
-	}
-	order.Items = orderItems
-
-	// Lock stock and deduct
-	for _, lock := range stockLocks {
-		lock.OrderID = order.ID
-		if err := s.repo.CreateStockLockWithTx(ctx, tx, tenantID, lock); err != nil {
-			return nil, fmt.Errorf("failed to create stock lock: %w", err)
-		}
-
-		// Deduct stock
-		if lock.SKUID != "" {
-			if _, err := s.productRepo.UpdateSKUStockWithTx(ctx, tx, tenantID, lock.SKUID, -lock.Quantity); err != nil {
-				return nil, fmt.Errorf("failed to deduct SKU stock: %w", err)
-			}
-		} else {
-			if _, err := s.productRepo.UpdateProductStockWithTx(ctx, tx, tenantID, lock.ProductID, -lock.Quantity); err != nil {
-				return nil, fmt.Errorf("failed to deduct product stock: %w", err)
-			}
-		}
-	}
-
-	// Create status log
-	statusLog := &models.OrderStatusLog{
-		OrderID:  order.ID,
-		ToStatus: models.OrderStatusPending,
-		Remark:   "Order created",
-	}
-	if err := s.repo.CreateStatusLogWithTx(ctx, tx, tenantID, statusLog); err != nil {
-		s.log.Error("Failed to create status log", "error", err)
-	}
-
-	// Mark coupon as used
-	if userCouponID != "" {
-		if err := s.markCouponUsedWithTx(ctx, tx, tenantID, userCouponID, order.ID); err != nil {
-			return nil, fmt.Errorf("failed to mark coupon as used: %w", err)
-		}
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return nil, fmt.Errorf("failed to commit order transaction: %w", err)
 	}
 
 	s.log.Info("Order created", "tenant_id", tenantID, "order_id", order.ID, "order_no", order.OrderNo, "member_id", memberID)

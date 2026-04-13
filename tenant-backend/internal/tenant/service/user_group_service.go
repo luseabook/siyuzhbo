@@ -1,4 +1,4 @@
-﻿package service
+package service
 
 import (
 	"context"
@@ -8,10 +8,13 @@ import (
 	"live-commerce-tenant/internal/tenant/repository"
 	"live-commerce-tenant/pkg/database"
 	"live-commerce-tenant/pkg/logger"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // UserGroupService handles user group business logic
 type UserGroupService struct {
+	db   *database.PostgresPool
 	repo *repository.UserGroupRepository
 	log  *logger.Logger
 }
@@ -19,6 +22,7 @@ type UserGroupService struct {
 // NewUserGroupService creates a new UserGroupService
 func NewUserGroupService(db *database.PostgresPool, log *logger.Logger) *UserGroupService {
 	return &UserGroupService{
+		db:   db,
 		repo: repository.NewUserGroupRepository(db),
 		log:  log,
 	}
@@ -44,8 +48,10 @@ func (s *UserGroupService) CreateGroup(ctx context.Context, tenantID string, req
 
 	// If it's a dynamic group, sync members immediately
 	if group.Type == "dynamic" && len(group.Conditions) > 0 {
-		_, err := s.repo.SyncDynamicGroup(ctx, tenantID, group)
-		if err != nil {
+		if err := s.db.Transaction(ctx, func(tx pgx.Tx) error {
+			_, syncErr := s.repo.SyncDynamicGroupWithTx(ctx, tx, tenantID, group)
+			return syncErr
+		}); err != nil {
 			// Log error but don't fail the creation
 			// The group is created, sync can be retried
 		}
@@ -70,8 +76,10 @@ func (s *UserGroupService) UpdateGroup(ctx context.Context, tenantID, id string,
 
 	// If conditions were updated for a dynamic group, re-sync
 	if req.Conditions != nil && group.Type == "dynamic" {
-		_, err := s.repo.SyncDynamicGroup(ctx, tenantID, group)
-		if err != nil {
+		if err := s.db.Transaction(ctx, func(tx pgx.Tx) error {
+			_, syncErr := s.repo.SyncDynamicGroupWithTx(ctx, tx, tenantID, group)
+			return syncErr
+		}); err != nil {
 			// Log error but don't fail the update
 		}
 		// Refresh group to get updated member count
@@ -81,11 +89,13 @@ func (s *UserGroupService) UpdateGroup(ctx context.Context, tenantID, id string,
 	return group, nil
 }
 
-
 // DeleteGroup deletes a user group
 // Requirements 49.8: Delete group without affecting users
 func (s *UserGroupService) DeleteGroup(ctx context.Context, tenantID, id string) error {
-	return s.repo.Delete(ctx, tenantID, id)
+	schema := database.GetSchemaName(tenantID)
+	return s.db.Transaction(ctx, func(tx pgx.Tx) error {
+		return s.repo.DeleteWithTx(ctx, tx, schema, id)
+	})
 }
 
 // ListGroups lists user groups with pagination
@@ -129,7 +139,10 @@ func (s *UserGroupService) AddMember(ctx context.Context, tenantID string, req *
 		addedType = "manual" // Manual additions to dynamic groups are preserved during sync
 	}
 
-	return s.repo.AddGroupMember(ctx, tenantID, req.GroupID, req.MemberID, addedType)
+	schema := database.GetSchemaName(tenantID)
+	return s.db.Transaction(ctx, func(tx pgx.Tx) error {
+		return s.repo.AddGroupMemberWithTx(ctx, tx, schema, req.GroupID, req.MemberID, addedType)
+	})
 }
 
 // BatchAddMembers adds multiple members to a group
@@ -141,13 +154,27 @@ func (s *UserGroupService) BatchAddMembers(ctx context.Context, tenantID string,
 		return 0, err
 	}
 
-	return s.repo.BatchAddGroupMembers(ctx, tenantID, req.GroupID, req.MemberIDs, "manual")
+	schema := database.GetSchemaName(tenantID)
+	var addedCount int64
+	err = s.db.Transaction(ctx, func(tx pgx.Tx) error {
+		for _, memberID := range req.MemberIDs {
+			if err := s.repo.AddGroupMemberWithTx(ctx, tx, schema, req.GroupID, memberID, "manual"); err != nil {
+				return err
+			}
+			addedCount++
+		}
+		return nil
+	})
+	return addedCount, err
 }
 
 // RemoveMember removes a member from a group
 // Requirements 49.5: Remove user from group
 func (s *UserGroupService) RemoveMember(ctx context.Context, tenantID string, req *models.RemoveGroupMemberRequest) error {
-	return s.repo.RemoveGroupMember(ctx, tenantID, req.GroupID, req.MemberID)
+	schema := database.GetSchemaName(tenantID)
+	return s.db.Transaction(ctx, func(tx pgx.Tx) error {
+		return s.repo.RemoveGroupMemberWithTx(ctx, tx, schema, req.GroupID, req.MemberID)
+	})
 }
 
 // ListGroupMembers lists members in a group
@@ -189,7 +216,13 @@ func (s *UserGroupService) SyncDynamicGroup(ctx context.Context, tenantID, group
 		return 0, errors.New("can only sync dynamic groups")
 	}
 
-	return s.repo.SyncDynamicGroup(ctx, tenantID, group)
+	var affected int64
+	err = s.db.Transaction(ctx, func(tx pgx.Tx) error {
+		var syncErr error
+		affected, syncErr = s.repo.SyncDynamicGroupWithTx(ctx, tx, tenantID, group)
+		return syncErr
+	})
+	return affected, err
 }
 
 // SyncAllDynamicGroups syncs all enabled dynamic groups
@@ -200,7 +233,10 @@ func (s *UserGroupService) SyncAllDynamicGroups(ctx context.Context, tenantID st
 	}
 
 	for _, group := range groups {
-		_, err := s.repo.SyncDynamicGroup(ctx, tenantID, group)
+		err := s.db.Transaction(ctx, func(tx pgx.Tx) error {
+			_, syncErr := s.repo.SyncDynamicGroupWithTx(ctx, tx, tenantID, group)
+			return syncErr
+		})
 		if err != nil {
 			// Log error but continue with other groups
 			continue

@@ -1,4 +1,4 @@
-﻿package service
+package service
 
 import (
 	"context"
@@ -8,10 +8,13 @@ import (
 	"live-commerce-tenant/internal/tenant/repository"
 	"live-commerce-tenant/pkg/database"
 	"live-commerce-tenant/pkg/logger"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // UserTagService handles user tag business logic
 type UserTagService struct {
+	db   *database.PostgresPool
 	repo *repository.UserTagRepository
 	log  *logger.Logger
 }
@@ -19,6 +22,7 @@ type UserTagService struct {
 // NewUserTagService creates a new UserTagService
 func NewUserTagService(db *database.PostgresPool, log *logger.Logger) *UserTagService {
 	return &UserTagService{
+		db:   db,
 		repo: repository.NewUserTagRepository(db),
 		log:  log,
 	}
@@ -77,7 +81,10 @@ func (s *UserTagService) Update(ctx context.Context, tenantID, id string, req *m
 // Delete deletes a user tag
 // Requirements 48.3: Delete tag and remove all user associations
 func (s *UserTagService) Delete(ctx context.Context, tenantID, id string) error {
-	if err := s.repo.Delete(ctx, tenantID, id); err != nil {
+	schema := database.GetSchemaName(tenantID)
+	if err := s.db.Transaction(ctx, func(tx pgx.Tx) error {
+		return s.repo.DeleteWithTx(ctx, tx, schema, id)
+	}); err != nil {
 		if errors.Is(err, repository.ErrUserTagNotFound) {
 			return err
 		}
@@ -110,7 +117,15 @@ func (s *UserTagService) ListAll(ctx context.Context, tenantID string) ([]*model
 // AddMemberTags adds tags to a member
 // Requirements 48.4: Add multiple tags to a single user
 func (s *UserTagService) AddMemberTags(ctx context.Context, tenantID string, req *models.AddMemberTagRequest) error {
-	if err := s.repo.AddMemberTags(ctx, tenantID, req.MemberID, req.TagIDs); err != nil {
+	schema := database.GetSchemaName(tenantID)
+	if err := s.db.Transaction(ctx, func(tx pgx.Tx) error {
+		for _, tagID := range req.TagIDs {
+			if err := s.repo.AddMemberTagWithTx(ctx, tx, schema, req.MemberID, tagID); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
 		s.log.Error("Failed to add member tags", "error", err, "member_id", req.MemberID, "tenant_id", tenantID)
 		return err
 	}
@@ -122,7 +137,17 @@ func (s *UserTagService) AddMemberTags(ctx context.Context, tenantID string, req
 // BatchAddMemberTags adds tags to multiple members
 // Requirements 48.5: Batch add tags to multiple users
 func (s *UserTagService) BatchAddMemberTags(ctx context.Context, tenantID string, req *models.BatchAddMemberTagRequest) error {
-	if err := s.repo.BatchAddMemberTags(ctx, tenantID, req.MemberIDs, req.TagIDs); err != nil {
+	schema := database.GetSchemaName(tenantID)
+	if err := s.db.Transaction(ctx, func(tx pgx.Tx) error {
+		for _, memberID := range req.MemberIDs {
+			for _, tagID := range req.TagIDs {
+				if err := s.repo.AddMemberTagWithTx(ctx, tx, schema, memberID, tagID); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	}); err != nil {
 		s.log.Error("Failed to batch add member tags", "error", err, "member_count", len(req.MemberIDs), "tenant_id", tenantID)
 		return err
 	}
@@ -134,7 +159,10 @@ func (s *UserTagService) BatchAddMemberTags(ctx context.Context, tenantID string
 // RemoveMemberTag removes a tag from a member
 // Requirements 48.6: Remove tag from user
 func (s *UserTagService) RemoveMemberTag(ctx context.Context, tenantID string, req *models.RemoveMemberTagRequest) error {
-	if err := s.repo.RemoveMemberTag(ctx, tenantID, req.MemberID, req.TagID); err != nil {
+	schema := database.GetSchemaName(tenantID)
+	if err := s.db.Transaction(ctx, func(tx pgx.Tx) error {
+		return s.repo.RemoveMemberTagWithTx(ctx, tx, schema, req.MemberID, req.TagID)
+	}); err != nil {
 		s.log.Error("Failed to remove member tag", "error", err, "member_id", req.MemberID, "tag_id", req.TagID, "tenant_id", tenantID)
 		return err
 	}
@@ -167,7 +195,6 @@ func (s *UserTagService) ListMembersByTag(ctx context.Context, tenantID string, 
 func (s *UserTagService) GetStatistics(ctx context.Context, tenantID string) (*models.UserTagStatistics, error) {
 	return s.repo.GetStatistics(ctx, tenantID)
 }
-
 
 // CreateAutoTagRule creates a new auto-tag rule
 // Requirements 48.8: Configure auto-tag rules
@@ -237,7 +264,12 @@ func (s *UserTagService) ExecuteAutoTagRule(ctx context.Context, tenantID, ruleI
 		return 0, err
 	}
 
-	affected, err := s.repo.ExecuteAutoTagRule(ctx, tenantID, rule)
+	var affected int64
+	err = s.db.Transaction(ctx, func(tx pgx.Tx) error {
+		var execErr error
+		affected, execErr = s.repo.ExecuteAutoTagRuleWithTx(ctx, tx, tenantID, rule)
+		return execErr
+	})
 	if err != nil {
 		s.log.Error("Failed to execute auto-tag rule", "error", err, "rule_id", ruleID, "tenant_id", tenantID)
 		return 0, err
@@ -257,7 +289,12 @@ func (s *UserTagService) ExecuteAllEnabledAutoTagRules(ctx context.Context, tena
 
 	results := make(map[string]int64)
 	for _, rule := range rules {
-		affected, err := s.repo.ExecuteAutoTagRule(ctx, tenantID, rule)
+		var affected int64
+		err := s.db.Transaction(ctx, func(tx pgx.Tx) error {
+			var execErr error
+			affected, execErr = s.repo.ExecuteAutoTagRuleWithTx(ctx, tx, tenantID, rule)
+			return execErr
+		})
 		if err != nil {
 			s.log.Error("Failed to execute auto-tag rule", "error", err, "rule_id", rule.ID, "tenant_id", tenantID)
 			continue

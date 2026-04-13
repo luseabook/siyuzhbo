@@ -6,8 +6,8 @@ import (
 )
 
 // schemaNamePattern validates tenant schema names
-// Only allows: tenant_ followed by hex characters (from generateID) or alphanumeric/underscores
-var schemaNamePattern = regexp.MustCompile(`^tenant_[a-f0-9_]+$`)
+// Only allows: tenant_ followed by alphanumeric/underscore characters
+var schemaNamePattern = regexp.MustCompile(`^tenant_[a-zA-Z0-9_]+$`)
 
 // ValidateSchemaName validates that a schema name is safe to use in SQL queries
 // This prevents SQL injection attacks through schema name manipulation
@@ -17,7 +17,7 @@ func ValidateSchemaName(schemaName string) error {
 	}
 
 	if !schemaNamePattern.MatchString(schemaName) {
-		return fmt.Errorf("invalid schema name format: %s (must match pattern: tenant_[digits])", schemaName)
+		return fmt.Errorf("invalid schema name format: %s (must match pattern: tenant_[alnum_])", schemaName)
 	}
 
 	// Additional length check to prevent extremely long names

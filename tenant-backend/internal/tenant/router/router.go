@@ -144,6 +144,7 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 	e.Use(middleware.LoggerMiddleware(log))
 	e.Use(middleware.CORSMiddleware())
 	e.Use(middleware.MetricsMiddlewareWithService("tenant"))
+	e.Use(echoMiddleware.BodyLimit("10M"))
 
 	// Health check (no tenant context required)
 	e.GET("/health", func(c echo.Context) error {
@@ -158,11 +159,12 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 
 	// API v1 group - all API routes require tenant context
 	api := e.Group("/api/v1")
+	api.Use(echoMiddleware.BodyLimit("2M"))
 	api.Use(middleware.TenantMiddlewareWithConfig(db, cfg.TenantID)) // Multi-tenant schema isolation
 
 	// Public routes (tenant context required, but no auth)
 	public := api.Group("/public")
-	public.POST("/operator/login", operatorAuthHandler.Login) // Operator login
+	public.POST("/operator/login", operatorAuthHandler.Login, middleware.RateLimitMiddleware(0.5, 5)) // Operator login
 
 	// Public shop config (for mini program to get shop info)
 	publicShopConfigService := service.NewShopConfigService(db, log)
@@ -184,8 +186,8 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 
 	// Public live routes (no auth required for GET, optional auth for POST)
 	publicLive := public.Group("/live")
-	publicLive.GET("/rooms", liveRoomHandler.UserListRooms)                    // List live rooms
-	publicLive.GET("/rooms/:id", liveRoomHandler.UserGetRoom)                  // Get live room detail
+	publicLive.GET("/rooms", liveRoomHandler.UserListRooms)   // List live rooms
+	publicLive.GET("/rooms/:id", liveRoomHandler.UserGetRoom) // Get live room detail
 	publicLive.GET("/rooms/:id/external-product", liveRoomHandler.GetExternalProduct)
 	publicLive.GET("/rooms/:id/products", roomProductHandler.UserListProducts) // Get room products
 	publicLive.GET("/playbacks", playbackHandler.UserList)                     // List playbacks
@@ -378,14 +380,14 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 
 	// Live room management (Requirements 11.1-11.14, 33.1-33.2)
 	rooms := operator.Group("/rooms")
-	rooms.GET("", liveRoomHandler.List)                                     // List rooms
-	rooms.POST("", liveRoomHandler.Create)                                  // Create room (11.1)
-	rooms.GET("/:id", liveRoomHandler.GetByID)                              // Get room
-	rooms.PUT("/:id", liveRoomHandler.Update)                               // Update room (11.2)
-	rooms.DELETE("/:id", liveRoomHandler.Delete)                            // Delete room
-	rooms.POST("/:id/copy", liveRoomHandler.Copy)                           // Copy room (11.2)
-	rooms.POST("/:id/start", liveRoomHandler.StartLive)                     // Start live
-	rooms.POST("/:id/end", liveRoomHandler.EndLive)                         // End live
+	rooms.GET("", liveRoomHandler.List)                 // List rooms
+	rooms.POST("", liveRoomHandler.Create)              // Create room (11.1)
+	rooms.GET("/:id", liveRoomHandler.GetByID)          // Get room
+	rooms.PUT("/:id", liveRoomHandler.Update)           // Update room (11.2)
+	rooms.DELETE("/:id", liveRoomHandler.Delete)        // Delete room
+	rooms.POST("/:id/copy", liveRoomHandler.Copy)       // Copy room (11.2)
+	rooms.POST("/:id/start", liveRoomHandler.StartLive) // Start live
+	rooms.POST("/:id/end", liveRoomHandler.EndLive)     // End live
 	rooms.GET("/:id/external-product", liveRoomHandler.GetExternalProduct)
 	rooms.PUT("/:id/external-product", liveRoomHandler.SetExternalProduct)
 	rooms.DELETE("/:id/external-product", liveRoomHandler.ClearExternalProduct)
@@ -527,19 +529,7 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 
 	// Initialize upload handler
 	uploadHandler := handler.NewUploadHandler(ossClient)
-
-	// Upload routes (operator)
-	upload := operator.Group("/upload")
-	upload.POST("/image", uploadHandler.UploadImage) // Upload image
-	upload.POST("/video", uploadHandler.UploadVideo) // Upload video
-	upload.POST("/file", uploadHandler.UploadFile)   // Upload general file
-	upload.DELETE("/file", uploadHandler.DeleteFile) // Delete file
-	upload.GET("/images", uploadHandler.ListImages)  // List uploaded images
-
-	// User upload routes (for mini program / H5)
-	userUpload := api.Group("/upload")
-	userUpload.Use(middleware.DynamicUserAuthMiddleware(jwtConfigService, userJWTSecret))
-	userUpload.POST("/image", uploadHandler.UploadImage) // Upload image for user
+	registerOperatorUploadRoutes(api, operator, uploadHandler, jwtConfigService, userJWTSecret)
 
 	// Initialize live screen service and handler
 	liveScreenService := service.NewLiveScreenService(db, log)
@@ -607,1046 +597,67 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 		}
 	})
 
-	// Playback management (Requirements 18.1-18.5)
-	playbacks := operator.Group("/playbacks")
-	playbacks.GET("", playbackHandler.List)                          // List playbacks (18.2)
-	playbacks.GET("/statistics", playbackHandler.GetStatistics)      // Get statistics
-	playbacks.POST("", playbackHandler.Create)                       // Create playback (18.1)
-	playbacks.GET("/:id", playbackHandler.GetByID)                   // Get playback
-	playbacks.PUT("/:id", playbackHandler.Update)                    // Update playback (18.3)
-	playbacks.DELETE("/:id", playbackHandler.Delete)                 // Delete playback (18.4)
-	playbacks.PUT("/:id/status", playbackHandler.UpdateStatus)       // Update status (internal)
-	playbacks.POST("/:id/visibility", playbackHandler.SetVisibility) // Set visibility (18.5)
-
-	// Robot management (Requirements 22.1-22.8)
-	robotService := service.NewRobotService(db, log)
-	robotHandler := handler.NewRobotHandler(robotService)
-	robots := operator.Group("/robots")
-	robots.GET("", robotHandler.List)                      // List robots
-	robots.POST("", robotHandler.Create)                   // Create robot (22.1)
-	robots.POST("/import", robotHandler.Import)            // Import robots
-	robots.GET("/:id", robotHandler.GetByID)               // Get robot
-	robots.PUT("/:id", robotHandler.Update)                // Update robot (22.2)
-	robots.DELETE("/:id", robotHandler.Delete)             // Delete robot (22.3)
-	robots.PUT("/:id/content", robotHandler.UpdateContent) // Update robot content
-
-	// Live screen (control center) - Requirements 19.1-19.12, 20.1-20.7, 21.1-21.4
-	screen := operator.Group("/screen")
-	screen.GET("/:roomId", liveScreenHandler.GetScreenInfo)                             // Get screen data (19.1, 19.2, 19.5)
-	screen.GET("/:roomId/realtime", liveScreenHandler.GetRealTimeData)                  // Get real-time data (19.5)
-	screen.GET("/:roomId/statistics", liveScreenHandler.GetStatistics)                  // Get statistics (19.6-19.11)
-	screen.GET("/:roomId/users", liveScreenHandler.ListUsers)                           // Get user list
-	screen.POST("/:roomId/message", liveScreenHandler.SendMessage)                      // Send message (21.2, 21.3)
-	screen.POST("/:roomId/robot", liveScreenHandler.ControlRobot)                       // Control robot (21.4)
-	screen.GET("/:roomId/product-sales", liveScreenHandler.GetProductSalesStats)        // Product sales (19.6)
-	screen.GET("/:roomId/region-distribution", liveScreenHandler.GetRegionDistribution) // Region distribution (19.7)
-	screen.GET("/:roomId/device-distribution", liveScreenHandler.GetDeviceDistribution) // Device distribution (19.8)
-	screen.GET("/:roomId/interaction-stats", liveScreenHandler.GetInteractionStats)     // Interaction stats (19.9)
-
-	// Live screen product management - Requirements 20.1-20.7
-	screen.GET("/:roomId/products", liveScreenHandler.ListScreenProducts)                             // List products (20.1)
-	screen.POST("/:roomId/products", liveScreenHandler.AddScreenProduct)                              // Add product (20.2)
-	screen.DELETE("/:roomId/products/:productId", liveScreenHandler.RemoveScreenProduct)              // Remove product (20.3)
-	screen.PUT("/:roomId/products/sort", liveScreenHandler.UpdateScreenProductSort)                   // Update sort (20.4)
-	screen.PUT("/:roomId/products/:productId/price", liveScreenHandler.UpdateScreenProductPrice)      // Update price (20.5)
-	screen.PUT("/:roomId/products/:productId/stock", liveScreenHandler.UpdateScreenProductStock)      // Update stock (20.6)
-	screen.GET("/:roomId/products/:productId", liveScreenHandler.GetScreenProductDetail)              // Get detail (20.7)
-	screen.POST("/:roomId/products/:productId/explain", liveScreenHandler.SetScreenProductExplaining) // Set explaining
-
-	// Live screen interaction management - Requirements 21.1-21.3
-	screen.GET("/:roomId/danmaku", liveScreenHandler.ListDanmaku)                 // List danmaku (21.1)
-	screen.DELETE("/:roomId/danmaku/:danmakuId", liveScreenHandler.DeleteDanmaku) // Delete danmaku
-	screen.POST("/:roomId/announcement", liveScreenHandler.SendAnnouncement)      // Send announcement (21.3)
-	screen.POST("/:roomId/users/:memberId/mute", liveScreenHandler.MuteUser)      // Mute user
-	screen.POST("/:roomId/users/:memberId/unmute", liveScreenHandler.UnmuteUser)  // Unmute user
-
-	// Global mute/ban management - Requirements 8.1, 8.2, 9.1
-	screen.POST("/:roomId/users/:memberId/global-mute", liveScreenHandler.GlobalMuteUser)     // Global mute user
-	screen.DELETE("/:roomId/users/:memberId/global-mute", liveScreenHandler.GlobalUnmuteUser) // Global unmute user
-	screen.GET("/:roomId/global-muted-users", liveScreenHandler.ListGlobalMutedUsers)         // List global muted users
-	screen.POST("/:roomId/users/:memberId/global-ban", liveScreenHandler.GlobalBanUser)       // Global ban user
-	screen.DELETE("/:roomId/users/:memberId/global-ban", liveScreenHandler.GlobalUnbanUser)   // Global unban user
-	screen.GET("/:roomId/global-banned-users", liveScreenHandler.ListGlobalBannedUsers)       // List global banned users
-	screen.GET("/:roomId/online-count", liveScreenHandler.GetOnlineCount)                     // Get online count
-
-	// Live screen robot management - Requirements 21.4
-	screen.GET("/:roomId/robots", liveScreenHandler.ListScreenRobots)              // List robots (21.4)
-	screen.POST("/:roomId/robots", liveScreenHandler.AddScreenRobot)               // Add robot (21.4)
-	screen.PUT("/:roomId/robots/:robotId", liveScreenHandler.UpdateScreenRobot)    // Update robot (21.4)
-	screen.DELETE("/:roomId/robots/:robotId", liveScreenHandler.RemoveScreenRobot) // Remove robot (21.4)
-
-	// Live screen status - Requirements 19.10, 19.11
-	screen.GET("/:roomId/stream-status", liveScreenHandler.GetStreamStatus) // Stream status (19.10)
-	screen.GET("/:roomId/anchor-status", liveScreenHandler.GetAnchorStatus) // Anchor status (19.11)
-
-	// WebSocket routes - Requirements 19.12: Real-time data push via WebSocket
-	// Note: WebSocket routes don't use JWT middleware as auth is handled during upgrade
-	ws := e.Group("/ws")
-	ws.Use(middleware.TenantMiddlewareWithConfig(db, cfg.TenantID)) // Multi-tenant schema isolation with configured tenant ID
-	ws.GET("/danmaku/:roomId", wsHandler.HandleDanmaku)             // Unified WebSocket for live room (danmaku + screen data)
-
-	// WebSocket stats endpoint (requires auth)
-	operator.GET("/ws/stats", wsHandler.GetConnectionStats)
-
-	// Member management (Requirements 25.1-25.8)
-	members := operator.Group("/members")
-	members.GET("", memberHandler.List)                                     // List members (25.1, 25.2)
-	members.GET("/statistics", memberHandler.GetStatistics)                 // Get statistics
-	members.GET("/search", memberHandler.Search)                            // Search members (25.2)
-	members.GET("/export", memberHandler.Export)                            // Export members (4.1, 4.2)
-	members.POST("", memberHandler.Create)                                  // Create member (25.4)
-	members.POST("/import", memberHandler.Import)                           // Import members (25.5)
-	members.POST("/import/preview", memberHandler.ImportPreview)            // Import preview (4.3, 4.4)
-	members.POST("/import/confirm", memberHandler.ImportConfirm)            // Import confirm (4.5)
-	members.POST("/recalculate-levels", memberHandler.RecalculateAllLevels) // Recalculate all levels (25.8)
-	members.GET("/:id", memberHandler.GetByID)                              // Get member (25.3)
-	members.PUT("/:id", memberHandler.Update)                               // Update member (25.6)
-	members.DELETE("/:id", memberHandler.Remove)                            // Remove member (25.7)
-	members.POST("/:id/calculate-level", memberHandler.CalculateLevel)      // Calculate level (25.8)
-	members.POST("/:id/adjust-level", memberHandler.AdjustLevel)            // Adjust level manually
-	members.POST("/:id/adjust-points", memberHandler.AdjustPoints)          // Adjust points manually
-	members.GET("/:id/tags", userTagHandler.GetMemberTags)                  // Get member tags
-
-	// User tag management (Requirements 48.1-48.10)
-	userTags := operator.Group("/user-tags")
-	userTags.GET("", userTagHandler.List)                              // List user tags
-	userTags.GET("/all", userTagHandler.ListAll)                       // List all user tags (for dropdowns)
-	userTags.GET("/statistics", userTagHandler.GetStatistics)          // Get statistics (48.10)
-	userTags.POST("", userTagHandler.Create)                           // Create user tag (48.1)
-	userTags.GET("/:id", userTagHandler.GetByID)                       // Get user tag by ID
-	userTags.PUT("/:id", userTagHandler.Update)                        // Update user tag (48.2)
-	userTags.DELETE("/:id", userTagHandler.Delete)                     // Delete user tag (48.3)
-	userTags.GET("/:id/members", userTagHandler.ListMembersByTag)      // List members by tag (48.7)
-	userTags.POST("/member", userTagHandler.AddMemberTags)             // Add tags to member (48.4)
-	userTags.POST("/members/batch", userTagHandler.BatchAddMemberTags) // Batch add tags (48.5)
-	userTags.DELETE("/member", userTagHandler.RemoveMemberTag)         // Remove tag from member (48.6)
-
-	// Auto tag rules management (Requirements 48.8, 48.9)
-	autoTagRules := operator.Group("/auto-tag-rules")
-	autoTagRules.GET("", userTagHandler.ListAutoTagRules)                    // List auto-tag rules
-	autoTagRules.POST("", userTagHandler.CreateAutoTagRule)                  // Create auto-tag rule (48.8)
-	autoTagRules.POST("/execute-all", userTagHandler.ExecuteAllAutoTagRules) // Execute all rules (48.9)
-	autoTagRules.GET("/:id", userTagHandler.GetAutoTagRuleByID)              // Get auto-tag rule by ID
-	autoTagRules.PUT("/:id", userTagHandler.UpdateAutoTagRule)               // Update auto-tag rule
-	autoTagRules.DELETE("/:id", userTagHandler.DeleteAutoTagRule)            // Delete auto-tag rule
-	autoTagRules.POST("/:id/execute", userTagHandler.ExecuteAutoTagRule)     // Execute single rule (48.9)
-
-	// User group management (Requirements 49.1-49.10)
-	userGroups := operator.Group("/user-groups")
-	userGroups.GET("", userGroupHandler.ListGroups)                                     // List user groups
-	userGroups.GET("/all", userGroupHandler.ListAllGroups)                              // List all user groups (for dropdowns)
-	userGroups.GET("/statistics", userGroupHandler.GetStatistics)                       // Get statistics
-	userGroups.POST("", userGroupHandler.CreateGroup)                                   // Create user group (49.1)
-	userGroups.POST("/sync-all", userGroupHandler.SyncAllDynamicGroups)                 // Sync all dynamic groups (49.6)
-	userGroups.GET("/:id", userGroupHandler.GetGroup)                                   // Get user group by ID
-	userGroups.PUT("/:id", userGroupHandler.UpdateGroup)                                // Update user group
-	userGroups.DELETE("/:id", userGroupHandler.DeleteGroup)                             // Delete user group (49.8)
-	userGroups.POST("/:id/sync", userGroupHandler.SyncDynamicGroup)                     // Sync dynamic group (49.6)
-	userGroups.GET("/:id/members", userGroupHandler.ListGroupMembers)                   // List group members (49.7)
-	userGroups.POST("/:id/members", userGroupHandler.AddMember)                         // Add member to group (49.3)
-	userGroups.POST("/:id/members/batch", userGroupHandler.BatchAddMembers)             // Batch add members (49.4)
-	userGroups.DELETE("/:id/members/:member_id", userGroupHandler.RemoveMember)         // Remove member (49.5)
-	userGroups.GET("/:id/activities", userGroupHandler.GetGroupActivities)              // Get group activities
-	userGroups.POST("/:id/activities", userGroupHandler.CreateGroupActivity)            // Create group activity (49.10)
-	userGroups.POST("/:id/messages", userGroupHandler.SendGroupMessage)                 // Send message to group (49.9)
-	userGroups.DELETE("/activities/:activity_id", userGroupHandler.DeleteGroupActivity) // Delete group activity
-
-	// Member groups route
-	members.GET("/:id/groups", userGroupHandler.GetMemberGroups) // Get member's groups
-
-	// Coupon management
-	coupons := operator.Group("/coupons")
-	coupons.GET("", couponHandler.List)                     // List coupons
-	coupons.GET("/statistics", couponHandler.GetStatistics) // Get statistics
-	coupons.POST("", couponHandler.Create)                  // Create coupon
-	coupons.POST("/distribute", couponHandler.Distribute)   // Distribute coupons to users
-	coupons.GET("/:id", couponHandler.GetByID)              // Get coupon by ID
-	coupons.PUT("/:id", couponHandler.Update)               // Update coupon
-	coupons.DELETE("/:id", couponHandler.Delete)            // Delete coupon
-	coupons.PUT("/:id/status", couponHandler.UpdateStatus)  // Update coupon status
-	coupons.GET("/:id/records", couponHandler.GetRecords)   // Get coupon records
-
-	// Watch reward management (Requirements 13.1-13.6)
-	watchRewards := operator.Group("/watch-rewards")
-	watchRewards.GET("", watchRewardHandler.List)                              // List watch rewards
-	watchRewards.POST("", watchRewardHandler.Create)                           // Create watch reward (13.1)
-	watchRewards.GET("/:id", watchRewardHandler.GetByID)                       // Get watch reward
-	watchRewards.PUT("/:id", watchRewardHandler.Update)                        // Update watch reward
-	watchRewards.DELETE("/:id", watchRewardHandler.Delete)                     // Delete watch reward
-	watchRewards.POST("/:id/activate", watchRewardHandler.Activate)            // Activate watch reward
-	watchRewards.POST("/:id/pause", watchRewardHandler.Pause)                  // Pause watch reward
-	watchRewards.POST("/:id/end", watchRewardHandler.End)                      // End watch reward
-	watchRewards.GET("/:id/statistics", watchRewardHandler.GetStatistics)      // Get statistics
-	watchRewards.GET("/:id/records", watchRewardHandler.ListRecords)           // List records
-	watchRewards.GET("/:id/participants", watchRewardHandler.ListParticipants) // List participants (13.5)
-	watchRewards.GET("/:id/claimed", watchRewardHandler.ListClaimed)           // List claimed (13.6)
+	registerOperatorEngagementRoutes(
+		e,
+		operator,
+		rooms,
+		db,
+		log,
+		cfg,
+		playbackHandler,
+		commentHandler,
+		liveScreenHandler,
+		memberHandler,
+		userTagHandler,
+		userGroupHandler,
+		couponHandler,
+		watchRewardHandler,
+		wsHandler,
+	)
 
 	// Initialize distribution services
 	// ==================== 分销系统 (CRMEB PRO 风格) ====================
-	// Initialize distribution services
-	distributionService := service.NewDistributionService(db, log)
-	extractService := service.NewExtractService(db, log)
-	agentLevelService := service.NewAgentLevelService(db, log)
-	spreadRebindService := service.NewSpreadRebindService(db, log)
-	commissionPolicyService := service.NewCommissionPolicyService(db, log)
-	operatorPermissionService := service.NewOperatorPermissionService(db, log)
-
-	// Distribution handler
-	distributionHandler := handler.NewDistributionHandler(distributionService, extractService, agentLevelService)
-	spreadRebindHandler := handler.NewSpreadRebindHandler(spreadRebindService, commissionPolicyService)
-	commissionPolicyHandler := handler.NewCommissionPolicyHandler(commissionPolicyService)
-	operatorHandler := handler.NewOperatorHandler(operatorPermissionService)
-	distribution := operator.Group("/distribution")
-
-	// Share tracking routes for operators (Requirements 23.3, 23.4)
-	shareServiceOp := service.NewShareService(db, log)
-	shareHandlerOp := handler.NewShareHandler(shareServiceOp)
-	distribution.GET("/share-records", shareHandlerOp.ListShareRecords) // List all share records
-
-	// 分销配置 (兼容旧API路径)
-	distribution.GET("/config", distributionHandler.GetSettings)  // 获取分销配置
-	distribution.PUT("/config", distributionHandler.SaveSettings) // 保存分销配置
-
-	// 分销统计
-	distributionStats := distribution.Group("/stats")
-	distributionStats.GET("/overview", distributionHandler.GetDistributionOverview) // 获取分销统计概览
-	distributionStats.GET("/rank", distributionHandler.GetDistributionRank)         // 获取分销排行榜
-	distributionStats.GET("/trend", distributionHandler.GetDistributionTrend)       // 获取分销趋势
-
-	// 推广员管理
-	promoters := distribution.Group("/promoters")
-	promoters.GET("", distributionHandler.GetPromoterList)                  // 推广员列表
-	promoters.GET("/levels", distributionHandler.GetAgentLevelList)         // 推广员等级列表
-	promoters.POST("/levels", distributionHandler.CreateAgentLevel)         // 创建等级
-	promoters.GET("/levels/:id", distributionHandler.GetAgentLevel)         // 获取等级详情
-	promoters.PUT("/levels/:id", distributionHandler.UpdateAgentLevel)      // 更新等级
-	promoters.DELETE("/levels/:id", distributionHandler.DeleteAgentLevel)   // 删除等级
-	promoters.GET("/:id", distributionHandler.GetPromoterDetail)            // 推广员详情
-	promoters.GET("/:id/share-stats", shareHandlerOp.GetPromoterShareStats) // 推广员分享统计 (23.4)
-	promoters.POST("/:id/audit", distributionHandler.AuditPromoter)         // 审核推广员
-	promoters.PUT("/:id/level", distributionHandler.UpdatePromoterLevel)    // 更新推广员等级
-	promoters.POST("/:id/disable", distributionHandler.DisablePromoter)     // 清退推广员
-
-	// 推广订单
-	distribution.GET("/orders", distributionHandler.GetPromotionOrderList) // 获取推广订单列表
-
-	// 佣金记录
-	distribution.GET("/brokerages", distributionHandler.GetBrokerageList)    // 获取佣金记录
-	distribution.GET("/spread-users", distributionHandler.GetSpreadUserList) // 获取推广用户列表
-
-	// 提现管理
-	extracts := distribution.Group("/extracts")
-	extracts.GET("", distributionHandler.GetExtractList)                  // 获取提现列表
-	extracts.GET("/statistics", distributionHandler.GetExtractStatistics) // 获取提现统计
-	extracts.POST("/:id/review", distributionHandler.ReviewExtract)       // 审核提现
-
-	// 分销员等级管理 (新API路径)
-	agentLevels := distribution.Group("/agent-levels")
-	agentLevels.GET("", distributionHandler.GetAgentLevelList)                         // 获取等级列表
-	agentLevels.POST("", distributionHandler.CreateAgentLevel)                         // 创建等级
-	agentLevels.GET("/:id", distributionHandler.GetAgentLevel)                         // 获取等级详情
-	agentLevels.PUT("/:id", distributionHandler.UpdateAgentLevel)                      // 更新等级
-	agentLevels.DELETE("/:id", distributionHandler.DeleteAgentLevel)                   // 删除等级
-	agentLevels.GET("/:id/tasks", distributionHandler.GetAgentLevelTasks)              // 获取等级任务
-	agentLevels.POST("/:id/tasks", distributionHandler.CreateAgentLevelTask)           // 创建等级任务
-	agentLevels.DELETE("/:id/tasks/:taskId", distributionHandler.DeleteAgentLevelTask) // 删除等级任务
-	agentLevels.POST("/give", distributionHandler.GiveAgentLevel)                      // 赠送等级
-
-	// 推广客户换绑管理
-	distribution.GET("/spread-customers", spreadRebindHandler.GetSpreadCustomers)               // 获取推广客户列表
-	distribution.POST("/customers/:id/rebind", spreadRebindHandler.RebindCustomer)              // 单个客户换绑
-	distribution.POST("/customers/batch-rebind", spreadRebindHandler.BatchRebindCustomers)      // 批量客户换绑
-	distribution.POST("/customers/:id/clear", spreadRebindHandler.ClearCustomerBinding)         // 清除单个客户绑定
-	distribution.POST("/customers/batch-clear", spreadRebindHandler.BatchClearCustomerBindings) // 批量清除客户绑定
-
-	// 推广员上下级管理
-	promoters.PUT("/:id/parent", spreadRebindHandler.RebindPromoterParent)   // 推广员换绑上级
-	promoters.DELETE("/:id/parent", spreadRebindHandler.ClearPromoterParent) // 清除推广员上级
-
-	// 分佣政策管理
-	commissionPolicies := distribution.Group("/commission-policies")
-	commissionPolicies.GET("", commissionPolicyHandler.ListPolicies)                  // 获取政策列表
-	commissionPolicies.GET("/all", commissionPolicyHandler.ListAllPolicies)           // 获取所有政策（下拉用）
-	commissionPolicies.POST("", commissionPolicyHandler.CreatePolicy)                 // 创建政策
-	commissionPolicies.GET("/:id", commissionPolicyHandler.GetPolicy)                 // 获取政策详情
-	commissionPolicies.PUT("/:id", commissionPolicyHandler.UpdatePolicy)              // 更新政策
-	commissionPolicies.DELETE("/:id", commissionPolicyHandler.DeletePolicy)           // 删除政策
-	commissionPolicies.POST("/:id/default", commissionPolicyHandler.SetDefaultPolicy) // 设置默认政策
-
-	// 推广员政策关联
-	promoters.POST("/:id/policy", commissionPolicyHandler.AssociatePromoterPolicy) // 关联推广员与政策
-	promoters.GET("/:id/policy", commissionPolicyHandler.GetPromoterPolicy)        // 获取推广员的政策
-
-	// 换绑日志
-	distribution.GET("/rebind-logs", spreadRebindHandler.GetRebindLogs)            // 获取换绑日志
-	distribution.POST("/rebind-logs/export", spreadRebindHandler.ExportRebindLogs) // 导出换绑日志
+	operatorHandler, operatorPermissionService := registerDistributionRoutes(operator, db, log)
 
 	// ==================== 财务管理 ====================
-	// Initialize finance services
-	financeWithdrawService := service.NewFinanceWithdrawService(db, log)
-	financeWithdrawHandler := handler.NewFinanceWithdrawHandler(financeWithdrawService)
-
-	// Finance routes
-	finance := operator.Group("/finance")
-
-	// 提现管理
-	withdraws := finance.Group("/withdraws")
-	withdraws.GET("", financeWithdrawHandler.GetWithdrawList)                      // 获取提现列表
-	withdraws.GET("/statistics", financeWithdrawHandler.GetWithdrawStatistics)     // 获取提现统计
-	withdraws.GET("/export", financeWithdrawHandler.ExportWithdraws)               // 导出提现记录
-	withdraws.POST("/batch-approve", financeWithdrawHandler.BatchApproveWithdraws) // 批量审核通过
-	withdraws.GET("/:id", financeWithdrawHandler.GetWithdrawByID)                  // 获取提现详情
-	withdraws.POST("/:id/approve", financeWithdrawHandler.ApproveWithdraw)         // 审核通过
-	withdraws.POST("/:id/reject", financeWithdrawHandler.RejectWithdraw)           // 拒绝提现
-	withdraws.POST("/:id/pay", financeWithdrawHandler.PayWithdraw)                 // 确认打款
-
-	// ==================== 操作员管理 (Requirements 3.1-3.6) ====================
-	// Operator management routes
-	operators := operator.Group("/operators")
-	operators.GET("", operatorHandler.ListOperators, middleware.PermissionMiddlewareMultiple(operatorPermissionService, "settings:operator", "*"))                      // 获取操作员列表 (3.1)
-	operators.POST("", operatorHandler.CreateOperator, middleware.PermissionMiddlewareMultiple(operatorPermissionService, "settings:operator", "*"))                    // 创建操作员 (3.1)
-	operators.GET("/:id", operatorHandler.GetOperator, middleware.PermissionMiddlewareMultiple(operatorPermissionService, "settings:operator", "*"))                    // 获取操作员详情 (3.1)
-	operators.PUT("/:id", operatorHandler.UpdateOperator, middleware.PermissionMiddlewareMultiple(operatorPermissionService, "settings:operator", "*"))                 // 更新操作员 (3.1)
-	operators.DELETE("/:id", operatorHandler.DeleteOperator, middleware.PermissionMiddlewareMultiple(operatorPermissionService, "settings:operator", "*"))              // 删除操作员 (3.1)
-	operators.POST("/:id/permissions", operatorHandler.AssignPermissions, middleware.PermissionMiddlewareMultiple(operatorPermissionService, "settings:role", "*"))     // 分配权限 (3.2)
-	operators.GET("/:id/permissions", operatorHandler.GetOperatorPermissions, middleware.PermissionMiddlewareMultiple(operatorPermissionService, "settings:role", "*")) // 获取操作员权限 (3.3)
-	operators.POST("/:id/disable", operatorHandler.DisableOperator, middleware.PermissionMiddlewareMultiple(operatorPermissionService, "settings:operator", "*"))       // 禁用操作员 (3.6)
-	operators.POST("/:id/enable", operatorHandler.EnableOperator, middleware.PermissionMiddlewareMultiple(operatorPermissionService, "settings:operator", "*"))         // 启用操作员 (3.6)
-	operators.POST("/:id/reset-password", operatorHandler.ResetPassword, middleware.PermissionMiddlewareMultiple(operatorPermissionService, "settings:operator", "*"))  // 重置密码 (3.1)
-
-	// Role management routes
-	roles := operator.Group("/roles")
-	roles.GET("", operatorHandler.ListRoles, middleware.PermissionMiddlewareMultiple(operatorPermissionService, "settings:role", "*"))         // 获取角色列表 (3.2)
-	roles.POST("", operatorHandler.CreateRole, middleware.PermissionMiddlewareMultiple(operatorPermissionService, "settings:role", "*"))       // 创建角色 (3.2)
-	roles.GET("/:id", operatorHandler.GetRole, middleware.PermissionMiddlewareMultiple(operatorPermissionService, "settings:role", "*"))       // 获取角色详情 (3.2)
-	roles.PUT("/:id", operatorHandler.UpdateRole, middleware.PermissionMiddlewareMultiple(operatorPermissionService, "settings:role", "*"))    // 更新角色 (3.2)
-	roles.DELETE("/:id", operatorHandler.DeleteRole, middleware.PermissionMiddlewareMultiple(operatorPermissionService, "settings:role", "*")) // 删除角色 (3.2)
-
-	// Permission list route
-	operator.GET("/permissions", operatorHandler.GetAllPermissions, middleware.PermissionMiddlewareMultiple(operatorPermissionService, "settings:role", "*")) // 获取所有权限列表 (3.2)
-
-	// Initialize other services
-	invoiceService := service.NewInvoiceService(db, log)
-	anchorService := service.NewAnchorService(db, log)
-	messageService := service.NewMessageService(db, log)
-	statisticService := service.NewStatisticService(db, log)
-
-	// Invoice management
-	invoiceHandler := handler.NewInvoiceHandler(invoiceService)
-	invoices := operator.Group("/invoices")
-	invoices.GET("", invoiceHandler.List)               // List invoices
-	invoices.GET("/:id", invoiceHandler.GetByID)        // Get invoice
-	invoices.POST("/:id/issue", invoiceHandler.Issue)   // Issue invoice
-	invoices.POST("/:id/cancel", invoiceHandler.Cancel) // Cancel invoice
-
-	// Anchor management
-	anchorHandler := handler.NewAnchorHandler(anchorService)
-	anchors := operator.Group("/anchors")
-	anchors.GET("", anchorHandler.List)                        // List anchors
-	anchors.GET("/all", anchorHandler.ListAll)                 // List all anchors (for dropdown)
-	anchors.POST("", anchorHandler.Create)                     // Create anchor
-	anchors.GET("/:id", anchorHandler.GetByID)                 // Get anchor
-	anchors.PUT("/:id", anchorHandler.Update)                  // Update anchor
-	anchors.DELETE("/:id", anchorHandler.Delete)               // Delete anchor
-	anchors.GET("/:id/live-rooms", anchorHandler.GetLiveRooms) // Get anchor's live rooms
-
-	// Message management
-	messageHandler := handler.NewMessageHandler(messageService)
-	siteMessages := operator.Group("/site-messages")
-	siteMessages.GET("", messageHandler.ListSiteMessages)          // List site messages
-	siteMessages.POST("", messageHandler.CreateSiteMessage)        // Create site message
-	siteMessages.POST("/:id/send", messageHandler.SendSiteMessage) // Send site message
-	siteMessages.DELETE("/:id", messageHandler.DeleteSiteMessage)  // Delete site message
-
-	subscribeTemplates := operator.Group("/subscribe-templates")
-	subscribeTemplates.GET("", messageHandler.GetSubscribeTemplates)    // Get subscribe templates
-	subscribeTemplates.PUT("", messageHandler.UpdateSubscribeTemplates) // Update subscribe templates
-
-	subscribeLogs := operator.Group("/subscribe-messages")
-	subscribeLogs.GET("/logs", messageHandler.ListSubscribeLogs) // List subscribe logs
-
-	smsConfig := operator.Group("/sms")
-	smsConfig.GET("/config", messageHandler.GetSMSConfig)                // Get SMS config
-	smsConfig.PUT("/config", messageHandler.UpdateSMSConfig)             // Update SMS config
-	smsConfig.GET("/templates", messageHandler.ListSMSTemplates)         // List SMS templates
-	smsConfig.POST("/templates", messageHandler.CreateSMSTemplate)       // Create SMS template
-	smsConfig.PUT("/templates/:id", messageHandler.UpdateSMSTemplate)    // Update SMS template
-	smsConfig.DELETE("/templates/:id", messageHandler.DeleteSMSTemplate) // Delete SMS template
-	smsConfig.GET("/logs", messageHandler.ListSMSLogs)                   // List SMS logs
-
-	// Statistics
-	statisticHandler := handler.NewStatisticHandler(statisticService)
-	stats := operator.Group("/statistics")
-	stats.GET("/product", statisticHandler.GetProductStatistics) // Product statistics
-	stats.GET("/user", statisticHandler.GetUserStatistics)       // User statistics
-	stats.GET("/live", statisticHandler.GetLiveStatistics)       // Live statistics
-
-	// Enhanced Statistics (CRMEB style)
-	statistic := operator.Group("/statistic")
-	// Product statistics
-	statistic.GET("/product/basic", statisticHandler.GetProductBasicStats)    // Product basic stats
-	statistic.GET("/product/trend", statisticHandler.GetProductTrendData)     // Product trend data
-	statistic.GET("/product/ranking", statisticHandler.GetProductRankingList) // Product ranking
-	statistic.GET("/product/export", statisticHandler.GetProductExport)       // Product export
-	// Trade statistics
-	statistic.GET("/trade/top", statisticHandler.GetTradeTopData)       // Trade top data (today)
-	statistic.GET("/trade/bottom", statisticHandler.GetTradeBottomData) // Trade bottom data (overview)
-	// Order statistics
-	statistic.GET("/order/basic", statisticHandler.GetOrderBasicStats)    // Order basic stats
-	statistic.GET("/order/trend", statisticHandler.GetOrderTrendData)     // Order trend data
-	statistic.GET("/order/channel", statisticHandler.GetOrderChannelData) // Order channel analysis
-	statistic.GET("/order/type", statisticHandler.GetOrderTypeData)       // Order type analysis
-	// Sales statistics (existing)
-	statistic.GET("/sales", statisticHandler.GetSalesStatistics) // Sales statistics
-	// User statistics (for frontend compatibility)
-	statistic.GET("/users", statisticHandler.GetUserStatistics) // User statistics
-	// Product sales rank (for frontend compatibility)
-	statistic.GET("/products/rank", statisticHandler.GetProductSalesRank) // Product sales rank
-
-	// Red packet management
-	redPacketService := service.NewRedPacketService(db, log)
-	redPacketHandler := handler.NewRedPacketHandler(redPacketService, wsHub)
-	redPackets := operator.Group("/red-packets")
-	redPackets.GET("", redPacketHandler.List)                        // List red packets
-	redPackets.GET("/statistics", redPacketHandler.GetStatistics)    // Get statistics (must be before :id)
-	redPackets.POST("", redPacketHandler.Create)                     // Create red packet
-	redPackets.GET("/:id", redPacketHandler.GetByID)                 // Get red packet
-	redPackets.DELETE("/:id", redPacketHandler.Delete)               // Delete red packet
-	redPackets.GET("/:id/claims", redPacketHandler.GetClaimHistory)  // Get claim history
-	redPackets.GET("/:id/records", redPacketHandler.GetClaimHistory) // Alias for claims (frontend compatibility)
-
-	// Red packet room operations
-	rooms.POST("/:id/red-packets/:packetId/send", redPacketHandler.Send)             // Send red packet to room
-	rooms.POST("/:id/red-packets/:packetId/schedule", redPacketHandler.ScheduleSend) // Schedule red packet
-
-	// Finance management - additional routes
-	financeService := service.NewFinanceService(db, log)
-	financeHandler := handler.NewFinanceHandler(financeService)
-	// Capital flows (using existing finance group)
-	finance.GET("/capital-flows", financeHandler.GetCapitalFlowList)                  // List capital flows
-	finance.GET("/capital-flows/statistics", financeHandler.GetCapitalFlowStatistics) // Get capital flow statistics
-	// Commissions
-	finance.GET("/commissions", financeHandler.GetCommissionList)                    // List commissions
-	finance.GET("/commissions/statistics", financeHandler.GetCommissionStatistics)   // Get commission statistics
-	finance.POST("/commissions/:id/settle", financeHandler.SettleCommission)         // Settle commission
-	finance.POST("/commissions/batch-settle", financeHandler.BatchSettleCommissions) // Batch settle commissions
-
-	// ==================== 微信客诉管理 (Requirements 1.1-16.5) ====================
-	// Initialize complaint service and handler
-	complaintService := service.NewComplaintService(db, log)
-	complaintHandler := handler.NewComplaintHandler(complaintService, log)
-
-	// Complaint management routes
-	complaints := operator.Group("/complaints")
-	complaints.GET("", complaintHandler.List)                                               // List complaints (1.1, 1.2, 1.3, 1.6)
-	complaints.GET("/statistics", complaintHandler.GetStatistics)                           // Get statistics (6.1)
-	complaints.GET("/unread-count", complaintHandler.GetUnreadCount)                        // Get unread count (7.4)
-	complaints.GET("/notifications", complaintHandler.GetNotifications)                     // Get notifications (7.1, 7.2, 7.3)
-	complaints.POST("/notifications/read-all", complaintHandler.MarkAllNotificationsAsRead) // Mark all notifications as read
-	complaints.POST("/notifications/:id/read", complaintHandler.MarkNotificationAsRead)     // Mark notification as read
-	complaints.POST("/export", complaintHandler.Export)                                     // Export complaints (11.1)
-	complaints.POST("/batch/response", complaintHandler.BatchResponse)                      // Batch respond (10.2)
-	complaints.POST("/batch/complete", complaintHandler.BatchComplete)                      // Batch complete (10.3)
-	complaints.GET("/image", complaintHandler.DownloadImage)                                // Download image (2.3)
-	complaints.GET("/:id", complaintHandler.GetByID)                                        // Get complaint detail (2.1)
-	complaints.GET("/:id/history", complaintHandler.GetHistory)                             // Get negotiation history (3.1)
-	complaints.POST("/:id/response", complaintHandler.Response)                             // Respond to complaint (4.1)
-	complaints.POST("/:id/complete", complaintHandler.Complete)                             // Mark complete (5.1)
-	complaints.POST("/:id/assign", complaintHandler.Assign)                                 // Assign complaint (8.4)
-	complaints.POST("/:id/refund", complaintHandler.InitiateRefund)                         // Initiate refund (12.2)
-	complaints.POST("/:id/read", complaintHandler.MarkAsRead)                               // Mark as read (7.4)
-
-	// Payment config
-	paymentConfigService := service.NewPaymentConfigService(db, log, cfg)
-	paymentConfigHandler := handler.NewPaymentConfigHandler(paymentConfigService)
-	paymentConfig := operator.Group("/payment")
-	paymentConfig.GET("/config", paymentConfigHandler.GetConfig)                  // Get payment config
-	paymentConfig.PUT("/config", paymentConfigHandler.UpdatePaymentConfig)        // Update all payment config
-	paymentConfig.PUT("/config/wechat", paymentConfigHandler.UpdateWechatConfig)  // Update wechat config
-	paymentConfig.PUT("/config/alipay", paymentConfigHandler.UpdateAlipayConfig)  // Update alipay config
-	paymentConfig.PUT("/config/huifu", paymentConfigHandler.UpdateHuifuConfig)    // Update huifu config
-	paymentConfig.POST("/wechat/test", paymentConfigHandler.TestWechatConnection) // Test wechat connection
-	paymentConfig.POST("/alipay/test", paymentConfigHandler.TestAlipayConnection) // Test alipay connection
-	paymentConfig.POST("/huifu/test", paymentConfigHandler.TestHuifuConnection)   // Test huifu connection
-
-	// Multi-merchant payment management (Requirements 1.1-1.6, 2.4, 6.4, 8.1)
-	var merchantAccountRepo *repository.MerchantAccountRepository
-	var huifuMerchantRepo *repository.HuifuMerchantAccountRepository
-	if cfg.EncryptionKey == "" {
-		log.Error("Encryption key not configured, skipping multi-merchant payment repository initialization")
-	} else {
-		merchantAccountRepo, err = repository.NewMerchantAccountRepository(db, cfg.EncryptionKey)
-		if err != nil {
-			log.Error("Failed to create merchant account repository", "error", err)
-		}
-
-		// Huifu Merchant account management
-		huifuMerchantRepo, err = repository.NewHuifuMerchantAccountRepository(db, cfg.EncryptionKey)
-		if err != nil {
-			log.Error("Failed to create huifu merchant account repository", "error", err)
-		}
-	}
-
-	var merchantAccountService *service.MerchantAccountService
-	var huifuMerchantAccountService *service.HuifuMerchantAccountService
-	var paymentRouterService *service.PaymentRouterService
-	var merchantMonitorService *service.MerchantMonitorService
-	var merchantHandler *handler.MerchantHandler
-	var huifuMerchantHandler *handler.HuifuMerchantHandler
-
-	if merchantAccountRepo != nil {
-		merchantAuditService := service.NewMerchantAuditService(db, log)
-		merchantAccountService = service.NewMerchantAccountService(merchantAccountRepo, merchantAuditService, log)
-		routerConfigRepo := repository.NewPaymentRouterConfigRepository(db)
-		merchantStatsRepo := repository.NewMerchantPaymentStatsRepository(db)
-
-		if huifuMerchantRepo != nil {
-			huifuMerchantAccountService = service.NewHuifuMerchantAccountService(huifuMerchantRepo, merchantAuditService, log)
-		}
-
-		// Initialize additional multi-merchant services
-		randomAmountService := service.NewRandomAmountService(routerConfigRepo, log)
-		userBehaviorRepo := repository.NewUserPaymentBehaviorRepository(db)
-		riskControlService := service.NewRiskControlService(userBehaviorRepo, routerConfigRepo, merchantStatsRepo, log)
-
-		paymentRouterService = service.NewPaymentRouterService(merchantAccountService, huifuMerchantAccountService, routerConfigRepo, merchantStatsRepo, log)
-		merchantMonitorService = service.NewMerchantMonitorService(merchantStatsRepo, merchantAccountService, routerConfigRepo, merchantAuditService, log)
-		merchantHandler = handler.NewMerchantHandler(merchantAccountService, paymentRouterService, merchantMonitorService)
-
-		// Inject multi-merchant services into PaymentService
-		paymentService.SetMultiMerchantServices(
-			merchantAccountService,
-			paymentRouterService,
-			randomAmountService,
-			riskControlService,
-			merchantMonitorService,
-		)
-
-		// Set callback service for PaymentHandler to support multi-merchant callbacks
-		paymentCallbackService := service.NewPaymentCallbackService(db, merchantAccountService, merchantMonitorService, log)
-		paymentHandler.SetCallbackService(paymentCallbackService)
-
-		if huifuMerchantAccountService != nil {
-			huifuMerchantHandler = handler.NewHuifuMerchantHandler(huifuMerchantAccountService)
-		}
-	}
-
-	// Merchant account management routes (only if merchantHandler is initialized)
-	if merchantHandler != nil {
-		paymentConfig.GET("/merchants", merchantHandler.List)                       // List merchant accounts (1.6, 8.1)
-		paymentConfig.POST("/merchants", merchantHandler.Create)                    // Create merchant account (1.1, 1.2)
-		paymentConfig.GET("/merchants/:id", merchantHandler.GetByID)                // Get merchant account (1.6)
-		paymentConfig.PUT("/merchants/:id", merchantHandler.Update)                 // Update merchant account (1.3)
-		paymentConfig.DELETE("/merchants/:id", merchantHandler.Delete)              // Delete merchant account (1.4)
-		paymentConfig.PUT("/merchants/:id/enable", merchantHandler.SetEnabled)      // Enable/disable merchant (1.5)
-		paymentConfig.POST("/merchants/:id/test", merchantHandler.TestConnection)   // Test merchant connection (1.2)
-		paymentConfig.GET("/merchants/:id/stats", merchantHandler.GetMerchantStats) // Get merchant stats (6.4)
-
-		// Router configuration routes
-		paymentConfig.GET("/router/config", merchantHandler.GetRouterConfig)    // Get router config (2.4)
-		paymentConfig.PUT("/router/config", merchantHandler.UpdateRouterConfig) // Update router config (2.4)
-
-		// Statistics routes
-		paymentConfig.GET("/stats/summary", merchantHandler.GetStatsSummary) // Get stats summary (6.4)
-	}
-
-	// Register Huifu Merchant routes
-	if huifuMerchantHandler != nil {
-		huifuGroup := paymentConfig.Group("/huifu_merchants")
-		huifuGroup.GET("", huifuMerchantHandler.List)
-		huifuGroup.POST("", huifuMerchantHandler.Create)
-		huifuGroup.GET("/:id", huifuMerchantHandler.GetByID)
-		huifuGroup.PUT("/:id", huifuMerchantHandler.Update)
-		huifuGroup.DELETE("/:id", huifuMerchantHandler.Delete)
-		huifuGroup.PUT("/:id/enable", huifuMerchantHandler.SetEnabled)
-		huifuGroup.POST("/:id/test", huifuMerchantHandler.TestConnection)
-	}
-
-	// Shop config
-	shopConfigHandler := handler.NewShopConfigHandler(shopConfigService)
-	agreementConfig := operator.Group("/agreement")
-	agreementConfig.GET("/config", shopConfigHandler.GetAgreementConfig)
-	agreementConfig.PUT("/config", shopConfigHandler.UpdateAgreementConfig)
-	shopConfig := operator.Group("/shop")
-	shopConfig.GET("/config", shopConfigHandler.GetConfig)                        // Get shop config
-	shopConfig.PUT("/config", shopConfigHandler.UpdateConfig)                     // Update shop config
-	shopConfig.POST("/miniprogram/test", shopConfigHandler.TestMiniProgramConfig) // Test mini program config
-
-	// Feedback management (Requirements 29.2, 29.3, 29.4, 29.5, 29.6)
-	feedbackService := service.NewFeedbackService(db, log)
-	feedbackHandler := handler.NewFeedbackHandler(feedbackService)
-	contentService := service.NewContentService(db, log)
-	contentHandler := handler.NewContentHandler(contentService)
-	feedbacks := operator.Group("/feedbacks")
-	feedbacks.GET("", feedbackHandler.ListFeedbacks)                   // List feedbacks (29.4)
-	feedbacks.GET("/:id", feedbackHandler.GetFeedback)                 // Get feedback detail (29.5)
-	feedbacks.POST("/:id/reply", feedbackHandler.ReplyFeedback)        // Reply to feedback (29.6)
-	feedbacks.PUT("/:id/status", feedbackHandler.UpdateFeedbackStatus) // Update status
-	feedbacks.POST("/:id/close", feedbackHandler.CloseFeedback)        // Close feedback
-	feedbacks.DELETE("/:id", feedbackHandler.DeleteFeedback)           // Delete feedback
-
-	articles := operator.Group("/articles")
-	articles.GET("", contentHandler.ListArticles)
-	articles.GET("/statistics", contentHandler.GetArticleStatistics)
-	articles.POST("", contentHandler.CreateArticle)
-	articles.GET("/:id", contentHandler.GetArticle)
-	articles.PUT("/:id", contentHandler.UpdateArticle)
-	articles.DELETE("/:id", contentHandler.DeleteArticle)
-	articles.PUT("/:id/status", contentHandler.UpdateArticleStatus)
-
-	articleCategories := operator.Group("/article-categories")
-	articleCategories.GET("", contentHandler.ListCategories)
-	articleCategories.GET("/all", contentHandler.ListAllCategories)
-	articleCategories.POST("", contentHandler.CreateCategory)
-	articleCategories.GET("/:id", contentHandler.GetCategory)
-	articleCategories.PUT("/:id", contentHandler.UpdateCategory)
-	articleCategories.DELETE("/:id", contentHandler.DeleteCategory)
-
-	// DIY config (店铺装修配置) - diyService 和 diyConfigHandler 已在前面初始化
-	diyConfig := operator.Group("/diy")
-	// 主题风格
-	diyConfig.GET("/theme", diyConfigHandler.GetThemeConfig)
-	diyConfig.POST("/theme", diyConfigHandler.SaveThemeConfig)
-	// 悬浮菜单
-	diyConfig.GET("/floating-menu", diyConfigHandler.GetFloatingMenuConfig)
-	diyConfig.POST("/floating-menu", diyConfigHandler.SaveFloatingMenuConfig)
-	// 个人中心
-	diyConfig.GET("/user-center", diyConfigHandler.GetUserCenterConfig)
-	diyConfig.POST("/user-center", diyConfigHandler.SaveUserCenterConfig)
-	// 商品分类
-	diyConfig.GET("/category", diyConfigHandler.GetCategoryConfig)
-	diyConfig.POST("/category", diyConfigHandler.SaveCategoryConfig)
-	// 商品详情
-	diyConfig.GET("/product-detail", diyConfigHandler.GetProductDetailConfig)
-	diyConfig.POST("/product-detail", diyConfigHandler.SaveProductDetailConfig)
-	// DIY Pages CRUD (装修页面管理)
-	diyConfig.GET("/pages", diyConfigHandler.ListDiyPages)
-	diyConfig.POST("/pages", diyConfigHandler.CreateDiyPage)
-	diyConfig.GET("/pages/:id", diyConfigHandler.GetDiyPage)
-	diyConfig.PUT("/pages/:id", diyConfigHandler.UpdateDiyPage)
-	diyConfig.DELETE("/pages/:id", diyConfigHandler.DeleteDiyPage)
-	diyConfig.POST("/pages/:id/publish", diyConfigHandler.PublishDiyPage)
-	diyConfig.POST("/pages/:id/set-home", diyConfigHandler.SetHomePage)
-	diyConfig.POST("/pages/:id/copy", diyConfigHandler.CopyDiyPage)
-	diyConfig.GET("/home", diyConfigHandler.GetHomePage)
-
-	// DIY Templates (装修模板管理) - Requirements 7.1-7.5
-	diyTemplateService := service.NewDiyTemplateService(db, log)
-	diyTemplateHandler := handler.NewDiyTemplateHandler(diyTemplateService)
-	diyConfig.GET("/templates", diyTemplateHandler.ListTemplates)                        // 获取模板列表 (7.1)
-	diyConfig.GET("/templates/:id", diyTemplateHandler.GetTemplate)                      // 获取模板详情 (7.2)
-	diyConfig.POST("/templates", diyTemplateHandler.CreateTemplate)                      // 创建模板 (7.5)
-	diyConfig.DELETE("/templates/:id", diyTemplateHandler.DeleteTemplate)                // 删除模板
-	diyConfig.POST("/pages/:id/apply-template", diyTemplateHandler.ApplyTemplate)        // 应用模板到页面 (7.3, 7.4)
-	diyConfig.POST("/pages/:id/save-as-template", diyTemplateHandler.SavePageAsTemplate) // 保存页面为模板 (7.5)
-
-	// User routes (for mini program / H5)
-	// Using dynamic JWT middleware for SaaS multi-tenant support
-	user := api.Group("/user")
-	user.Use(middleware.DynamicUserAuthMiddleware(jwtConfigService, userJWTSecret))
-
-	// Initialize user services
-	userAddressService := service.NewUserAddressService(db, log)
-	userCartService := service.NewUserCartService(db, log)
-	userCollectionService := service.NewUserCollectionService(db, log)
-	userCouponService := service.NewUserCouponService(db, log)
-	userPromoterService := service.NewUserPromoterService(db, log)
-	userProfileService := service.NewUserProfileService(db, log)
-
-	// Initialize user handlers
-	userAddressHandler := handler.NewUserAddressHandler(userAddressService)
-	userCartHandler := handler.NewUserCartHandler(userCartService)
-	userProfileHandler := handler.NewUserProfileHandler(userProfileService)
-
-	// User profile (Requirements 1.1, 2.1)
-	user.GET("/profile", userProfileHandler.GetProfile)    // Get profile
-	user.PUT("/profile", userProfileHandler.UpdateProfile) // Update profile
-
-	// Address management
-	user.GET("/addresses", userAddressHandler.List)               // Get addresses
-	user.GET("/addresses/default", userAddressHandler.GetDefault) // Get default address
-	user.POST("/addresses", userAddressHandler.Add)               // Add address
-	user.PUT("/addresses/:id", userAddressHandler.Update)         // Update address
-	user.DELETE("/addresses/:id", userAddressHandler.Delete)      // Delete address
-
-	// Shopping
-	shop := user.Group("/shop")
-	shop.GET("/products", productHandler.UserListProducts)      // List products
-	shop.GET("/products/:id", productHandler.UserGetProduct)    // Get product detail
-	shop.GET("/categories", categoryHandler.UserListCategories) // Get categories for shop
-	shop.GET("/brands", brandHandler.UserListBrands)            // Get brands for shop (42.5)
-	shop.GET("/cart", userCartHandler.List)                     // Get cart
-	shop.GET("/cart/count", userCartHandler.Count)              // Get cart count
-	shop.POST("/cart", userCartHandler.Add)                     // Add to cart
-	shop.PUT("/cart/:id", userCartHandler.Update)               // Update cart item
-	shop.DELETE("/cart/:id", userCartHandler.Delete)            // Remove from cart
-	shop.POST("/cart/select-all", userCartHandler.SelectAll)    // Select/deselect all
-
-	// Orders (Requirements 32.1-32.12)
-	userOrders := user.Group("/orders")
-	userOrders.GET("", orderHandler.UserList)                                  // List orders
-	userOrders.GET("/counts", orderHandler.UserGetCounts)                      // Get order counts by status
-	userOrders.POST("", orderHandler.UserCreate)                               // Create order (32.1, 32.2, 32.3)
-	userOrders.POST("/calculate-freight", freightHandler.UserCalculateFreight) // Calculate freight for user (user-facing API)
-	userOrders.GET("/:id", orderHandler.UserGetByID)                           // Get order (32.7)
-	userOrders.POST("/:id/pay", paymentHandler.CreatePayment)                  // Pay order (32.4)
-	userOrders.GET("/:id/payment", paymentHandler.GetPayment)                  // Get payment info
-	userOrders.POST("/:id/confirm", orderHandler.UserConfirm)                  // Confirm receipt (32.8)
-	userOrders.POST("/:id/cancel", orderHandler.UserCancel)                    // Cancel order (user)
-	userOrders.DELETE("/:id", orderHandler.UserDelete)                         // Delete order (user)
-	userOrders.POST("/:id/refund", refundHandler.UserCreate)                   // Apply refund (32.9, 10.11)
-	userOrders.GET("/:id/refunds", refundHandler.UserGetRefunds)               // Get refunds for order
-
-	// User refund routes
-	userRefunds := user.Group("/refunds")
-	userRefunds.POST("/:id/return", refundHandler.UserSubmitReturn) // Submit return tracking
-	userRefunds.POST("/:id/cancel", refundHandler.UserCancel)       // Cancel refund
-
-	// User after-sale routes
-	userAfterSales := user.Group("/after-sales")
-	userAfterSales.GET("", afterSaleHandler.UserList)                     // List user's after-sales
-	userAfterSales.POST("", afterSaleHandler.UserCreate)                  // Create after-sale
-	userAfterSales.GET("/:id", afterSaleHandler.UserGetByID)              // Get after-sale by ID
-	userAfterSales.POST("/:id/return", afterSaleHandler.UserSubmitReturn) // Submit return tracking
-	userAfterSales.POST("/:id/cancel", afterSaleHandler.UserCancel)       // Cancel after-sale
-
-	// Payment callback (public endpoint) - Register on root router to avoid middleware issues
-	// These endpoints skip tenant middleware and perform cross-tenant lookup internally
-	// WeChat payment callback (32.5)
-	e.POST("/api/v1/payment/notify", paymentHandler.PaymentNotify)
-	e.POST("/api/v1/payment/wechat/notify", paymentHandler.PaymentNotifyPublic)
-
-	// Huifu payment callback
-	e.POST("/api/v1/payment/huifu/notify", paymentHandler.HuifuPaymentNotify)
-	e.POST("/api/v1/huifu/notify", paymentHandler.HuifuPaymentNotifyPublic)
-
-	// Live (Requirements 30.1-30.12)
-	userLive := user.Group("/live")
-	userLive.GET("/rooms", liveRoomHandler.UserListRooms)                    // List rooms (30.1)
-	userLive.GET("/rooms/:id", liveRoomHandler.UserGetRoom)                  // Get room detail (30.2)
-	userLive.GET("/rooms/:id/user-status", commentHandler.UserGetOwnStatus)  // Get current user's status in room
-	userLive.POST("/rooms/:id/enter", liveRoomHandler.UserEnterRoom)         // Enter room (30.11, 30.12)
-	userLive.POST("/rooms/:id/leave", liveRoomHandler.UserLeaveRoom)         // Leave room
-	userLive.POST("/rooms/:id/danmaku", liveRoomHandler.UserSendDanmaku)     // Send danmaku
-	userLive.POST("/rooms/:id/like", liveRoomHandler.UserLikeRoom)           // Like (30.4)
-	userLive.GET("/rooms/:id/products", roomProductHandler.UserListProducts) // List room products for users
-	userLive.GET("/rooms/:id/comments", commentHandler.UserListComments)     // List comments for users
-	userLive.POST("/rooms/:id/comments", commentHandler.UserSendComment)     // Send comment (30.3)
-
-	// RTC (连麦) for users (Requirements 5.1, 6.1, 7.1, 7.2, 7.3)
-	userLive.POST("/rooms/:id/rtc/apply", liveRTCHandler.ApplyRTC)          // Apply for RTC (5.1)
-	userLive.POST("/rooms/:id/rtc/join-by-code", liveRTCHandler.JoinByCode) // Join by invite code (6.1)
-	userLive.POST("/rooms/:id/rtc/cancel", liveRTCHandler.CancelApply)      // Cancel application (5.3)
-	userLive.GET("/rooms/:id/rtc/token", liveRTCHandler.GetRTCToken)        // Get RTC token
-	userLive.POST("/rooms/:id/rtc/leave", liveRTCHandler.LeaveRTC)          // Leave RTC (7.3)
-	userLive.POST("/rooms/:id/rtc/media", liveRTCHandler.UpdateMedia)       // Update media (7.1, 7.2)
-	userLive.GET("/rooms/:id/rtc/status", liveRTCHandler.UserGetRTCStatus)  // Get RTC status
-
-	// Playback viewing (Requirements 30.10)
-	userLive.GET("/playbacks", playbackHandler.UserList)        // List playbacks for users
-	userLive.GET("/playbacks/:id", playbackHandler.UserGetByID) // Get playback for viewing (30.10)
-
-	// Watch rewards for users (Requirements 13.3, 13.4)
-	userLive.GET("/rooms/:id/rewards", watchRewardHandler.UserGetActiveRewards)                        // Get active rewards
-	userLive.POST("/rooms/:id/rewards/:rewardId/join", watchRewardHandler.UserJoinReward)              // Join reward (13.3)
-	userLive.POST("/rooms/:id/rewards/:rewardId/duration", watchRewardHandler.UserUpdateWatchDuration) // Update watch duration
-	userLive.POST("/rooms/:id/rewards/:rewardId/claim", watchRewardHandler.UserClaimReward)            // Claim reward (13.3, 13.4)
-	userLive.GET("/rooms/:id/rewards/:rewardId/status", watchRewardHandler.UserGetRewardStatus)        // Get reward status
-
-	// Red packets for users
-	userLive.GET("/rooms/:id/red-packets", redPacketHandler.UserGetActiveRedPackets)             // Get active red packets in room
-	userLive.POST("/rooms/:id/red-packets/:packetId/claim", redPacketHandler.UserClaimRedPacket) // Claim red packet
-
-	// User red packet info (public)
-	user.GET("/red-packets/balance", redPacketHandler.UserGetBalance)   // Get user red packet balance
-	user.GET("/red-packets/records", redPacketHandler.UserGetRecords)   // Get user red packet records
-	user.GET("/red-packets/:id", redPacketHandler.UserGetRedPacketInfo) // Get red packet info
-
-	// Initialize user handlers (with services)
-	userPromoterHandler := handler.NewUserPromoterHandler(userPromoterService)
-	userCouponHandler := handler.NewUserCouponHandler(userCouponService)
-	userCollectionHandler := handler.NewUserCollectionHandler(userCollectionService)
-
-	// Initialize user auth service with shop config service for WeChat login
-	userAuthService := service.NewUserAuthService(db, log, shopConfigService, userJWTSecret)
-	userAuthHandler := handler.NewUserAuthHandler(userAuthService)
-
-	// Auth routes (public)
-	auth := api.Group("/auth")
-	auth.POST("/login", userAuthHandler.Login)        // Phone + code login
-	auth.POST("/wx-login", userAuthHandler.WxLogin)   // WeChat login
-	auth.POST("/send-code", userAuthHandler.SendCode) // Send verification code
-
-	// Bind phone (requires auth)
-	user.POST("/bind-phone", userAuthHandler.BindPhone) // Bind phone number for logged-in user
-
-	// Promoter routes for users
-	promoter := user.Group("/promoter")
-	promoter.GET("/info", userPromoterHandler.GetInfo)                    // Get promoter info
-	promoter.GET("/user-info", userPromoterHandler.GetUserBasicInfo)      // Get user basic info for apply form
-	promoter.POST("/apply", userPromoterHandler.Apply)                    // Apply to become promoter
-	promoter.POST("/invite-code", userPromoterHandler.GenerateInviteCode) // Generate invite code
-	promoter.GET("/commission", userPromoterHandler.GetCommissionList)    // Get commission list
-	promoter.GET("/team", userPromoterHandler.GetTeamList)                // Get team list
-	promoter.POST("/withdraw", userPromoterHandler.ApplyWithdraw)         // Apply withdraw
-	promoter.GET("/withdraws", userPromoterHandler.GetWithdrawRecords)    // Get withdraw records
-
-	// Share tracking routes for users (Requirements 23.3, 23.4)
-	shareService := service.NewShareService(db, log)
-	shareHandler := handler.NewShareHandler(shareService)
-	user.POST("/share/record", shareHandler.RecordShare)              // Record share (23.3)
-	promoter.GET("/share-stats", shareHandler.GetShareStats)          // Get share stats (23.4)
-	promoter.GET("/share-records", shareHandler.ListUserShareRecords) // List share records
-
-	// Coupon routes for users
-	userCoupons := user.Group("/coupons")
-	userCoupons.GET("", userCouponHandler.List)                   // List user coupons
-	userCoupons.GET("/stats", userCouponHandler.GetStats)         // Get coupon stats
-	userCoupons.GET("/center", userCouponHandler.GetCenter)       // Get coupon center (available coupons)
-	userCoupons.GET("/available", userCouponHandler.GetAvailable) // Get available coupons for order
-	userCoupons.POST("/:id/receive", userCouponHandler.Receive)   // Receive coupon
-
-	// Collection routes for users
-	collections := user.Group("/collections")
-	collections.GET("", userCollectionHandler.List)          // List collections
-	collections.POST("", userCollectionHandler.Add)          // Add collection
-	collections.DELETE("/:id", userCollectionHandler.Remove) // Remove collection
-
-	// Feedback routes for users (Requirements 29.2, 29.3, 29.4, 29.5)
-	userFeedbacks := user.Group("/feedbacks")
-	userFeedbacks.POST("", feedbackHandler.UserCreateFeedback) // Submit feedback (29.2)
-	userFeedbacks.GET("", feedbackHandler.UserListFeedbacks)   // List user's feedbacks (29.4)
-	userFeedbacks.GET("/:id", feedbackHandler.UserGetFeedback) // Get feedback detail (29.5)
+	registerOperatorManagementRoutes(operator, db, log, operatorHandler, operatorPermissionService)
+	registerPaymentAndComplaintRoutes(operator, rooms, db, log, cfg, wsHub, paymentService, paymentHandler, shopConfigService)
+
+	registerOperatorContentRoutes(operator, db, log, diyConfigHandler)
+
+	registerUserAppRoutes(
+		e,
+		api,
+		db,
+		log,
+		jwtConfigService,
+		userJWTSecret,
+		shopConfigService,
+		productHandler,
+		categoryHandler,
+		brandHandler,
+		freightHandler,
+		orderHandler,
+		paymentHandler,
+		refundHandler,
+		afterSaleHandler,
+		roomProductHandler,
+		commentHandler,
+		liveRoomHandler,
+		liveRTCHandler,
+		watchRewardHandler,
+		playbackHandler,
+		wsHub,
+	)
 
 	// ==================== 新增功能路由 ====================
-	// 需要 GORM 支持的新功能
-	gormDB := db.GetGormDB()
-	if gormDB != nil {
-		// 库存管理路由
-		stockHandler := handler.NewStockHandler(gormDB)
-		stock := operator.Group("/stock")
-		stock.POST("/lock", stockHandler.LockStock)                 // 锁定库存
-		stock.POST("/:order_id/confirm", stockHandler.ConfirmStock) // 确认库存扣减
-		stock.POST("/release", stockHandler.ReleaseStock)           // 释放库存
-
-		// 直播间商品管理路由（增强版，含正在讲解功能）
-		liveRoomProductHandler := handler.NewLiveRoomProductHandler(gormDB)
-		roomProductsV2 := operator.Group("/rooms-v2")
-		roomProductsV2.GET("/:room_id/products", liveRoomProductHandler.GetProducts)                          // 获取直播间商品列表
-		roomProductsV2.POST("/:room_id/products", liveRoomProductHandler.AddProduct)                          // 添加商品到直播间
-		roomProductsV2.DELETE("/:room_id/products/:product_id", liveRoomProductHandler.RemoveProduct)         // 移除商品
-		roomProductsV2.POST("/:room_id/products/:product_id/explain", liveRoomProductHandler.StartExplaining) // 开始讲解
-		roomProductsV2.DELETE("/:room_id/explain", liveRoomProductHandler.StopExplaining)                     // 停止讲解
-		roomProductsV2.GET("/:room_id/explaining", liveRoomProductHandler.GetCurrentExplaining)               // 获取正在讲解的商品
-		roomProductsV2.GET("/:room_id/explain-logs", liveRoomProductHandler.GetExplainLogs)                   // 获取讲解记录（回放用）
-		roomProductsV2.POST("/:room_id/products/:product_id/click", liveRoomProductHandler.RecordClick)       // 记录商品点击
-
-		// 秒杀活动路由
-		seckillHandler := handler.NewSeckillHandler(gormDB)
-		seckill := operator.Group("/seckill")
-		seckill.GET("/activities", seckillHandler.GetActivities)                   // 获取秒杀活动列表
-		seckill.POST("/activities", seckillHandler.CreateActivity)                 // 创建秒杀活动
-		seckill.GET("/activities/:id", seckillHandler.GetActivityDetail)           // 获取活动详情
-		seckill.PUT("/activities/:id/status", seckillHandler.UpdateActivityStatus) // 更新活动状态
-		seckill.POST("/activities/:id/products", seckillHandler.AddProduct)        // 添加秒杀商品
-
-		// 秒杀活动路由（兼容前端 /seckills 路径）
-		operator.GET("/seckills", seckillHandler.GetActivities)
-		operator.POST("/seckills", seckillHandler.CreateActivity)
-		operator.GET("/seckills/:id", seckillHandler.GetActivityDetail)
-		operator.PUT("/seckills/:id/status", seckillHandler.UpdateActivityStatus)
-
-		// 拼团活动路由
-		grouponHandler := handler.NewGrouponHandler(gormDB)
-		groupon := operator.Group("/groupon")
-		groupon.GET("/activities", grouponHandler.GetActivities)           // 获取拼团活动列表
-		groupon.POST("/activities", grouponHandler.CreateActivity)         // 创建拼团活动
-		groupon.GET("/activities/:id", grouponHandler.GetActivityDetail)   // 获取活动详情
-		groupon.POST("/activities/:id/groups", grouponHandler.CreateGroup) // 发起拼团
-		groupon.POST("/groups/:group_id/join", grouponHandler.JoinGroup)   // 加入拼团
-		groupon.GET("/groups/:group_id", grouponHandler.GetGroupDetail)    // 获取拼团详情
-
-		// 拼团活动路由（兼容前端 /combinations 路径）
-		operator.GET("/combinations", grouponHandler.GetActivities)
-		operator.POST("/combinations", grouponHandler.CreateActivity)
-		operator.GET("/combinations/:id", grouponHandler.GetActivityDetail)
-		operator.PUT("/combinations/:id/status", grouponHandler.UpdateActivityStatus)
-		operator.GET("/combinations/:id/groups", grouponHandler.GetGroupsByActivity)
-
-		// 促销活动路由已由 PromotionHandler 提供（见文件末尾）
-
-		// 用户端秒杀路由
-		userSeckill := user.Group("/seckill")
-		userSeckill.GET("/activities", seckillHandler.GetActivities)         // 获取秒杀活动列表
-		userSeckill.GET("/activities/:id", seckillHandler.GetActivityDetail) // 获取活动详情
-
-		// 用户端拼团路由
-		userGroupon := user.Group("/groupon")
-		userGroupon.GET("/activities", grouponHandler.GetActivities)           // 获取拼团活动列表
-		userGroupon.GET("/activities/:id", grouponHandler.GetActivityDetail)   // 获取活动详情
-		userGroupon.POST("/activities/:id/groups", grouponHandler.CreateGroup) // 发起拼团
-		userGroupon.POST("/groups/:group_id/join", grouponHandler.JoinGroup)   // 加入拼团
-		userGroupon.GET("/groups/:group_id", grouponHandler.GetGroupDetail)    // 获取拼团详情
-	}
+	userGorm := api.Group("/user")
+	userGorm.Use(middleware.DynamicUserAuthMiddleware(jwtConfigService, userJWTSecret))
+	registerGormFeatureRoutes(operator, userGorm, db.GetGormDB())
 
 	// ==================== 积分体系 ====================
-	pointsService := service.NewPointsService(db, log)
-	pointsHandler := handler.NewPointsHandler(pointsService)
-	points := operator.Group("/points")
-	points.GET("/settings", pointsHandler.GetSettings)          // 获取积分配置
-	points.PUT("/settings", pointsHandler.UpdateSettings)       // 更新积分配置
-	points.GET("/transactions", pointsHandler.ListTransactions) // 查询资产流水
-	points.POST("/adjust", pointsHandler.AdminAdjust)           // 后台手动调整
-	points.GET("/user/:id/assets", pointsHandler.GetUserAssets) // 获取用户积分余额
-
-	// ==================== 交易设置 ====================
-	tradeSettingsService := service.NewTradeSettingsService(db, log)
-	tradeSettingsHandler := handler.NewTradeSettingsHandler(tradeSettingsService)
-	trade := operator.Group("/trade")
-	trade.GET("/settings", tradeSettingsHandler.Get)    // 获取交易设置
-	trade.PUT("/settings", tradeSettingsHandler.Update) // 更新交易设置
-
-	// ==================== 短信多通道 ====================
-	smsConfigService := service.NewSMSConfigService(db, log)
-	smsConfigHandler := handler.NewSMSConfigHandler(smsConfigService)
-	sms := operator.Group("/sms")
-	sms.GET("/configs", smsConfigHandler.List)          // 获取短信配置列表
-	sms.POST("/configs", smsConfigHandler.Create)       // 创建短信配置
-	sms.PUT("/configs/:id", smsConfigHandler.Update)    // 更新短信配置
-	sms.DELETE("/configs/:id", smsConfigHandler.Delete) // 删除短信配置
-
-	// ==================== 签到有礼 ====================
-	signInService := service.NewSignInService(db, log)
-	signInHandler := handler.NewSignInHandler(signInService)
-	signIn := operator.Group("/sign-in")
-	signIn.GET("/config", signInHandler.GetConfig)      // 获取签到配置
-	signIn.PUT("/config", signInHandler.UpdateConfig)    // 更新签到配置
-	signIn.GET("/records", signInHandler.ListRecords)    // 签到记录列表
-
-	// ==================== 积分商城 ====================
-	pointsMallService := service.NewPointsMallService(db, log)
-	pointsMallHandler := handler.NewPointsMallHandler(pointsMallService)
-	mall := operator.Group("/points-mall")
-	mall.GET("/goods", pointsMallHandler.ListGoods)              // 积分商品列表
-	mall.POST("/goods", pointsMallHandler.CreateGoods)           // 创建积分商品
-	mall.PUT("/goods/:id", pointsMallHandler.UpdateGoods)        // 更新积分商品
-	mall.DELETE("/goods/:id", pointsMallHandler.DeleteGoods)     // 删除积分商品
-	mall.GET("/exchange-records", pointsMallHandler.ListExchangeRecords) // 兑换记录
-
-	// ==================== 任务中心 ====================
-	taskCenterService := service.NewTaskCenterService(db, log)
-	taskCenterHandler := handler.NewTaskCenterHandler(taskCenterService)
-	task := operator.Group("/task-center")
-	task.GET("/configs", taskCenterHandler.ListConfigs)       // 任务配置列表
-	task.POST("/configs", taskCenterHandler.CreateConfig)     // 创建任务
-	task.PUT("/configs/:id", taskCenterHandler.UpdateConfig)  // 更新任务
-	task.DELETE("/configs/:id", taskCenterHandler.DeleteConfig) // 删除任务
-	task.GET("/records", taskCenterHandler.ListRecords)        // 完成记录
-
-	// ==================== 门店O2O ====================
-	storeService := service.NewStoreService(db, log)
-	storeHandler := handler.NewStoreHandler(storeService)
-	store := operator.Group("/store")
-	store.GET("/list", storeHandler.ListStores)          // 门店列表
-	store.POST("", storeHandler.CreateStore)             // 创建门店
-	store.PUT("/:id", storeHandler.UpdateStore)          // 更新门店
-	store.DELETE("/:id", storeHandler.DeleteStore)       // 删除门店
-	store.GET("/clerks", storeHandler.ListClerks)        // 店员列表
-	store.POST("/clerks", storeHandler.CreateClerk)      // 创建店员
-	store.DELETE("/clerks/:id", storeHandler.DeleteClerk) // 删除店员
-	store.GET("/verifications", storeHandler.ListVerifications) // 核销记录
+	registerOperatorSettingsRoutes(operator, db, log)
 
 	// ==================== 第四批次：增值功能 ====================
-	// 砍价活动
-	bargainSvc := service.NewBargainService(db, log)
-	bargainH := handler.NewBargainHandler(bargainSvc)
-	bargain := operator.Group("/bargain")
-	bargain.GET("/list", bargainH.List)
-	bargain.POST("", bargainH.Create)
-	bargain.PUT("/:id", bargainH.Update)
-	bargain.DELETE("/:id", bargainH.Delete)
-
-	// 预售活动
-	presaleSvc := service.NewPresaleService(db, log)
-	presaleH := handler.NewPresaleHandler(presaleSvc)
-	presale := operator.Group("/presale")
-	presale.GET("/list", presaleH.List)
-	presale.POST("", presaleH.Create)
-	presale.PUT("/:id", presaleH.Update)
-	presale.DELETE("/:id", presaleH.Delete)
-
-	// 抽奖活动
-	lotterySvc := service.NewLotteryService(db, log)
-	lotteryH := handler.NewLotteryHandler(lotterySvc)
-	lottery := operator.Group("/lottery")
-	lottery.GET("/list", lotteryH.List)
-	lottery.POST("", lotteryH.Create)
-	lottery.PUT("/:id", lotteryH.Update)
-	lottery.DELETE("/:id", lotteryH.Delete)
-
-	// 电子面单
-	waybillSvc := service.NewWaybillService(db, log)
-	waybillH := handler.NewWaybillHandler(waybillSvc)
-	waybill := operator.Group("/waybill")
-	waybill.GET("/list", waybillH.List)
-	waybill.POST("", waybillH.Save)
-	waybill.DELETE("/:id", waybillH.Delete)
-
-	// 万能表单
-	formSvc := service.NewFormService(db, log)
-	formH := handler.NewFormHandler(formSvc)
-	formGroup := operator.Group("/form")
-	formGroup.GET("/templates", formH.ListTemplates)
-	formGroup.POST("/templates", formH.CreateTemplate)
-	formGroup.PUT("/templates/:id", formH.UpdateTemplate)
-	formGroup.DELETE("/templates/:id", formH.DeleteTemplate)
-	formGroup.GET("/templates/:id/submissions", formH.ListSubmissions)
-
-	// 操作日志
-	opLogService := service.NewOperationLogService(db, log)
-	opLogHandler := handler.NewOperationLogHandler(opLogService)
-	operator.GET("/operation-logs", opLogHandler.List)
-	operator.GET("/operation-logs/modules", opLogHandler.GetModules)
-
-	// 数据导出
-	exportService := service.NewExportService(db, log)
-	exportHandler := handler.NewExportHandler(exportService)
-	operator.POST("/export/orders", exportHandler.ExportOrders)
-	operator.POST("/export/users", exportHandler.ExportUsers)
-	operator.POST("/export/products", exportHandler.ExportProducts)
-	operator.POST("/export/commissions", exportHandler.ExportCommissions)
-
-	// 满减满折促销
-	promotionService := service.NewPromotionService(db, log)
-	promotionHandler := handler.NewPromotionHandler(promotionService)
-	promoGroup := operator.Group("/promotions")
-	promoGroup.GET("/list", promotionHandler.List)
-	promoGroup.GET("/:id", promotionHandler.GetByID)
-	promoGroup.POST("", promotionHandler.Create)
-	promoGroup.PUT("/:id", promotionHandler.Update)
-	promoGroup.PUT("/:id/status", promotionHandler.UpdateStatus)
-	promoGroup.DELETE("/:id", promotionHandler.Delete)
-
-	// 附件管理
-	attachmentService := service.NewAttachmentService(db, log)
-	attachmentHandler := handler.NewAttachmentHandler(attachmentService)
-	operator.GET("/attachment-categories", attachmentHandler.ListCategories)
-	operator.POST("/attachment-categories", attachmentHandler.CreateCategory)
-	operator.DELETE("/attachment-categories/:id", attachmentHandler.DeleteCategory)
-	operator.GET("/attachments", attachmentHandler.ListAttachments)
-	operator.POST("/attachments", attachmentHandler.CreateAttachment)
-	operator.DELETE("/attachments/:id", attachmentHandler.DeleteAttachment)
-	operator.PUT("/attachments/:id/move", attachmentHandler.MoveAttachment)
-
-	// 新人专享
-	newcomerService := service.NewNewcomerService(db, log)
-	newcomerHandler := handler.NewNewcomerHandler(newcomerService)
-	operator.GET("/newcomer-benefits", newcomerHandler.List)
-	operator.POST("/newcomer-benefits", newcomerHandler.Create)
-	operator.PUT("/newcomer-benefits/:id", newcomerHandler.Update)
-	operator.PUT("/newcomer-benefits/:id/status", newcomerHandler.UpdateStatus)
-	operator.DELETE("/newcomer-benefits/:id", newcomerHandler.Delete)
-
-	// Setup CRMEB-compatible routes for CRMEB mini-program
-	SetupCRMEBRoutes(e, db, log, cfg)
+	registerOperatorValueAddRoutes(e, operator, db, log, cfg)
 }

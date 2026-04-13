@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"time"
 
+	"live-commerce-tenant/pkg/database"
+	"live-commerce-tenant/pkg/middleware"
+
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
@@ -22,18 +25,18 @@ func NewStockService(db *gorm.DB) *StockService {
 
 // StockLock 库存锁定记录
 type StockLock struct {
-	ID         string     `gorm:"primaryKey" json:"id"`
-	ProductID  string     `json:"product_id"`
-	SkuID      string     `json:"sku_id"`
-	OrderID    string     `json:"order_id"`
-	MemberID   string     `json:"member_id"`
-	Quantity   int        `json:"quantity"`
-	Status     string     `json:"status"` // locked, confirmed, released, expired
-	LockReason string     `json:"lock_reason"`
-	ExpireAt   time.Time  `json:"expire_at"`
+	ID          string     `gorm:"primaryKey" json:"id"`
+	ProductID   string     `json:"product_id"`
+	SkuID       string     `json:"sku_id"`
+	OrderID     string     `json:"order_id"`
+	MemberID    string     `json:"member_id"`
+	Quantity    int        `json:"quantity"`
+	Status      string     `json:"status"` // locked, confirmed, released, expired
+	LockReason  string     `json:"lock_reason"`
+	ExpireAt    time.Time  `json:"expire_at"`
 	ConfirmedAt *time.Time `json:"confirmed_at"`
 	ReleasedAt  *time.Time `json:"released_at"`
-	CreatedAt  time.Time  `json:"created_at"`
+	CreatedAt   time.Time  `json:"created_at"`
 }
 
 func (StockLock) TableName() string {
@@ -59,10 +62,58 @@ func (StockLog) TableName() string {
 	return "stock_logs"
 }
 
+type stockTableNames struct {
+	products    string
+	productSKUs string
+	stockLocks  string
+	stockLogs   string
+}
+
+func (s *StockService) tableNames(ctx context.Context) (stockTableNames, error) {
+	tenantID := middleware.GetTenantIDFromContext(ctx)
+	if tenantID == "" {
+		return stockTableNames{
+			products:    "products",
+			productSKUs: "product_skus",
+			stockLocks:  (StockLock{}).TableName(),
+			stockLogs:   (StockLog{}).TableName(),
+		}, nil
+	}
+
+	products, err := database.TenantGormTableName(tenantID, "products")
+	if err != nil {
+		return stockTableNames{}, err
+	}
+	productSKUs, err := database.TenantGormTableName(tenantID, "product_skus")
+	if err != nil {
+		return stockTableNames{}, err
+	}
+	stockLocks, err := database.TenantGormTableName(tenantID, (StockLock{}).TableName())
+	if err != nil {
+		return stockTableNames{}, err
+	}
+	stockLogs, err := database.TenantGormTableName(tenantID, (StockLog{}).TableName())
+	if err != nil {
+		return stockTableNames{}, err
+	}
+
+	return stockTableNames{
+		products:    products,
+		productSKUs: productSKUs,
+		stockLocks:  stockLocks,
+		stockLogs:   stockLogs,
+	}, nil
+}
+
 // LockStock 锁定库存（下单时调用）
 func (s *StockService) LockStock(ctx context.Context, productID, skuID, memberID, orderID string, quantity int, expireMinutes int) error {
 	if expireMinutes <= 0 {
 		expireMinutes = 15 // 默认15分钟
+	}
+
+	tables, err := s.tableNames(ctx)
+	if err != nil {
+		return err
 	}
 
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -75,7 +126,7 @@ func (s *StockService) LockStock(ctx context.Context, productID, skuID, memberID
 				Stock       int `gorm:"column:stock"`
 				LockedStock int `gorm:"column:locked_stock"`
 			}
-			if err := tx.Table("product_skus").Where("id = ?", skuID).First(&sku).Error; err != nil {
+			if err := tx.Table(tables.productSKUs).Where("id = ?", skuID).First(&sku).Error; err != nil {
 				return fmt.Errorf("SKU not found: %w", err)
 			}
 			availableStock = sku.Stock - sku.LockedStock
@@ -85,7 +136,7 @@ func (s *StockService) LockStock(ctx context.Context, productID, skuID, memberID
 				Stock       int `gorm:"column:stock"`
 				LockedStock int `gorm:"column:locked_stock"`
 			}
-			if err := tx.Table("products").Where("id = ?", productID).First(&product).Error; err != nil {
+			if err := tx.Table(tables.products).Where("id = ?", productID).First(&product).Error; err != nil {
 				return fmt.Errorf("product not found: %w", err)
 			}
 			availableStock = product.Stock - product.LockedStock
@@ -110,19 +161,19 @@ func (s *StockService) LockStock(ctx context.Context, productID, skuID, memberID
 			ExpireAt:   time.Now().Add(time.Duration(expireMinutes) * time.Minute),
 			CreatedAt:  time.Now(),
 		}
-		if err := tx.Create(lock).Error; err != nil {
+		if err := tx.Table(tables.stockLocks).Create(lock).Error; err != nil {
 			return fmt.Errorf("failed to create stock lock: %w", err)
 		}
 
 		// 4. 更新锁定库存数量
 		newLockedStock := lockedStock + quantity
 		if skuID != "" {
-			if err := tx.Table("product_skus").Where("id = ?", skuID).
+			if err := tx.Table(tables.productSKUs).Where("id = ?", skuID).
 				Update("locked_stock", newLockedStock).Error; err != nil {
 				return fmt.Errorf("failed to update sku locked stock: %w", err)
 			}
 		} else {
-			if err := tx.Table("products").Where("id = ?", productID).
+			if err := tx.Table(tables.products).Where("id = ?", productID).
 				Update("locked_stock", newLockedStock).Error; err != nil {
 				return fmt.Errorf("failed to update product locked stock: %w", err)
 			}
@@ -141,7 +192,7 @@ func (s *StockService) LockStock(ctx context.Context, productID, skuID, memberID
 			Remark:         "订单锁定库存",
 			CreatedAt:      time.Now(),
 		}
-		if err := tx.Create(log).Error; err != nil {
+		if err := tx.Table(tables.stockLogs).Create(log).Error; err != nil {
 			return fmt.Errorf("failed to create stock log: %w", err)
 		}
 
@@ -151,10 +202,15 @@ func (s *StockService) LockStock(ctx context.Context, productID, skuID, memberID
 
 // ConfirmStock 确认扣减库存（支付成功后调用）
 func (s *StockService) ConfirmStock(ctx context.Context, orderID string) error {
+	tables, err := s.tableNames(ctx)
+	if err != nil {
+		return err
+	}
+
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// 1. 查询锁定记录
 		var locks []StockLock
-		if err := tx.Where("order_id = ? AND status = ?", orderID, "locked").Find(&locks).Error; err != nil {
+		if err := tx.Table(tables.stockLocks).Where("order_id = ? AND status = ?", orderID, "locked").Find(&locks).Error; err != nil {
 			return fmt.Errorf("failed to find stock locks: %w", err)
 		}
 
@@ -165,7 +221,7 @@ func (s *StockService) ConfirmStock(ctx context.Context, orderID string) error {
 		now := time.Now()
 		for _, lock := range locks {
 			// 2. 更新锁定记录状态
-			if err := tx.Model(&StockLock{}).Where("id = ?", lock.ID).
+			if err := tx.Table(tables.stockLocks).Where("id = ?", lock.ID).
 				Updates(map[string]interface{}{
 					"status":       "confirmed",
 					"confirmed_at": now,
@@ -175,7 +231,7 @@ func (s *StockService) ConfirmStock(ctx context.Context, orderID string) error {
 
 			// 3. 扣减实际库存和锁定库存
 			if lock.SkuID != "" {
-				if err := tx.Table("product_skus").Where("id = ?", lock.SkuID).
+				if err := tx.Table(tables.productSKUs).Where("id = ?", lock.SkuID).
 					Updates(map[string]interface{}{
 						"stock":        gorm.Expr("stock - ?", lock.Quantity),
 						"locked_stock": gorm.Expr("locked_stock - ?", lock.Quantity),
@@ -183,7 +239,7 @@ func (s *StockService) ConfirmStock(ctx context.Context, orderID string) error {
 					return fmt.Errorf("failed to deduct sku stock: %w", err)
 				}
 			} else {
-				if err := tx.Table("products").Where("id = ?", lock.ProductID).
+				if err := tx.Table(tables.products).Where("id = ?", lock.ProductID).
 					Updates(map[string]interface{}{
 						"stock":        gorm.Expr("stock - ?", lock.Quantity),
 						"locked_stock": gorm.Expr("locked_stock - ?", lock.Quantity),
@@ -193,7 +249,7 @@ func (s *StockService) ConfirmStock(ctx context.Context, orderID string) error {
 			}
 
 			// 4. 更新销量
-			if err := tx.Table("products").Where("id = ?", lock.ProductID).
+			if err := tx.Table(tables.products).Where("id = ?", lock.ProductID).
 				Update("sales", gorm.Expr("sales + ?", lock.Quantity)).Error; err != nil {
 				return fmt.Errorf("failed to update sales: %w", err)
 			}
@@ -209,7 +265,7 @@ func (s *StockService) ConfirmStock(ctx context.Context, orderID string) error {
 				Remark:         "订单支付成功，扣减库存",
 				CreatedAt:      now,
 			}
-			if err := tx.Create(log).Error; err != nil {
+			if err := tx.Table(tables.stockLogs).Create(log).Error; err != nil {
 				return fmt.Errorf("failed to create stock log: %w", err)
 			}
 		}
@@ -220,10 +276,15 @@ func (s *StockService) ConfirmStock(ctx context.Context, orderID string) error {
 
 // ReleaseStock 释放库存（超时/取消/退款时调用）
 func (s *StockService) ReleaseStock(ctx context.Context, orderID, reason string) error {
+	tables, err := s.tableNames(ctx)
+	if err != nil {
+		return err
+	}
+
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// 1. 查询锁定记录
 		var locks []StockLock
-		if err := tx.Where("order_id = ? AND status = ?", orderID, "locked").Find(&locks).Error; err != nil {
+		if err := tx.Table(tables.stockLocks).Where("order_id = ? AND status = ?", orderID, "locked").Find(&locks).Error; err != nil {
 			return fmt.Errorf("failed to find stock locks: %w", err)
 		}
 
@@ -238,7 +299,7 @@ func (s *StockService) ReleaseStock(ctx context.Context, orderID, reason string)
 			if reason == "timeout" {
 				status = "expired"
 			}
-			if err := tx.Model(&StockLock{}).Where("id = ?", lock.ID).
+			if err := tx.Table(tables.stockLocks).Where("id = ?", lock.ID).
 				Updates(map[string]interface{}{
 					"status":      status,
 					"released_at": now,
@@ -248,12 +309,12 @@ func (s *StockService) ReleaseStock(ctx context.Context, orderID, reason string)
 
 			// 3. 释放锁定库存
 			if lock.SkuID != "" {
-				if err := tx.Table("product_skus").Where("id = ?", lock.SkuID).
+				if err := tx.Table(tables.productSKUs).Where("id = ?", lock.SkuID).
 					Update("locked_stock", gorm.Expr("locked_stock - ?", lock.Quantity)).Error; err != nil {
 					return fmt.Errorf("failed to release sku locked stock: %w", err)
 				}
 			} else {
-				if err := tx.Table("products").Where("id = ?", lock.ProductID).
+				if err := tx.Table(tables.products).Where("id = ?", lock.ProductID).
 					Update("locked_stock", gorm.Expr("locked_stock - ?", lock.Quantity)).Error; err != nil {
 					return fmt.Errorf("failed to release product locked stock: %w", err)
 				}
@@ -270,7 +331,7 @@ func (s *StockService) ReleaseStock(ctx context.Context, orderID, reason string)
 				Remark:         fmt.Sprintf("库存释放，原因：%s", reason),
 				CreatedAt:      now,
 			}
-			if err := tx.Create(log).Error; err != nil {
+			if err := tx.Table(tables.stockLogs).Create(log).Error; err != nil {
 				return fmt.Errorf("failed to create stock log: %w", err)
 			}
 		}
@@ -282,11 +343,15 @@ func (s *StockService) ReleaseStock(ctx context.Context, orderID, reason string)
 // ReleaseExpiredLocks 释放过期的库存锁定（定时任务调用）
 func (s *StockService) ReleaseExpiredLocks(ctx context.Context) (int, error) {
 	var count int64
+	tables, err := s.tableNames(ctx)
+	if err != nil {
+		return 0, err
+	}
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// 查询过期的锁定记录
 		var locks []StockLock
-		if err := tx.Where("status = ? AND expire_at < ?", "locked", time.Now()).Find(&locks).Error; err != nil {
+		if err := tx.Table(tables.stockLocks).Where("status = ? AND expire_at < ?", "locked", time.Now()).Find(&locks).Error; err != nil {
 			return err
 		}
 

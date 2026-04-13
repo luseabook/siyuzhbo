@@ -12,14 +12,16 @@ import (
 	"live-commerce-tenant/internal/tenant/repository"
 	"live-commerce-tenant/pkg/database"
 	"live-commerce-tenant/pkg/logger"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // RedPacketService handles red packet business logic
 type RedPacketService struct {
-	db     *database.PostgresPool
-	repo   *repository.RedPacketRepository
-	log    *logger.Logger
-	wxPay  *WxPayService // 微信支付服务
+	db    *database.PostgresPool
+	repo  *repository.RedPacketRepository
+	log   *logger.Logger
+	wxPay *WxPayService // 微信支付服务
 }
 
 // NewRedPacketService creates a new red packet service
@@ -147,7 +149,12 @@ func (s *RedPacketService) Claim(ctx context.Context, tenantID, packetID, member
 	}
 
 	// Create claim record
-	claim, err := s.repo.Claim(ctx, tenantID, packetID, memberID, amount)
+	var claim *models.RedPacketClaim
+	err = s.db.Transaction(ctx, func(tx pgx.Tx) error {
+		var claimErr error
+		claim, claimErr = s.repo.ClaimWithTx(ctx, tx, tenantID, packetID, memberID, amount)
+		return claimErr
+	})
 	if err != nil {
 		return nil, err
 	}

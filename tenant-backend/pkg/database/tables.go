@@ -242,11 +242,18 @@ func getTenantTables(schema string) []string {
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS %s.room_products (
 			id VARCHAR(36) PRIMARY KEY,
 			room_id VARCHAR(36) NOT NULL,
-			product_id VARCHAR(36) NOT NULL,
+			product_id VARCHAR(36),
+			product_type VARCHAR(20) DEFAULT 'internal',
+			external_url VARCHAR(1000),
+			external_title VARCHAR(255),
+			external_image VARCHAR(500),
+			external_price VARCHAR(64),
 			sort INT DEFAULT 0,
 			is_online BOOLEAN DEFAULT TRUE,
 			is_explaining BOOLEAN DEFAULT FALSE,
 			sales_count INT DEFAULT 0,
+			in_cart BOOLEAN DEFAULT FALSE,
+			is_sold_out BOOLEAN DEFAULT FALSE,
 			created_at TIMESTAMP DEFAULT NOW()
 		)`, schema),
 

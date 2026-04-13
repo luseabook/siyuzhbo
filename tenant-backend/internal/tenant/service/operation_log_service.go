@@ -61,6 +61,10 @@ func NewOperationLogService(db *database.PostgresPool, log *logger.Logger) *Oper
 	return &OperationLogService{db: db, log: log}
 }
 
+func operationLogTableName(tenantID string) (string, error) {
+	return database.TenantGormTableName(tenantID, (OperationLog{}).TableName())
+}
+
 // Log records an operation log entry (async-safe, does not return error to caller)
 func (s *OperationLogService) Log(ctx context.Context, tenantID string, entry *OperationLog) {
 	go func() {
@@ -77,8 +81,11 @@ func (s *OperationLogService) Log(ctx context.Context, tenantID string, entry *O
 
 // logSync synchronously writes the log entry
 func (s *OperationLogService) logSync(tenantID string, entry *OperationLog) error {
-	schema := database.GetSchemaName(tenantID)
 	db := s.db.GetGormDB()
+	logTable, err := operationLogTableName(tenantID)
+	if err != nil {
+		return err
+	}
 
 	detailJSON := "{}"
 	if entry.Detail != nil {
@@ -87,9 +94,9 @@ func (s *OperationLogService) logSync(tenantID string, entry *OperationLog) erro
 		}
 	}
 
-	sql := fmt.Sprintf(`INSERT INTO %s.admin_operation_logs 
+	sql := fmt.Sprintf(`INSERT INTO %s 
 		(operator_id, operator_name, action, module, target_id, target_type, summary, detail, ip, user_agent) 
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, schema)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, logTable)
 
 	return db.Exec(sql,
 		entry.OperatorID, entry.OperatorName, entry.Action, entry.Module,
@@ -100,8 +107,11 @@ func (s *OperationLogService) logSync(tenantID string, entry *OperationLog) erro
 
 // List retrieves operation logs with pagination and filtering
 func (s *OperationLogService) List(ctx context.Context, tenantID string, filter *OperationLogFilter) (*OperationLogListResult, error) {
-	schema := database.GetSchemaName(tenantID)
-	db := s.db.GetGormDB().Table(fmt.Sprintf("%s.admin_operation_logs", schema))
+	logTable, err := operationLogTableName(tenantID)
+	if err != nil {
+		return nil, err
+	}
+	db := s.db.GetGormDB().Table(logTable)
 
 	if filter.Module != "" {
 		db = db.Where("module = ?", filter.Module)
@@ -134,7 +144,7 @@ func (s *OperationLogService) List(ctx context.Context, tenantID string, filter 
 
 	var logs []OperationLog
 	offset := (filter.Page - 1) * filter.PerPage
-	err := db.Order("created_at DESC").Offset(offset).Limit(filter.PerPage).Find(&logs).Error
+	err = db.Order("created_at DESC").Offset(offset).Limit(filter.PerPage).Find(&logs).Error
 	if err != nil {
 		return nil, err
 	}

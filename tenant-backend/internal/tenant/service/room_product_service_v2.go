@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"time"
 
+	"live-commerce-tenant/pkg/database"
+	"live-commerce-tenant/pkg/middleware"
+
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
@@ -86,8 +89,63 @@ func (LiveRoom) TableName() string {
 	return "live_rooms"
 }
 
+type roomProductTableNames struct {
+	roomProducts       string
+	productExplainLogs string
+	roomRealtimeStats  string
+	liveRooms          string
+	products           string
+}
+
+func (s *RoomProductServiceV2) tableNames(ctx context.Context) (roomProductTableNames, error) {
+	tenantID := middleware.GetTenantIDFromContext(ctx)
+	if tenantID == "" {
+		return roomProductTableNames{
+			roomProducts:       (RoomProduct{}).TableName(),
+			productExplainLogs: (ProductExplainLog{}).TableName(),
+			roomRealtimeStats:  (RoomRealtimeStats{}).TableName(),
+			liveRooms:          (LiveRoom{}).TableName(),
+			products:           "products",
+		}, nil
+	}
+
+	roomProducts, err := database.TenantGormTableName(tenantID, (RoomProduct{}).TableName())
+	if err != nil {
+		return roomProductTableNames{}, err
+	}
+	productExplainLogs, err := database.TenantGormTableName(tenantID, (ProductExplainLog{}).TableName())
+	if err != nil {
+		return roomProductTableNames{}, err
+	}
+	roomRealtimeStats, err := database.TenantGormTableName(tenantID, (RoomRealtimeStats{}).TableName())
+	if err != nil {
+		return roomProductTableNames{}, err
+	}
+	liveRooms, err := database.TenantGormTableName(tenantID, (LiveRoom{}).TableName())
+	if err != nil {
+		return roomProductTableNames{}, err
+	}
+	products, err := database.TenantGormTableName(tenantID, "products")
+	if err != nil {
+		return roomProductTableNames{}, err
+	}
+
+	return roomProductTableNames{
+		roomProducts:       roomProducts,
+		productExplainLogs: productExplainLogs,
+		roomRealtimeStats:  roomRealtimeStats,
+		liveRooms:          liveRooms,
+		products:           products,
+	}, nil
+}
+
 // AddProductToRoom 添加商品到直播间
 func (s *RoomProductServiceV2) AddProductToRoom(ctx context.Context, roomID, productID string, sortOrder int, isFeatured bool) error {
+	tables, err := s.tableNames(ctx)
+	if err != nil {
+		return err
+	}
+
 	rp := &RoomProduct{
 		ID:         uuid.New().String(),
 		RoomID:     roomID,
@@ -97,30 +155,41 @@ func (s *RoomProductServiceV2) AddProductToRoom(ctx context.Context, roomID, pro
 		CreatedAt:  time.Now(),
 	}
 
-	return s.db.WithContext(ctx).Create(rp).Error
+	return s.db.WithContext(ctx).Table(tables.roomProducts).Create(rp).Error
 }
 
 // RemoveProductFromRoom 从直播间移除商品
 func (s *RoomProductServiceV2) RemoveProductFromRoom(ctx context.Context, roomID, productID string) error {
+	tables, err := s.tableNames(ctx)
+	if err != nil {
+		return err
+	}
+
 	return s.db.WithContext(ctx).
+		Table(tables.roomProducts).
 		Where("room_id = ? AND product_id = ?", roomID, productID).
 		Delete(&RoomProduct{}).Error
 }
 
 // GetRoomProducts 获取直播间商品列表
 func (s *RoomProductServiceV2) GetRoomProducts(ctx context.Context, roomID string) ([]map[string]interface{}, error) {
+	tables, err := s.tableNames(ctx)
+	if err != nil {
+		return nil, err
+	}
+
 	var results []map[string]interface{}
 
-	err := s.db.WithContext(ctx).
-		Table("room_products rp").
+	err = s.db.WithContext(ctx).
+		Table(fmt.Sprintf("%s rp", tables.roomProducts)).
 		Select(`
 			rp.id, rp.room_id, rp.product_id, rp.sort_order, rp.is_featured,
 			rp.explain_count, rp.click_count, rp.order_count,
 			p.name as product_name, p.price, p.main_image, p.stock,
 			CASE WHEN lr.current_product_id = rp.product_id THEN true ELSE false END as is_explaining
 		`).
-		Joins("LEFT JOIN products p ON p.id = rp.product_id").
-		Joins("LEFT JOIN live_rooms lr ON lr.id = rp.room_id").
+		Joins(fmt.Sprintf("LEFT JOIN %s p ON p.id = rp.product_id", tables.products)).
+		Joins(fmt.Sprintf("LEFT JOIN %s lr ON lr.id = rp.room_id", tables.liveRooms)).
 		Where("rp.room_id = ?", roomID).
 		Order("rp.sort_order ASC").
 		Scan(&results).Error
@@ -130,10 +199,15 @@ func (s *RoomProductServiceV2) GetRoomProducts(ctx context.Context, roomID strin
 
 // StartExplaining 开始讲解商品
 func (s *RoomProductServiceV2) StartExplaining(ctx context.Context, roomID, productID string) error {
+	tables, err := s.tableNames(ctx)
+	if err != nil {
+		return err
+	}
+
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// 1. 检查商品是否在直播间中
 		var count int64
-		if err := tx.Model(&RoomProduct{}).
+		if err := tx.Table(tables.roomProducts).
 			Where("room_id = ? AND product_id = ?", roomID, productID).
 			Count(&count).Error; err != nil {
 			return err
@@ -144,20 +218,20 @@ func (s *RoomProductServiceV2) StartExplaining(ctx context.Context, roomID, prod
 
 		// 2. 获取直播间信息
 		var room LiveRoom
-		if err := tx.Where("id = ?", roomID).First(&room).Error; err != nil {
+		if err := tx.Table(tables.liveRooms).Where("id = ?", roomID).First(&room).Error; err != nil {
 			return fmt.Errorf("room not found: %w", err)
 		}
 
 		// 3. 如果有正在讲解的商品，先结束它
 		if room.CurrentProductID != "" && room.CurrentProductStartAt != nil {
-			if err := s.endExplainingInternal(tx, &room); err != nil {
+			if err := s.endExplainingInternal(tx, tables, &room); err != nil {
 				return err
 			}
 		}
 
 		// 4. 设置新的讲解商品
 		now := time.Now()
-		if err := tx.Model(&LiveRoom{}).Where("id = ?", roomID).
+		if err := tx.Table(tables.liveRooms).Where("id = ?", roomID).
 			Updates(map[string]interface{}{
 				"current_product_id":       productID,
 				"current_product_start_at": now,
@@ -166,7 +240,7 @@ func (s *RoomProductServiceV2) StartExplaining(ctx context.Context, roomID, prod
 		}
 
 		// 5. 更新商品讲解次数
-		if err := tx.Model(&RoomProduct{}).
+		if err := tx.Table(tables.roomProducts).
 			Where("room_id = ? AND product_id = ?", roomID, productID).
 			Update("explain_count", gorm.Expr("explain_count + 1")).Error; err != nil {
 			return fmt.Errorf("failed to update explain count: %w", err)
@@ -178,9 +252,14 @@ func (s *RoomProductServiceV2) StartExplaining(ctx context.Context, roomID, prod
 
 // StopExplaining 停止讲解商品
 func (s *RoomProductServiceV2) StopExplaining(ctx context.Context, roomID string) error {
+	tables, err := s.tableNames(ctx)
+	if err != nil {
+		return err
+	}
+
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var room LiveRoom
-		if err := tx.Where("id = ?", roomID).First(&room).Error; err != nil {
+		if err := tx.Table(tables.liveRooms).Where("id = ?", roomID).First(&room).Error; err != nil {
 			return fmt.Errorf("room not found: %w", err)
 		}
 
@@ -188,12 +267,12 @@ func (s *RoomProductServiceV2) StopExplaining(ctx context.Context, roomID string
 			return nil // 没有正在讲解的商品
 		}
 
-		return s.endExplainingInternal(tx, &room)
+		return s.endExplainingInternal(tx, tables, &room)
 	})
 }
 
 // endExplainingInternal 内部方法：结束讲解
-func (s *RoomProductServiceV2) endExplainingInternal(tx *gorm.DB, room *LiveRoom) error {
+func (s *RoomProductServiceV2) endExplainingInternal(tx *gorm.DB, tables roomProductTableNames, room *LiveRoom) error {
 	if room.CurrentProductID == "" || room.CurrentProductStartAt == nil {
 		return nil
 	}
@@ -217,12 +296,12 @@ func (s *RoomProductServiceV2) endExplainingInternal(tx *gorm.DB, room *LiveRoom
 		Duration:  duration,
 		CreatedAt: now,
 	}
-	if err := tx.Create(log).Error; err != nil {
+	if err := tx.Table(tables.productExplainLogs).Create(log).Error; err != nil {
 		return fmt.Errorf("failed to create explain log: %w", err)
 	}
 
 	// 清除当前讲解商品
-	if err := tx.Model(&LiveRoom{}).Where("id = ?", room.ID).
+	if err := tx.Table(tables.liveRooms).Where("id = ?", room.ID).
 		Updates(map[string]interface{}{
 			"current_product_id":       nil,
 			"current_product_start_at": nil,
@@ -235,10 +314,15 @@ func (s *RoomProductServiceV2) endExplainingInternal(tx *gorm.DB, room *LiveRoom
 
 // GetCurrentExplaining 获取当前正在讲解的商品
 func (s *RoomProductServiceV2) GetCurrentExplaining(ctx context.Context, roomID string) (map[string]interface{}, error) {
+	tables, err := s.tableNames(ctx)
+	if err != nil {
+		return nil, err
+	}
+
 	var result map[string]interface{}
 
-	err := s.db.WithContext(ctx).
-		Table("live_rooms lr").
+	err = s.db.WithContext(ctx).
+		Table(fmt.Sprintf("%s lr", tables.liveRooms)).
 		Select(`
 			lr.current_product_id as product_id,
 			lr.current_product_start_at as start_at,
@@ -247,7 +331,7 @@ func (s *RoomProductServiceV2) GetCurrentExplaining(ctx context.Context, roomID 
 			p.main_image,
 			p.stock
 		`).
-		Joins("LEFT JOIN products p ON p.id = lr.current_product_id").
+		Joins(fmt.Sprintf("LEFT JOIN %s p ON p.id = lr.current_product_id", tables.products)).
 		Where("lr.id = ? AND lr.current_product_id IS NOT NULL", roomID).
 		Scan(&result).Error
 
@@ -260,16 +344,21 @@ func (s *RoomProductServiceV2) GetCurrentExplaining(ctx context.Context, roomID 
 
 // GetExplainLogs 获取商品讲解记录（用于回放跳转）
 func (s *RoomProductServiceV2) GetExplainLogs(ctx context.Context, roomID string) ([]map[string]interface{}, error) {
+	tables, err := s.tableNames(ctx)
+	if err != nil {
+		return nil, err
+	}
+
 	var results []map[string]interface{}
 
-	err := s.db.WithContext(ctx).
-		Table("product_explain_logs pel").
+	err = s.db.WithContext(ctx).
+		Table(fmt.Sprintf("%s pel", tables.productExplainLogs)).
 		Select(`
 			pel.id, pel.product_id, pel.start_time, pel.end_time, pel.duration,
 			pel.click_count, pel.order_count,
 			p.name as product_name, p.price, p.main_image
 		`).
-		Joins("LEFT JOIN products p ON p.id = pel.product_id").
+		Joins(fmt.Sprintf("LEFT JOIN %s p ON p.id = pel.product_id", tables.products)).
 		Where("pel.room_id = ?", roomID).
 		Order("pel.start_time ASC").
 		Scan(&results).Error
@@ -279,23 +368,33 @@ func (s *RoomProductServiceV2) GetExplainLogs(ctx context.Context, roomID string
 
 // RecordProductClick 记录商品点击
 func (s *RoomProductServiceV2) RecordProductClick(ctx context.Context, roomID, productID string) error {
-	return s.db.WithContext(ctx).Model(&RoomProduct{}).
+	tables, err := s.tableNames(ctx)
+	if err != nil {
+		return err
+	}
+
+	return s.db.WithContext(ctx).Table(tables.roomProducts).
 		Where("room_id = ? AND product_id = ?", roomID, productID).
 		Update("click_count", gorm.Expr("click_count + 1")).Error
 }
 
 // RecordProductOrder 记录商品下单
 func (s *RoomProductServiceV2) RecordProductOrder(ctx context.Context, roomID, productID string, orderAmount float64) error {
+	tables, err := s.tableNames(ctx)
+	if err != nil {
+		return err
+	}
+
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// 更新直播间商品统计
-		if err := tx.Model(&RoomProduct{}).
+		if err := tx.Table(tables.roomProducts).
 			Where("room_id = ? AND product_id = ?", roomID, productID).
 			Update("order_count", gorm.Expr("order_count + 1")).Error; err != nil {
 			return err
 		}
 
 		// 更新直播间实时统计
-		if err := tx.Model(&RoomRealtimeStats{}).
+		if err := tx.Table(tables.roomRealtimeStats).
 			Where("room_id = ?", roomID).
 			Updates(map[string]interface{}{
 				"order_count":  gorm.Expr("order_count + 1"),
@@ -311,7 +410,7 @@ func (s *RoomProductServiceV2) RecordProductOrder(ctx context.Context, roomID, p
 					OrderAmount: orderAmount,
 					UpdatedAt:   time.Now(),
 				}
-				return tx.Create(stats).Error
+				return tx.Table(tables.roomRealtimeStats).Create(stats).Error
 			}
 			return err
 		}

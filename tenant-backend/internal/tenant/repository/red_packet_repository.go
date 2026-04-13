@@ -9,6 +9,8 @@ import (
 	"live-commerce-tenant/internal/tenant/models"
 	"live-commerce-tenant/pkg/database"
 	"live-commerce-tenant/pkg/logger"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // RedPacketRepository handles red packet database operations
@@ -217,16 +219,9 @@ func (r *RedPacketRepository) HasClaimed(ctx context.Context, tenantID, packetID
 	return exists, err
 }
 
-// Claim creates a claim record and updates red packet
-func (r *RedPacketRepository) Claim(ctx context.Context, tenantID, packetID, memberID string, amount float64) (*models.RedPacketClaim, error) {
+// ClaimWithTx creates a claim record and updates red packet within an existing transaction.
+func (r *RedPacketRepository) ClaimWithTx(ctx context.Context, tx pgx.Tx, tenantID, packetID, memberID string, amount float64) (*models.RedPacketClaim, error) {
 	schema := database.GetSchemaName(tenantID)
-
-	// Start transaction
-	tx, err := r.db.Pool().Begin(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback(ctx)
 
 	// Update red packet
 	updateQuery := fmt.Sprintf(`
@@ -237,7 +232,7 @@ func (r *RedPacketRepository) Claim(ctx context.Context, tenantID, packetID, mem
 	`, schema)
 
 	var remainNum int
-	err = tx.QueryRow(ctx, updateQuery, amount, packetID).Scan(&remainNum)
+	err := tx.QueryRow(ctx, updateQuery, amount, packetID).Scan(&remainNum)
 	if err != nil {
 		return nil, fmt.Errorf("failed to update red packet: %w", err)
 	}
@@ -245,8 +240,7 @@ func (r *RedPacketRepository) Claim(ctx context.Context, tenantID, packetID, mem
 	// If no more packets, mark as finished
 	if remainNum == 0 {
 		finishQuery := fmt.Sprintf(`UPDATE %s.red_packets SET status = 'finished', updated_at = NOW() WHERE id = $1`, schema)
-		_, err = tx.Exec(ctx, finishQuery, packetID)
-		if err != nil {
+		if _, err := tx.Exec(ctx, finishQuery, packetID); err != nil {
 			return nil, err
 		}
 	}
@@ -263,14 +257,8 @@ func (r *RedPacketRepository) Claim(ctx context.Context, tenantID, packetID, mem
 		MemberID:    memberID,
 		Amount:      amount,
 	}
-	err = tx.QueryRow(ctx, claimQuery, packetID, memberID, amount).Scan(&claim.ID, &claim.ClaimedAt)
-	if err != nil {
+	if err := tx.QueryRow(ctx, claimQuery, packetID, memberID, amount).Scan(&claim.ID, &claim.ClaimedAt); err != nil {
 		return nil, fmt.Errorf("failed to create claim: %w", err)
-	}
-
-	err = tx.Commit(ctx)
-	if err != nil {
-		return nil, err
 	}
 
 	return claim, nil

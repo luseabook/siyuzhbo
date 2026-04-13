@@ -1,4 +1,4 @@
-﻿package repository
+package repository
 
 import (
 	"context"
@@ -290,18 +290,7 @@ func (r *CategoryRepository) ListAll(ctx context.Context, tenantID string) ([]*m
 	return categories, nil
 }
 
-// UpdateSort updates the sort order of multiple categories
-// Requirements 8.4: Adjust category display order
-func (r *CategoryRepository) UpdateSort(ctx context.Context, tenantID string, items []models.CategorySortItem) error {
-	schema := database.GetSchemaName(tenantID)
-
-	// Use a transaction to update all sort orders atomically
-	tx, err := r.db.Pool().Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("failed to begin transaction: %w", err)
-	}
-	defer tx.Rollback(ctx)
-
+func (r *CategoryRepository) UpdateSortWithTx(ctx context.Context, tx pgx.Tx, schema string, items []models.CategorySortItem) error {
 	query := fmt.Sprintf(`UPDATE %s.categories SET sort = $1, updated_at = $2 WHERE id = $3`, schema)
 	now := time.Now()
 
@@ -314,11 +303,6 @@ func (r *CategoryRepository) UpdateSort(ctx context.Context, tenantID string, it
 			return ErrCategoryNotFound
 		}
 	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("failed to commit transaction: %w", err)
-	}
-
 	return nil
 }
 

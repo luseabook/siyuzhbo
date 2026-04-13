@@ -1,4 +1,4 @@
-﻿package service
+package service
 
 import (
 	"context"
@@ -9,17 +9,19 @@ import (
 	"live-commerce-tenant/internal/tenant/repository"
 	"live-commerce-tenant/pkg/database"
 	"live-commerce-tenant/pkg/logger"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // LiveScreenService handles live screen (control center) operations
 // Requirements 19.1-19.12: Live screen functionality
 type LiveScreenService struct {
-	db                *database.PostgresPool
-	repo              *repository.LiveScreenRepository
-	liveRoomRepo      *repository.LiveRoomRepository
-	roomProductRepo   *repository.RoomProductRepository
-	robotRepo         *repository.RobotRepository
-	log               *logger.Logger
+	db              *database.PostgresPool
+	repo            *repository.LiveScreenRepository
+	liveRoomRepo    *repository.LiveRoomRepository
+	roomProductRepo *repository.RoomProductRepository
+	robotRepo       *repository.RobotRepository
+	log             *logger.Logger
 }
 
 // NewLiveScreenService creates a new LiveScreenService
@@ -232,7 +234,7 @@ func (s *LiveScreenService) ControlRobot(ctx context.Context, tenantID, roomID s
 		}
 
 		s.log.Info("Robot message sent", "tenant_id", tenantID, "room_id", roomID, "robot_id", req.RobotID)
-		
+
 		return &models.RobotControlResponse{
 			RobotID:   req.RobotID,
 			Action:    req.Action,
@@ -309,7 +311,6 @@ func (s *LiveScreenService) GetInteractionStats(ctx context.Context, tenantID, r
 	return s.repo.GetInteractionStats(ctx, tenantID, roomID)
 }
 
-
 // ListScreenProducts lists products for live screen with sales data
 // Requirements 20.1: View product list with sales data
 func (s *LiveScreenService) ListScreenProducts(ctx context.Context, tenantID, roomID string, filter *models.RoomProductFilter) (*models.ScreenProductListResponse, error) {
@@ -320,10 +321,11 @@ func (s *LiveScreenService) ListScreenProducts(ctx context.Context, tenantID, ro
 // Requirements 20.2: Add product from product library
 func (s *LiveScreenService) AddScreenProduct(ctx context.Context, tenantID, roomID string, req *models.AddRoomProductRequest) (*models.RoomProduct, error) {
 	rp := &models.RoomProduct{
-		RoomID:    roomID,
-		ProductID: req.ProductID,
-		Sort:      req.Sort,
-		IsOnline:  true,
+		RoomID:      roomID,
+		ProductID:   req.ProductID,
+		ProductType: models.RoomProductTypeInternal,
+		Sort:        req.Sort,
+		IsOnline:    true,
 	}
 	err := s.roomProductRepo.Create(ctx, tenantID, rp)
 	if err != nil {
@@ -335,13 +337,16 @@ func (s *LiveScreenService) AddScreenProduct(ctx context.Context, tenantID, room
 // RemoveScreenProduct removes a product from live room via screen
 // Requirements 20.3: Remove product from live room
 func (s *LiveScreenService) RemoveScreenProduct(ctx context.Context, tenantID, roomID, productID string) error {
-	return s.roomProductRepo.DeleteByRoomAndProduct(ctx, tenantID, roomID, productID)
+	return s.roomProductRepo.DeleteByRoomAndIdentifier(ctx, tenantID, roomID, productID)
 }
 
 // UpdateScreenProductSort updates product sort order via drag and drop
 // Requirements 20.4: Adjust product order via drag and drop
 func (s *LiveScreenService) UpdateScreenProductSort(ctx context.Context, tenantID, roomID string, req *models.UpdateRoomProductSortRequest) error {
-	return s.roomProductRepo.BatchUpdateSort(ctx, tenantID, req.Updates)
+	schema := database.GetSchemaName(tenantID)
+	return s.db.Transaction(ctx, func(tx pgx.Tx) error {
+		return s.roomProductRepo.BatchUpdateSortWithTx(ctx, tx, schema, req.Updates)
+	})
 }
 
 // UpdateScreenProductPrice updates product live price
@@ -366,18 +371,20 @@ func (s *LiveScreenService) GetScreenProductDetail(ctx context.Context, tenantID
 // Returns the product info for WebSocket broadcasting
 func (s *LiveScreenService) SetScreenProductExplaining(ctx context.Context, tenantID, roomID, productID string) (*models.RoomProduct, error) {
 	// Get the room product first
-	rp, err := s.roomProductRepo.GetByRoomAndProduct(ctx, tenantID, roomID, productID)
+	rp, err := s.roomProductRepo.GetByRoomAndIdentifier(ctx, tenantID, roomID, productID)
 	if err != nil {
 		return nil, err
 	}
-	err = s.roomProductRepo.UpdateExplainingStatus(ctx, tenantID, roomID, rp.ID, true)
+	schema := database.GetSchemaName(tenantID)
+	err = s.db.Transaction(ctx, func(tx pgx.Tx) error {
+		return s.roomProductRepo.UpdateExplainingStatusWithTx(ctx, tx, schema, roomID, rp.ID, true)
+	})
 	if err != nil {
 		return nil, err
 	}
 	// Return the product info for broadcasting
 	return rp, nil
 }
-
 
 // ListDanmaku lists danmaku/comments for live screen
 // Requirements 21.1: View danmaku in real-time
@@ -390,7 +397,6 @@ func (s *LiveScreenService) ListDanmaku(ctx context.Context, tenantID string, fi
 func (s *LiveScreenService) SendAnnouncement(ctx context.Context, tenantID, roomID string, req *models.SendAnnouncementRequest) (*models.SendAnnouncementResponse, error) {
 	return s.repo.SaveAnnouncement(ctx, tenantID, roomID, req)
 }
-
 
 // ListScreenRobots lists robots for live screen
 // Requirements 21.4: Robot list and control
@@ -415,7 +421,6 @@ func (s *LiveScreenService) RemoveScreenRobot(ctx context.Context, tenantID, roo
 func (s *LiveScreenService) UpdateScreenRobot(ctx context.Context, tenantID, roomID, robotID string, req *models.UpdateScreenRobotRequest) (*models.ScreenRobotItem, error) {
 	return s.repo.UpdateScreenRobot(ctx, tenantID, roomID, robotID, req)
 }
-
 
 // GetStreamStatus gets stream status for live screen
 // Requirements 19.10: Stream status display (delay, bandwidth, frame rate)
@@ -444,7 +449,6 @@ func (s *LiveScreenService) UnmuteUser(ctx context.Context, tenantID, roomID, me
 	return s.repo.UnmuteUser(ctx, tenantID, roomID, memberID)
 }
 
-
 // GetRobotInfo gets robot information by ID
 func (s *LiveScreenService) GetRobotInfo(ctx context.Context, tenantID, robotID string) (*models.Robot, error) {
 	return s.robotRepo.GetByID(ctx, tenantID, robotID)
@@ -454,7 +458,7 @@ func (s *LiveScreenService) GetRobotInfo(ctx context.Context, tenantID, robotID 
 // Returns default values if user not found
 func (s *LiveScreenService) GetUserInfo(ctx context.Context, tenantID, memberID string) (string, string) {
 	schema := database.GetSchemaName(tenantID)
-	
+
 	var nickname, avatar string
 	query := fmt.Sprintf(`SELECT COALESCE(nickname, '用户'), COALESCE(avatar, '') FROM %s.members WHERE id = $1`, schema)
 	err := s.db.Pool().QueryRow(ctx, query, memberID).Scan(&nickname, &avatar)
@@ -470,7 +474,7 @@ func (s *LiveScreenService) GetOnlineCount(ctx context.Context, tenantID, roomID
 	// First try to get from room_users table
 	schema := database.GetSchemaName(tenantID)
 	query := fmt.Sprintf(`SELECT COUNT(*) FROM %s.room_users WHERE room_id = $1 AND is_online = true`, schema)
-	
+
 	var count int
 	err := s.db.Pool().QueryRow(ctx, query, roomID).Scan(&count)
 	if err != nil {

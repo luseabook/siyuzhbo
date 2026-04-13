@@ -15,7 +15,7 @@ func TestValidateSchemaName(t *testing.T) {
 		{"Invalid - no prefix", "123", true},
 		{"Invalid - wrong prefix", "schema_123", true},
 		{"Invalid - SQL injection attempt", "tenant_123; DROP TABLE users; --", true},
-		{"Invalid - contains letters", "tenant_abc", true},
+		{"Valid - contains letters", "tenant_abc", false},
 		{"Invalid - empty", "", true},
 		{"Invalid - too long", "tenant_12345678901234567890123456789012345678901234567890", true},
 		{"Invalid - public schema", "public", true},
@@ -71,7 +71,7 @@ func TestGetSafeSchemaName(t *testing.T) {
 		expected  string
 	}{
 		{"Valid numeric tenant ID", "123", false, "tenant_123"},
-		{"Invalid tenant ID with letters", "abc", true, ""},
+		{"Valid tenant ID with letters", "abc", false, "tenant_abc"},
 		{"SQL injection attempt", "123; DROP TABLE", true, ""},
 	}
 

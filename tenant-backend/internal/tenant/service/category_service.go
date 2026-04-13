@@ -1,4 +1,4 @@
-﻿package service
+package service
 
 import (
 	"context"
@@ -8,6 +8,8 @@ import (
 	"live-commerce-tenant/internal/tenant/repository"
 	"live-commerce-tenant/pkg/database"
 	"live-commerce-tenant/pkg/logger"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // CategoryService handles category management operations
@@ -95,7 +97,10 @@ func (s *CategoryService) UpdateSort(ctx context.Context, tenantID string, req *
 		return fmt.Errorf("no categories provided for sorting")
 	}
 
-	if err := s.repo.UpdateSort(ctx, tenantID, req.Categories); err != nil {
+	schema := database.GetSchemaName(tenantID)
+	if err := s.db.Transaction(ctx, func(tx pgx.Tx) error {
+		return s.repo.UpdateSortWithTx(ctx, tx, schema, req.Categories)
+	}); err != nil {
 		return err
 	}
 

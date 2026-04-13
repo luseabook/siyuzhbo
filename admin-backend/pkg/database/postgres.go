@@ -1,4 +1,4 @@
-﻿package database
+package database
 
 import (
 	"context"
@@ -92,6 +92,9 @@ func (p *PostgresPool) WithTenant(ctx context.Context, tenantID string) (*Tenant
 	if tenantID == "" {
 		return nil, fmt.Errorf("tenant ID cannot be empty")
 	}
+	if err := ValidateTenantID(tenantID); err != nil {
+		return nil, fmt.Errorf("invalid tenant ID: %w", err)
+	}
 
 	conn, err := p.pool.Acquire(ctx)
 	if err != nil {
@@ -101,7 +104,7 @@ func (p *PostgresPool) WithTenant(ctx context.Context, tenantID string) (*Tenant
 	schemaName := GetSchemaName(tenantID)
 
 	// Set search_path to tenant schema with public as fallback
-	_, err = conn.Exec(ctx, fmt.Sprintf("SET search_path TO %s, public", schemaName))
+	_, err = conn.Exec(ctx, fmt.Sprintf("SET search_path TO %s, public", pgx.Identifier{schemaName}.Sanitize()))
 	if err != nil {
 		conn.Release()
 		return nil, fmt.Errorf("failed to set schema for tenant %s: %w", tenantID, err)
@@ -116,13 +119,17 @@ func (p *PostgresPool) WithTenant(ctx context.Context, tenantID string) (*Tenant
 
 // WithSchema returns a connection with schema set (legacy method, use WithTenant instead)
 func (p *PostgresPool) WithSchema(ctx context.Context, schema string) (*pgxpool.Conn, error) {
+	if err := ValidateSchemaName(schema); err != nil {
+		return nil, fmt.Errorf("invalid schema name: %w", err)
+	}
+
 	conn, err := p.pool.Acquire(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to acquire connection: %w", err)
 	}
 
 	// Set search_path to tenant schema
-	_, err = conn.Exec(ctx, fmt.Sprintf("SET search_path TO %s, public", schema))
+	_, err = conn.Exec(ctx, fmt.Sprintf("SET search_path TO %s, public", pgx.Identifier{schema}.Sanitize()))
 	if err != nil {
 		conn.Release()
 		return nil, fmt.Errorf("failed to set schema: %w", err)
@@ -197,6 +204,26 @@ func (p *PostgresPool) QueryRow(ctx context.Context, sql string, args ...interfa
 // BeginTx starts a transaction
 func (p *PostgresPool) BeginTx(ctx context.Context, opts pgx.TxOptions) (pgx.Tx, error) {
 	return p.pool.BeginTx(ctx, opts)
+}
+
+// Transaction executes a callback inside a pgx transaction.
+func (p *PostgresPool) Transaction(ctx context.Context, fn func(tx pgx.Tx) error) error {
+	tx, err := p.pool.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return fmt.Errorf("failed to begin transaction: %w", err)
+	}
+
+	if err := fn(tx); err != nil {
+		if rbErr := tx.Rollback(ctx); rbErr != nil {
+			return fmt.Errorf("tx error: %v, rollback error: %w", err, rbErr)
+		}
+		return err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("failed to commit transaction: %w", err)
+	}
+	return nil
 }
 
 // TenantConn methods

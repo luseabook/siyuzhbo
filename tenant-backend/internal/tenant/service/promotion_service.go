@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"time"
 
 	"live-commerce-tenant/pkg/database"
@@ -22,11 +21,11 @@ var (
 type Promotion struct {
 	ID        string          `json:"id" gorm:"primaryKey"`
 	Name      string          `json:"name"`
-	Type      string          `json:"type"`      // full_reduce/full_discount/full_gift/n_piece_n_price
+	Type      string          `json:"type"` // full_reduce/full_discount/full_gift/n_piece_n_price
 	Rules     json.RawMessage `json:"rules" gorm:"type:jsonb"`
-	Scope     string          `json:"scope"`     // all/category/product
+	Scope     string          `json:"scope"` // all/category/product
 	ScopeIDs  []string        `json:"scope_ids" gorm:"type:text[]"`
-	Status    string          `json:"status"`    // draft/active/paused/ended
+	Status    string          `json:"status"` // draft/active/paused/ended
 	StartTime *time.Time      `json:"start_time"`
 	EndTime   *time.Time      `json:"end_time"`
 	Priority  int             `json:"priority"`
@@ -78,10 +77,17 @@ func NewPromotionService(db *database.PostgresPool, log *logger.Logger) *Promoti
 	return &PromotionService{db: db, log: log}
 }
 
+func promotionTableName(tenantID string) (string, error) {
+	return database.TenantGormTableName(tenantID, (Promotion{}).TableName())
+}
+
 // List promotions
 func (s *PromotionService) List(ctx context.Context, tenantID string, filter *PromotionFilter) (*PromotionListResult, error) {
-	schema := database.GetSchemaName(tenantID)
-	db := s.db.GetGormDB().Table(fmt.Sprintf("%s.promotions", schema))
+	promoTable, err := promotionTableName(tenantID)
+	if err != nil {
+		return nil, err
+	}
+	db := s.db.GetGormDB().Table(promoTable)
 
 	if filter.Type != "" {
 		db = db.Where("type = ?", filter.Type)
@@ -96,12 +102,16 @@ func (s *PromotionService) List(ctx context.Context, tenantID string, filter *Pr
 	var total int64
 	db.Count(&total)
 
-	if filter.Page <= 0 { filter.Page = 1 }
-	if filter.PerPage <= 0 { filter.PerPage = 20 }
+	if filter.Page <= 0 {
+		filter.Page = 1
+	}
+	if filter.PerPage <= 0 {
+		filter.PerPage = 20
+	}
 
 	var list []Promotion
 	offset := (filter.Page - 1) * filter.PerPage
-	err := db.Order("priority DESC, created_at DESC").Offset(offset).Limit(filter.PerPage).Find(&list).Error
+	err = db.Order("priority DESC, created_at DESC").Offset(offset).Limit(filter.PerPage).Find(&list).Error
 	if err != nil {
 		return nil, err
 	}
@@ -111,7 +121,10 @@ func (s *PromotionService) List(ctx context.Context, tenantID string, filter *Pr
 
 // Create promotion
 func (s *PromotionService) Create(ctx context.Context, tenantID string, req *CreatePromotionRequest) (*Promotion, error) {
-	schema := database.GetSchemaName(tenantID)
+	promoTable, err := promotionTableName(tenantID)
+	if err != nil {
+		return nil, err
+	}
 	db := s.db.GetGormDB()
 
 	promo := &Promotion{
@@ -130,17 +143,24 @@ func (s *PromotionService) Create(ctx context.Context, tenantID string, req *Cre
 		UpdatedAt: time.Now(),
 	}
 
-	if promo.Scope == "" { promo.Scope = "all" }
-	if promo.Rules == nil { promo.Rules = json.RawMessage("[]") }
+	if promo.Scope == "" {
+		promo.Scope = "all"
+	}
+	if promo.Rules == nil {
+		promo.Rules = json.RawMessage("[]")
+	}
 
-	err := db.Table(fmt.Sprintf("%s.promotions", schema)).Create(promo).Error
+	err = db.Table(promoTable).Create(promo).Error
 	return promo, err
 }
 
 // Update promotion
 func (s *PromotionService) Update(ctx context.Context, tenantID string, id string, req *CreatePromotionRequest) (*Promotion, error) {
-	schema := database.GetSchemaName(tenantID)
-	db := s.db.GetGormDB().Table(fmt.Sprintf("%s.promotions", schema))
+	promoTable, err := promotionTableName(tenantID)
+	if err != nil {
+		return nil, err
+	}
+	db := s.db.GetGormDB().Table(promoTable)
 
 	updates := map[string]interface{}{
 		"name":       req.Name,
@@ -167,8 +187,11 @@ func (s *PromotionService) Update(ctx context.Context, tenantID string, id strin
 
 // UpdateStatus changes promotion status
 func (s *PromotionService) UpdateStatus(ctx context.Context, tenantID string, id string, status string) error {
-	schema := database.GetSchemaName(tenantID)
-	db := s.db.GetGormDB().Table(fmt.Sprintf("%s.promotions", schema))
+	promoTable, err := promotionTableName(tenantID)
+	if err != nil {
+		return err
+	}
+	db := s.db.GetGormDB().Table(promoTable)
 
 	result := db.Where("id = ?", id).Updates(map[string]interface{}{
 		"status":     status,
@@ -182,8 +205,11 @@ func (s *PromotionService) UpdateStatus(ctx context.Context, tenantID string, id
 
 // Delete promotion
 func (s *PromotionService) Delete(ctx context.Context, tenantID string, id string) error {
-	schema := database.GetSchemaName(tenantID)
-	db := s.db.GetGormDB().Table(fmt.Sprintf("%s.promotions", schema))
+	promoTable, err := promotionTableName(tenantID)
+	if err != nil {
+		return err
+	}
+	db := s.db.GetGormDB().Table(promoTable)
 
 	result := db.Where("id = ?", id).Delete(&Promotion{})
 	if result.RowsAffected == 0 {
@@ -194,11 +220,14 @@ func (s *PromotionService) Delete(ctx context.Context, tenantID string, id strin
 
 // GetByID get single promotion
 func (s *PromotionService) GetByID(ctx context.Context, tenantID string, id string) (*Promotion, error) {
-	schema := database.GetSchemaName(tenantID)
-	db := s.db.GetGormDB().Table(fmt.Sprintf("%s.promotions", schema))
+	promoTable, err := promotionTableName(tenantID)
+	if err != nil {
+		return nil, err
+	}
+	db := s.db.GetGormDB().Table(promoTable)
 
 	var promo Promotion
-	err := db.Where("id = ?", id).First(&promo).Error
+	err = db.Where("id = ?", id).First(&promo).Error
 	if err != nil {
 		return nil, ErrPromotionNotFound
 	}

@@ -1870,13 +1870,19 @@ ALTER SEQUENCE TENANT_SCHEMA_PLACEHOLDER.room_live_push_data_id_seq OWNED BY TEN
 CREATE TABLE TENANT_SCHEMA_PLACEHOLDER.room_products (
     id character varying(36) NOT NULL,
     room_id character varying(36) NOT NULL,
-    product_id character varying(36) NOT NULL,
+    product_id character varying(36),
+    product_type character varying(20) DEFAULT 'internal'::character varying,
+    external_url character varying(1000),
+    external_title character varying(255),
+    external_image character varying(500),
+    external_price character varying(64),
     sort integer DEFAULT 0,
     is_online boolean DEFAULT true,
     is_explaining boolean DEFAULT false,
     sales_count integer DEFAULT 0,
     created_at timestamp without time zone DEFAULT now(),
-    in_cart boolean DEFAULT false
+    in_cart boolean DEFAULT false,
+    is_sold_out boolean DEFAULT false
 );
 
 

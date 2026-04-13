@@ -500,15 +500,20 @@ func (h *LiveScreenHandler) AddScreenProduct(c echo.Context) error {
 	// 广播商品添加消息到 WebSocket
 	if h.dataPusher != nil && rp != nil {
 		productUpdateData := map[string]interface{}{
-			"product_id": rp.ProductID,
+			"product_id": rp.ID,
 			"action":     "add",
 			"product": map[string]interface{}{
 				"id":            rp.ID,
 				"room_id":       rp.RoomID,
 				"product_id":    rp.ProductID,
+				"product_type":  rp.ProductType,
 				"product_name":  rp.ProductName,
 				"product_image": rp.ProductImage,
 				"product_price": rp.ProductPrice,
+				"external_url":  rp.ExternalURL,
+				"external_title": rp.ExternalTitle,
+				"external_image": rp.ExternalImage,
+				"external_price": rp.ExternalPrice,
 				"sort":          rp.Sort,
 				"is_online":     rp.IsOnline,
 				"is_explaining": rp.IsExplaining,
@@ -704,15 +709,20 @@ func (h *LiveScreenHandler) SetScreenProductExplaining(c echo.Context) error {
 	// 广播商品讲解消息到 WebSocket
 	if h.dataPusher != nil && product != nil {
 		productUpdateData := map[string]interface{}{
-			"product_id": product.ProductID,
+			"product_id": product.ID,
 			"action":     "explain",
 			"product": map[string]interface{}{
 				"id":            product.ID,
 				"room_id":       product.RoomID,
 				"product_id":    product.ProductID,
+				"product_type":  product.ProductType,
 				"product_name":  product.ProductName,
 				"product_image": product.ProductImage,
 				"product_price": product.ProductPrice,
+				"external_url":  product.ExternalURL,
+				"external_title": product.ExternalTitle,
+				"external_image": product.ExternalImage,
+				"external_price": product.ExternalPrice,
 				"sort":          product.Sort,
 				"is_online":     product.IsOnline,
 				"is_explaining": true,

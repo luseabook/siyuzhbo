@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"live-commerce-tenant/pkg/database"
@@ -66,42 +65,62 @@ func NewAttachmentService(db *database.PostgresPool, log *logger.Logger) *Attach
 	return &AttachmentService{db: db, log: log}
 }
 
+func attachmentTableName(tenantID, tableName string) (string, error) {
+	return database.TenantGormTableName(tenantID, tableName)
+}
+
 // ListCategories list all categories
 func (s *AttachmentService) ListCategories(ctx context.Context, tenantID string) ([]AttachmentCategory, error) {
-	schema := database.GetSchemaName(tenantID)
+	categoryTable, err := attachmentTableName(tenantID, (AttachmentCategory{}).TableName())
+	if err != nil {
+		return nil, err
+	}
 	var cats []AttachmentCategory
-	err := s.db.GetGormDB().Table(fmt.Sprintf("%s.attachment_categories", schema)).
+	err = s.db.GetGormDB().Table(categoryTable).
 		Order("sort ASC, created_at ASC").Find(&cats).Error
 	return cats, err
 }
 
 // CreateCategory
 func (s *AttachmentService) CreateCategory(ctx context.Context, tenantID string, name string, parentID string) (*AttachmentCategory, error) {
-	schema := database.GetSchemaName(tenantID)
+	categoryTable, err := attachmentTableName(tenantID, (AttachmentCategory{}).TableName())
+	if err != nil {
+		return nil, err
+	}
 	cat := &AttachmentCategory{
 		ID:        uuid.New().String(),
 		Name:      name,
 		ParentID:  parentID,
 		CreatedAt: time.Now(),
 	}
-	err := s.db.GetGormDB().Table(fmt.Sprintf("%s.attachment_categories", schema)).Create(cat).Error
+	err = s.db.GetGormDB().Table(categoryTable).Create(cat).Error
 	return cat, err
 }
 
 // DeleteCategory
 func (s *AttachmentService) DeleteCategory(ctx context.Context, tenantID string, id string) error {
-	schema := database.GetSchemaName(tenantID)
+	attachmentTable, err := attachmentTableName(tenantID, (Attachment{}).TableName())
+	if err != nil {
+		return err
+	}
+	categoryTable, err := attachmentTableName(tenantID, (AttachmentCategory{}).TableName())
+	if err != nil {
+		return err
+	}
 	db := s.db.GetGormDB()
 	// Move attachments to uncategorized
-	db.Table(fmt.Sprintf("%s.attachments", schema)).Where("category_id = ?", id).
+	db.Table(attachmentTable).Where("category_id = ?", id).
 		Update("category_id", "")
-	return db.Table(fmt.Sprintf("%s.attachment_categories", schema)).Where("id = ?", id).Delete(&AttachmentCategory{}).Error
+	return db.Table(categoryTable).Where("id = ?", id).Delete(&AttachmentCategory{}).Error
 }
 
 // ListAttachments
 func (s *AttachmentService) ListAttachments(ctx context.Context, tenantID string, filter *AttachmentFilter) (*AttachmentListResult, error) {
-	schema := database.GetSchemaName(tenantID)
-	db := s.db.GetGormDB().Table(fmt.Sprintf("%s.attachments", schema))
+	attachmentTable, err := attachmentTableName(tenantID, (Attachment{}).TableName())
+	if err != nil {
+		return nil, err
+	}
+	db := s.db.GetGormDB().Table(attachmentTable)
 
 	if filter.CategoryID != "" {
 		db = db.Where("category_id = ?", filter.CategoryID)
@@ -116,32 +135,45 @@ func (s *AttachmentService) ListAttachments(ctx context.Context, tenantID string
 	var total int64
 	db.Count(&total)
 
-	if filter.Page <= 0 { filter.Page = 1 }
-	if filter.PerPage <= 0 { filter.PerPage = 30 }
+	if filter.Page <= 0 {
+		filter.Page = 1
+	}
+	if filter.PerPage <= 0 {
+		filter.PerPage = 30
+	}
 
 	var list []Attachment
 	offset := (filter.Page - 1) * filter.PerPage
-	err := db.Order("created_at DESC").Offset(offset).Limit(filter.PerPage).Find(&list).Error
+	err = db.Order("created_at DESC").Offset(offset).Limit(filter.PerPage).Find(&list).Error
 	return &AttachmentListResult{Data: list, Total: total, Page: filter.Page, PerPage: filter.PerPage}, err
 }
 
 // CreateAttachment records a new attachment
 func (s *AttachmentService) CreateAttachment(ctx context.Context, tenantID string, att *Attachment) error {
-	schema := database.GetSchemaName(tenantID)
+	attachmentTable, err := attachmentTableName(tenantID, (Attachment{}).TableName())
+	if err != nil {
+		return err
+	}
 	att.ID = uuid.New().String()
 	att.CreatedAt = time.Now()
-	return s.db.GetGormDB().Table(fmt.Sprintf("%s.attachments", schema)).Create(att).Error
+	return s.db.GetGormDB().Table(attachmentTable).Create(att).Error
 }
 
 // DeleteAttachment
 func (s *AttachmentService) DeleteAttachment(ctx context.Context, tenantID string, id string) error {
-	schema := database.GetSchemaName(tenantID)
-	return s.db.GetGormDB().Table(fmt.Sprintf("%s.attachments", schema)).Where("id = ?", id).Delete(&Attachment{}).Error
+	attachmentTable, err := attachmentTableName(tenantID, (Attachment{}).TableName())
+	if err != nil {
+		return err
+	}
+	return s.db.GetGormDB().Table(attachmentTable).Where("id = ?", id).Delete(&Attachment{}).Error
 }
 
 // MoveAttachment
 func (s *AttachmentService) MoveAttachment(ctx context.Context, tenantID string, id string, categoryID string) error {
-	schema := database.GetSchemaName(tenantID)
-	return s.db.GetGormDB().Table(fmt.Sprintf("%s.attachments", schema)).Where("id = ?", id).
+	attachmentTable, err := attachmentTableName(tenantID, (Attachment{}).TableName())
+	if err != nil {
+		return err
+	}
+	return s.db.GetGormDB().Table(attachmentTable).Where("id = ?", id).
 		Update("category_id", categoryID).Error
 }

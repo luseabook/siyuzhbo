@@ -221,16 +221,26 @@ type RoomListResponse struct {
 	Data    []*LiveRoom `json:"data"`
 }
 
+const (
+	RoomProductTypeInternal = "internal"
+	RoomProductTypeExternal = "external"
+)
+
 // RoomProduct represents a product in a live room
 type RoomProduct struct {
 	ID           string    `json:"id"`
 	RoomID       string    `json:"room_id"`
-	ProductID    string    `json:"product_id"`
+	ProductID    string    `json:"product_id,omitempty"`
+	ProductType  string    `json:"product_type"`
 	ProductName  string    `json:"product_name,omitempty"`
 	ProductImage string    `json:"product_image,omitempty"`
 	ProductPrice float64   `json:"product_price,omitempty"`
 	Price        float64   `json:"price,omitempty"`
 	LivePrice    float64   `json:"live_price,omitempty"`
+	ExternalURL   string   `json:"external_url,omitempty"`
+	ExternalTitle string   `json:"external_title,omitempty"`
+	ExternalImage string   `json:"external_image,omitempty"`
+	ExternalPrice string   `json:"external_price,omitempty"`
 	Sort         int       `json:"sort"`
 	IsOnline     bool      `json:"is_online"`
 	IsExplaining bool      `json:"is_explaining"`
@@ -370,11 +380,12 @@ type StreamMonitoringRequest struct {
 // RoomProductFilter represents filter options for listing room products
 // Requirements 14.9: Support filtering by product name
 type RoomProductFilter struct {
-	ProductName string `json:"product_name"`
-	IsOnline    *bool  `json:"is_online"`
-	InCart      *bool  `json:"in_cart"`
-	Page        int    `json:"page"`
-	PerPage     int    `json:"per_page"`
+	ProductName          string `json:"product_name"`
+	IsOnline             *bool  `json:"is_online"`
+	InCart               *bool  `json:"in_cart"`
+	IncludeExternalVisible bool `json:"include_external_visible"`
+	Page                 int    `json:"page"`
+	PerPage              int    `json:"per_page"`
 }
 
 // RoomProductListResponse represents paginated room product list
@@ -388,8 +399,13 @@ type RoomProductListResponse struct {
 // AddRoomProductRequest represents request to add a product to a room
 // Requirements 14.1: Add product to live room
 type AddRoomProductRequest struct {
-	ProductID string `json:"product_id" validate:"required"`
-	Sort      int    `json:"sort"`
+	ProductID     string `json:"product_id,omitempty"`
+	ProductType   string `json:"product_type,omitempty"`
+	ExternalURL   string `json:"external_url,omitempty"`
+	ExternalTitle string `json:"external_title,omitempty"`
+	ExternalImage string `json:"external_image,omitempty"`
+	ExternalPrice string `json:"external_price,omitempty"`
+	Sort          int    `json:"sort"`
 }
 
 // BatchAddRoomProductsRequest represents request to add multiple products to a room

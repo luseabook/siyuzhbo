@@ -1,4 +1,4 @@
-﻿package database
+package database
 
 import (
 	"context"
@@ -200,6 +200,26 @@ func (p *PostgresPool) QueryRow(ctx context.Context, sql string, args ...interfa
 // BeginTx starts a transaction
 func (p *PostgresPool) BeginTx(ctx context.Context, opts pgx.TxOptions) (pgx.Tx, error) {
 	return p.pool.BeginTx(ctx, opts)
+}
+
+// Transaction executes a callback inside a pgx transaction.
+func (p *PostgresPool) Transaction(ctx context.Context, fn func(tx pgx.Tx) error) error {
+	tx, err := p.pool.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return fmt.Errorf("failed to begin transaction: %w", err)
+	}
+
+	if err := fn(tx); err != nil {
+		if rbErr := tx.Rollback(ctx); rbErr != nil {
+			return fmt.Errorf("tx error: %v, rollback error: %w", err, rbErr)
+		}
+		return err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("failed to commit transaction: %w", err)
+	}
+	return nil
 }
 
 // TenantConn methods

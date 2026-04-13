@@ -9,6 +9,7 @@ import (
 	"live-commerce-tenant/pkg/logger"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 // ============================================================
@@ -232,53 +233,47 @@ func (s *PointsService) ListTransactions(ctx context.Context, schema string, req
 
 // AdminAdjust 后台手动调整积分/余额
 func (s *PointsService) AdminAdjust(ctx context.Context, schema string, req AdminAdjustRequest) error {
-	tx, err := s.db.Pool().Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("failed to begin transaction: %w", err)
-	}
-	defer tx.Rollback(ctx)
+	return s.db.Transaction(ctx, func(tx pgx.Tx) error {
+		colName := "points"
+		if req.AssetType == "balance" {
+			colName = "balance"
+		}
 
-	colName := "points"
-	if req.AssetType == "balance" {
-		colName = "balance"
-	}
+		updateQuery := fmt.Sprintf(`
+			UPDATE %s.members SET %s = COALESCE(%s, 0) + $1 WHERE id = $2 RETURNING COALESCE(%s, 0) + $1
+		`, schema, colName, colName, colName)
+		var newBalance float64
+		if err := tx.QueryRow(ctx, updateQuery, req.Amount, req.UserID).Scan(&newBalance); err != nil {
+			return fmt.Errorf("failed to update member %s: %w", colName, err)
+		}
 
-	// 更新会员余额/积分
-	updateQuery := fmt.Sprintf(`
-		UPDATE %s.members SET %s = COALESCE(%s, 0) + $1 WHERE id = $2 RETURNING COALESCE(%s, 0) + $1
-	`, schema, colName, colName, colName)
-	var newBalance float64
-	if err := tx.QueryRow(ctx, updateQuery, req.Amount, req.UserID).Scan(&newBalance); err != nil {
-		return fmt.Errorf("failed to update member %s: %w", colName, err)
-	}
+		if req.AssetType == "points" && req.Amount > 0 {
+			addTotalQuery := fmt.Sprintf(`UPDATE %s.members SET total_points = COALESCE(total_points,0) + $1 WHERE id = $2`, schema)
+			if _, err := tx.Exec(ctx, addTotalQuery, req.Amount, req.UserID); err != nil {
+				return fmt.Errorf("failed to update member total_points: %w", err)
+			}
+		}
 
-	// 如果是积分且为增加，累加总积分
-	if req.AssetType == "points" && req.Amount > 0 {
-		addTotalQuery := fmt.Sprintf(`UPDATE %s.members SET total_points = COALESCE(total_points,0) + $1 WHERE id = $2`, schema)
-		tx.Exec(ctx, addTotalQuery, req.Amount, req.UserID)
-	}
+		scene := "admin_adjust"
+		desc := "后台手动调整"
+		if req.Amount > 0 {
+			desc += "(增加)"
+		} else {
+			desc += "(扣减)"
+		}
 
-	// 记录流水
-	scene := "admin_adjust"
-	desc := "后台手动调整"
-	if req.Amount > 0 {
-		desc += "(增加)"
-	} else {
-		desc += "(扣减)"
-	}
+		insertQuery := fmt.Sprintf(`
+			INSERT INTO %s.asset_transactions (id, user_id, asset_type, amount, balance_after, scene, description, admin_remark, created_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+		`, schema)
+		if _, err := tx.Exec(ctx, insertQuery,
+			uuid.New().String(), req.UserID, req.AssetType, req.Amount, newBalance, scene, desc, req.Remark,
+		); err != nil {
+			return fmt.Errorf("failed to insert transaction: %w", err)
+		}
 
-	insertQuery := fmt.Sprintf(`
-		INSERT INTO %s.asset_transactions (id, user_id, asset_type, amount, balance_after, scene, description, admin_remark, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
-	`, schema)
-	_, err = tx.Exec(ctx, insertQuery,
-		uuid.New().String(), req.UserID, req.AssetType, req.Amount, newBalance, scene, desc, req.Remark,
-	)
-	if err != nil {
-		return fmt.Errorf("failed to insert transaction: %w", err)
-	}
-
-	return tx.Commit(ctx)
+		return nil
+	})
 }
 
 // GetUserAssets 获取用户积分余额

@@ -117,8 +117,15 @@ CREATE TABLE IF NOT EXISTS room_products (
     id SERIAL PRIMARY KEY,
     room_id INTEGER REFERENCES rooms(id),
     product_id INTEGER REFERENCES products(id),
+    product_type VARCHAR(20) DEFAULT 'internal',
+    external_url VARCHAR(1000),
+    external_title VARCHAR(255),
+    external_image VARCHAR(500),
+    external_price VARCHAR(64),
     sort INTEGER DEFAULT 0,
     is_featured SMALLINT DEFAULT 0,
+    in_cart SMALLINT DEFAULT 0,
+    is_sold_out SMALLINT DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 

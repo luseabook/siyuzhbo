@@ -1,4 +1,4 @@
-﻿package database
+package database
 
 import (
 	"context"
@@ -84,6 +84,21 @@ func ValidateTenantID(tenantID string) error {
 	matched, _ := regexp.MatchString(`^[a-zA-Z0-9_-]+$`, tenantID)
 	if !matched {
 		return fmt.Errorf("tenant ID contains invalid characters")
+	}
+	return nil
+}
+
+// ValidateSchemaName validates a PostgreSQL schema name.
+func ValidateSchemaName(schemaName string) error {
+	if schemaName == "" {
+		return fmt.Errorf("schema name cannot be empty")
+	}
+	matched, _ := regexp.MatchString(`^[a-zA-Z_][a-zA-Z0-9_]*$`, schemaName)
+	if !matched {
+		return fmt.Errorf("schema name contains invalid characters")
+	}
+	if len(schemaName) > 63 {
+		return fmt.Errorf("schema name too long (max 63 characters)")
 	}
 	return nil
 }

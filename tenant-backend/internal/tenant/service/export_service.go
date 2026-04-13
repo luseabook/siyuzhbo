@@ -30,9 +30,20 @@ func NewExportService(db *database.PostgresPool, log *logger.Logger) *ExportServ
 	return &ExportService{db: db, log: log}
 }
 
+func exportTableName(tenantID, tableName string) (string, error) {
+	return database.TenantGormTableName(tenantID, tableName)
+}
+
 // ExportOrders exports orders to Excel
 func (s *ExportService) ExportOrders(ctx context.Context, tenantID string, filter *ExportFilter) (*excelize.File, error) {
-	schema := database.GetSchemaName(tenantID)
+	ordersTable, err := exportTableName(tenantID, "orders")
+	if err != nil {
+		return nil, err
+	}
+	membersTable, err := exportTableName(tenantID, "members")
+	if err != nil {
+		return nil, err
+	}
 	db := s.db.GetGormDB()
 
 	query := fmt.Sprintf(`SELECT o.id, o.order_no, o.status, o.total_amount, o.pay_amount, 
@@ -40,9 +51,9 @@ func (s *ExportService) ExportOrders(ctx context.Context, tenantID string, filte
 		o.receiver_name, o.receiver_phone, o.receiver_address,
 		o.buyer_remark, o.seller_remark, o.created_at,
 		m.nickname as member_nickname, m.phone as member_phone
-		FROM %s.orders o
-		LEFT JOIN %s.members m ON o.member_id = m.id
-		WHERE 1=1`, schema, schema)
+		FROM %s o
+		LEFT JOIN %s m ON o.member_id = m.id
+		WHERE 1=1`, ordersTable, membersTable)
 
 	var args []interface{}
 	argIdx := 1
@@ -71,23 +82,23 @@ func (s *ExportService) ExportOrders(ctx context.Context, tenantID string, filte
 	query += " ORDER BY o.created_at DESC LIMIT 100000"
 
 	type OrderRow struct {
-		ID              string   `gorm:"column:id"`
-		OrderNo         string   `gorm:"column:order_no"`
-		Status          string   `gorm:"column:status"`
-		TotalAmount     float64  `gorm:"column:total_amount"`
-		PayAmount       float64  `gorm:"column:pay_amount"`
-		FreightAmount   float64  `gorm:"column:freight_amount"`
-		DiscountAmount  float64  `gorm:"column:discount_amount"`
-		PaymentMethod   string   `gorm:"column:payment_method"`
+		ID              string     `gorm:"column:id"`
+		OrderNo         string     `gorm:"column:order_no"`
+		Status          string     `gorm:"column:status"`
+		TotalAmount     float64    `gorm:"column:total_amount"`
+		PayAmount       float64    `gorm:"column:pay_amount"`
+		FreightAmount   float64    `gorm:"column:freight_amount"`
+		DiscountAmount  float64    `gorm:"column:discount_amount"`
+		PaymentMethod   string     `gorm:"column:payment_method"`
 		PayTime         *time.Time `gorm:"column:pay_time"`
-		ReceiverName    string   `gorm:"column:receiver_name"`
-		ReceiverPhone   string   `gorm:"column:receiver_phone"`
-		ReceiverAddress string   `gorm:"column:receiver_address"`
-		BuyerRemark     string   `gorm:"column:buyer_remark"`
-		SellerRemark    string   `gorm:"column:seller_remark"`
-		CreatedAt       time.Time `gorm:"column:created_at"`
-		MemberNickname  string   `gorm:"column:member_nickname"`
-		MemberPhone     string   `gorm:"column:member_phone"`
+		ReceiverName    string     `gorm:"column:receiver_name"`
+		ReceiverPhone   string     `gorm:"column:receiver_phone"`
+		ReceiverAddress string     `gorm:"column:receiver_address"`
+		BuyerRemark     string     `gorm:"column:buyer_remark"`
+		SellerRemark    string     `gorm:"column:seller_remark"`
+		CreatedAt       time.Time  `gorm:"column:created_at"`
+		MemberNickname  string     `gorm:"column:member_nickname"`
+		MemberPhone     string     `gorm:"column:member_phone"`
 	}
 
 	var rows []OrderRow
@@ -152,12 +163,15 @@ func (s *ExportService) ExportOrders(ctx context.Context, tenantID string, filte
 
 // ExportUsers exports users/members to Excel
 func (s *ExportService) ExportUsers(ctx context.Context, tenantID string, filter *ExportFilter) (*excelize.File, error) {
-	schema := database.GetSchemaName(tenantID)
+	membersTable, err := exportTableName(tenantID, "members")
+	if err != nil {
+		return nil, err
+	}
 	db := s.db.GetGormDB()
 
 	query := fmt.Sprintf(`SELECT id, nickname, phone, avatar, balance, total_spend, order_count, 
 		points, level, status, last_login_at, created_at
-		FROM %s.members WHERE 1=1`, schema)
+		FROM %s WHERE 1=1`, membersTable)
 
 	var args []interface{}
 	argIdx := 1
@@ -180,17 +194,17 @@ func (s *ExportService) ExportUsers(ctx context.Context, tenantID string, filter
 	query += " ORDER BY created_at DESC LIMIT 100000"
 
 	type UserRow struct {
-		ID          string    `gorm:"column:id"`
-		Nickname    string    `gorm:"column:nickname"`
-		Phone       string    `gorm:"column:phone"`
-		Balance     float64   `gorm:"column:balance"`
-		TotalSpend  float64   `gorm:"column:total_spend"`
-		OrderCount  int       `gorm:"column:order_count"`
-		Points      int       `gorm:"column:points"`
-		Level       int       `gorm:"column:level"`
-		Status      string    `gorm:"column:status"`
+		ID          string     `gorm:"column:id"`
+		Nickname    string     `gorm:"column:nickname"`
+		Phone       string     `gorm:"column:phone"`
+		Balance     float64    `gorm:"column:balance"`
+		TotalSpend  float64    `gorm:"column:total_spend"`
+		OrderCount  int        `gorm:"column:order_count"`
+		Points      int        `gorm:"column:points"`
+		Level       int        `gorm:"column:level"`
+		Status      string     `gorm:"column:status"`
 		LastLoginAt *time.Time `gorm:"column:last_login_at"`
-		CreatedAt   time.Time `gorm:"column:created_at"`
+		CreatedAt   time.Time  `gorm:"column:created_at"`
 	}
 
 	var rows []UserRow
@@ -241,12 +255,15 @@ func (s *ExportService) ExportUsers(ctx context.Context, tenantID string, filter
 
 // ExportProducts exports products to Excel
 func (s *ExportService) ExportProducts(ctx context.Context, tenantID string, filter *ExportFilter) (*excelize.File, error) {
-	schema := database.GetSchemaName(tenantID)
+	productsTable, err := exportTableName(tenantID, "products")
+	if err != nil {
+		return nil, err
+	}
 	db := s.db.GetGormDB()
 
 	query := fmt.Sprintf(`SELECT id, name, price, cost_price, stock, sold_count, status, 
 		category_id, is_hot, is_new, is_recommend, created_at
-		FROM %s.products WHERE 1=1`, schema)
+		FROM %s WHERE 1=1`, productsTable)
 
 	var args []interface{}
 	argIdx := 1
@@ -300,7 +317,12 @@ func (s *ExportService) ExportProducts(ctx context.Context, tenantID string, fil
 	}
 
 	statusMap := map[string]string{"on_sale": "上架", "off_sale": "下架", "draft": "草稿"}
-	boolStr := func(b bool) string { if b { return "是" }; return "否" }
+	boolStr := func(b bool) string {
+		if b {
+			return "是"
+		}
+		return "否"
+	}
 
 	for i, row := range rows {
 		r := i + 2
@@ -326,15 +348,22 @@ func (s *ExportService) ExportProducts(ctx context.Context, tenantID string, fil
 
 // ExportCommissions exports commission data to Excel
 func (s *ExportService) ExportCommissions(ctx context.Context, tenantID string, filter *ExportFilter) (*excelize.File, error) {
-	schema := database.GetSchemaName(tenantID)
+	commissionLogsTable, err := exportTableName(tenantID, "commission_logs")
+	if err != nil {
+		return nil, err
+	}
+	membersTable, err := exportTableName(tenantID, "members")
+	if err != nil {
+		return nil, err
+	}
 	db := s.db.GetGormDB()
 
 	query := fmt.Sprintf(`SELECT cl.id, cl.user_id, cl.order_id, cl.amount, cl.type, 
 		cl.status, cl.created_at,
 		m.nickname as user_nickname, m.phone as user_phone
-		FROM %s.commission_logs cl
-		LEFT JOIN %s.members m ON cl.user_id = m.id
-		WHERE 1=1`, schema, schema)
+		FROM %s cl
+		LEFT JOIN %s m ON cl.user_id = m.id
+		WHERE 1=1`, commissionLogsTable, membersTable)
 
 	var args []interface{}
 	argIdx := 1
