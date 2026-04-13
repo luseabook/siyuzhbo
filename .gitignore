@@ -68,6 +68,7 @@ weipay/
 .omc/
 .deploy-artifacts/
 .deploy-build/
+.artifacts/
 
 # Temp files
 nul
