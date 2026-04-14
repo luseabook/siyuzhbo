@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // WechatPayConfig represents WeChat Pay configuration
@@ -56,9 +57,14 @@ type PaymentConfig struct {
 	Huifu  *HuifuPayConfig  `json:"huifu"`
 }
 
+type paymentConfigDB interface {
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
 // PaymentConfigService handles payment configuration business logic
 type PaymentConfigService struct {
-	db  *database.PostgresPool
+	db  paymentConfigDB
 	log *logger.Logger
 	cfg *config.Config
 }
@@ -67,6 +73,10 @@ const maskedSecretPlaceholder = "****"
 
 // NewPaymentConfigService creates a new payment config service
 func NewPaymentConfigService(db *database.PostgresPool, log *logger.Logger, cfg *config.Config) *PaymentConfigService {
+	return newPaymentConfigServiceWithDB(db.Pool(), log, cfg)
+}
+
+func newPaymentConfigServiceWithDB(db paymentConfigDB, log *logger.Logger, cfg *config.Config) *PaymentConfigService {
 	return &PaymentConfigService{db: db, log: log, cfg: cfg}
 }
 
@@ -256,7 +266,7 @@ func (s *PaymentConfigService) GetConfigWithSecrets(ctx context.Context, tenantS
 	`, tenantSchema)
 
 	var wechat WechatPayConfig
-	err := s.db.Pool().QueryRow(ctx, wechatQuery).Scan(
+	err := s.db.QueryRow(ctx, wechatQuery).Scan(
 		&wechat.AppID, &wechat.MchID, &wechat.APIKey, &wechat.APIKeyV3,
 		&wechat.SerialNo, &wechat.PrivateKey, &wechat.Certificate,
 		&wechat.NotifyURL, &wechat.Enabled,
@@ -281,11 +291,12 @@ func (s *PaymentConfigService) GetConfigWithSecrets(ctx context.Context, tenantS
 	alipayQuery := fmt.Sprintf(`
 		SELECT app_id, private_key, public_key, alipay_public_key, notify_url, return_url, enabled
 		FROM %s.alipay_config
+		ORDER BY created_at ASC
 		LIMIT 1
 	`, tenantSchema)
 
 	var alipay AlipayConfig
-	err = s.db.Pool().QueryRow(ctx, alipayQuery).Scan(
+	err = s.db.QueryRow(ctx, alipayQuery).Scan(
 		&alipay.AppID, &alipay.PrivateKey, &alipay.PublicKey,
 		&alipay.AlipayPublicKey, &alipay.NotifyURL, &alipay.ReturnURL, &alipay.Enabled,
 	)
@@ -315,7 +326,7 @@ func (s *PaymentConfigService) GetConfigWithSecrets(ctx context.Context, tenantS
 	s.log.Info("Querying Huifu config from multi-merchant", "query", huifuQuery)
 
 	var huifu HuifuPayConfig
-	err = s.db.Pool().QueryRow(ctx, huifuQuery).Scan(
+	err = s.db.QueryRow(ctx, huifuQuery).Scan(
 		&huifu.SysID, &huifu.ProductID, &huifu.HuifuID, &huifu.PrivateKey,
 		&huifu.PublicKey, &huifu.NotifyURL, &huifu.SubAppID, &huifu.Enabled,
 	)
@@ -355,7 +366,7 @@ func (s *PaymentConfigService) UpdateWechatConfig(ctx context.Context, tenantSch
 		ORDER BY enabled DESC, weight DESC, created_at ASC
 		LIMIT 1
 	`, tenantSchema)
-	err = s.db.Pool().QueryRow(ctx, checkQuery).Scan(&existingID)
+	err = s.db.QueryRow(ctx, checkQuery).Scan(&existingID)
 	if err != nil && err != pgx.ErrNoRows {
 		return fmt.Errorf("failed to query WeChat merchant account: %w", err)
 	}
@@ -376,7 +387,7 @@ func (s *PaymentConfigService) UpdateWechatConfig(ctx context.Context, tenantSch
 		if defaultName == "" {
 			defaultName = "默认微信商户"
 		}
-		_, err = s.db.Pool().Exec(ctx, insertQuery,
+		_, err = s.db.Exec(ctx, insertQuery,
 			uuid.NewString(), defaultName, cfg.AppID, cfg.MchID, encoded.APIKey, encoded.APIKeyV3, cfg.SerialNo,
 			encoded.PrivateKey, encoded.Certificate, cfg.NotifyURL, 1, cfg.Enabled,
 		)
@@ -392,7 +403,7 @@ func (s *PaymentConfigService) UpdateWechatConfig(ctx context.Context, tenantSch
 			private_key = $6, certificate = $7, notify_url = $8, enabled = $9, updated_at = NOW()
 		WHERE id = $10
 	`, tenantSchema)
-	_, err = s.db.Pool().Exec(ctx, updateQuery,
+	_, err = s.db.Exec(ctx, updateQuery,
 		cfg.AppID, cfg.MchID, encoded.APIKey, encoded.APIKeyV3, cfg.SerialNo,
 		encoded.PrivateKey, encoded.Certificate, cfg.NotifyURL, cfg.Enabled, existingID,
 	)
@@ -410,16 +421,19 @@ func (s *PaymentConfigService) UpdateAlipayConfig(ctx context.Context, tenantSch
 		return fmt.Errorf("failed to encrypt Alipay config: %w", err)
 	}
 
-	// Check if config exists
-	checkQuery := fmt.Sprintf(`SELECT COUNT(*) FROM %s.alipay_config`, tenantSchema)
-	var count int
-	err = s.db.Pool().QueryRow(ctx, checkQuery).Scan(&count)
-	if err != nil {
-		return fmt.Errorf("failed to check config: %w", err)
+	var existingID string
+	checkQuery := fmt.Sprintf(`
+		SELECT id
+		FROM %s.alipay_config
+		ORDER BY created_at ASC
+		LIMIT 1
+	`, tenantSchema)
+	err = s.db.QueryRow(ctx, checkQuery).Scan(&existingID)
+	if err != nil && err != pgx.ErrNoRows {
+		return fmt.Errorf("failed to query Alipay config: %w", err)
 	}
 
-	if count == 0 {
-		// Insert new config
+	if err == pgx.ErrNoRows {
 		insertQuery := fmt.Sprintf(`
 			INSERT INTO %s.alipay_config (
 				id, app_id, private_key, public_key, alipay_public_key,
@@ -428,20 +442,20 @@ func (s *PaymentConfigService) UpdateAlipayConfig(ctx context.Context, tenantSch
 				gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7
 			)
 		`, tenantSchema)
-		_, err = s.db.Pool().Exec(ctx, insertQuery,
+		_, err = s.db.Exec(ctx, insertQuery,
 			cfg.AppID, encoded.PrivateKey, encoded.PublicKey, encoded.AlipayPublicKey,
 			cfg.NotifyURL, cfg.ReturnURL, cfg.Enabled,
 		)
 	} else {
-		// Update existing config
 		updateQuery := fmt.Sprintf(`
-			UPDATE %s.alipay_config SET
-				app_id = $1, private_key = $2, public_key = $3,
-				alipay_public_key = $4, notify_url = $5, return_url = $6, enabled = $7
+			UPDATE %s.alipay_config
+			SET app_id = $1, private_key = $2, public_key = $3,
+				alipay_public_key = $4, notify_url = $5, return_url = $6, enabled = $7, updated_at = NOW()
+			WHERE id = $8
 		`, tenantSchema)
-		_, err = s.db.Pool().Exec(ctx, updateQuery,
+		_, err = s.db.Exec(ctx, updateQuery,
 			cfg.AppID, encoded.PrivateKey, encoded.PublicKey, encoded.AlipayPublicKey,
-			cfg.NotifyURL, cfg.ReturnURL, cfg.Enabled,
+			cfg.NotifyURL, cfg.ReturnURL, cfg.Enabled, existingID,
 		)
 	}
 
@@ -470,7 +484,7 @@ func (s *PaymentConfigService) UpdateHuifuConfig(ctx context.Context, tenantSche
 		ORDER BY enabled DESC, weight DESC, created_at ASC
 		LIMIT 1
 	`, tenantSchema)
-	err = s.db.Pool().QueryRow(ctx, checkQuery).Scan(&existingID)
+	err = s.db.QueryRow(ctx, checkQuery).Scan(&existingID)
 	if err != nil && err != pgx.ErrNoRows {
 		return fmt.Errorf("failed to query Huifu merchant account: %w", err)
 	}
@@ -491,7 +505,7 @@ func (s *PaymentConfigService) UpdateHuifuConfig(ctx context.Context, tenantSche
 		if defaultName == "" {
 			defaultName = "默认汇付商户"
 		}
-		_, err = s.db.Pool().Exec(ctx, insertQuery,
+		_, err = s.db.Exec(ctx, insertQuery,
 			uuid.NewString(), defaultName, cfg.SysID, cfg.ProductID, cfg.HuifuID, cfg.SubAppID,
 			encoded.PrivateKey, encoded.PublicKey, cfg.NotifyURL, 1, cfg.Enabled,
 		)
@@ -507,7 +521,7 @@ func (s *PaymentConfigService) UpdateHuifuConfig(ctx context.Context, tenantSche
 			private_key = $5, public_key = $6, notify_url = $7, enabled = $8, updated_at = NOW()
 		WHERE id = $9
 	`, tenantSchema)
-	_, err = s.db.Pool().Exec(ctx, updateQuery,
+	_, err = s.db.Exec(ctx, updateQuery,
 		cfg.SysID, cfg.ProductID, cfg.HuifuID, cfg.SubAppID,
 		encoded.PrivateKey, encoded.PublicKey, cfg.NotifyURL, cfg.Enabled, existingID,
 	)
