@@ -751,6 +751,18 @@ func crmebDynamicAuthMiddleware(jwtConfigService *service.JWTConfigService, defa
 				schemaName = database.GetSchemaName(tokenTenantID)
 			}
 
+			// SECURITY: validate claims before they flow into dynamic SQL.
+			if tokenTenantID != "" {
+				if err := database.ValidateTenantID(tokenTenantID); err != nil {
+					return c.JSON(200, map[string]interface{}{"status": 410001, "msg": "登录已过期，请重新登录"})
+				}
+			}
+			if schemaName != "" {
+				if err := database.ValidateSchemaName(schemaName); err != nil {
+					return c.JSON(200, map[string]interface{}{"status": 410001, "msg": "登录已过期，请重新登录"})
+				}
+			}
+
 			if tokenTenantID != "" {
 				c.Set(string(middleware.TenantIDKey), tokenTenantID)
 			}

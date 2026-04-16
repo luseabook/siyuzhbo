@@ -587,6 +587,10 @@ func (s *UserAuthService) RefreshToken(ctx context.Context, oldToken string) (*U
 	if !ok || tenantSchema == "" {
 		return nil, errors.New("invalid schema in token")
 	}
+	// SECURITY: validate schema before interpolating into dynamic SQL below.
+	if err := database.ValidateSchemaName(tenantSchema); err != nil {
+		return nil, errors.New("invalid schema in token")
+	}
 
 	// Get user info (数据库字段是 openid, 不是 wx_openid)
 	query := fmt.Sprintf(`

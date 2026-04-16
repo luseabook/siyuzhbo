@@ -123,9 +123,22 @@ func DynamicUserAuthMiddleware(provider JWTSecretProvider, defaultSecret string)
 			// Extract tenant_id and schema from claims
 			tokenTenantID, _ := claims["tenant_id"].(string)
 			schemaName, _ := claims["schema"].(string)
-			
+
 			if schemaName == "" && tokenTenantID != "" {
 				schemaName = database.GetSchemaName(tokenTenantID)
+			}
+
+			// SECURITY: validate tenant_id and schema from JWT claims before they
+			// flow into dynamic SQL interpolation across the codebase.
+			if tokenTenantID != "" {
+				if err := database.ValidateTenantID(tokenTenantID); err != nil {
+					return echo.NewHTTPError(http.StatusUnauthorized, "invalid tenant id in token")
+				}
+			}
+			if schemaName != "" {
+				if err := database.ValidateSchemaName(schemaName); err != nil {
+					return echo.NewHTTPError(http.StatusUnauthorized, "invalid tenant schema in token")
+				}
 			}
 
 			if tokenTenantID != "" {
