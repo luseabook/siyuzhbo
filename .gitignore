@@ -37,9 +37,17 @@ frontend/h5-web/.env.production
 *.test
 *.out
 coverage.txt
+coverage.out
+coverage.html
 **/admin-server
+**/admin-server.exe
 **/tenant-server
+**/tenant.exe
 **/tenant-linux*
+**/tenant-backend-linux
+# Explicit backend-root binaries (belt & suspenders)
+admin-backend/admin-server
+tenant-backend/tenant-server
 
 # Vue/Vite
 *.local
@@ -55,6 +63,9 @@ __pycache__/
 *.pyc
 /test.png
 /tenant_*.sql
+tenant-backend/tenant_*.sql
+# Pencil design workfiles (local only)
+*.pen
 
 # Config files with credentials
 **/config/config.yaml
