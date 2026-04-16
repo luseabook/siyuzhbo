@@ -31,8 +31,13 @@
  */
 
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
-import * as echarts from 'echarts'
+import { PieChart } from 'echarts/charts'
+import { LegendComponent, TooltipComponent } from 'echarts/components'
+import { type ECharts, type EChartsOption, init, use } from 'echarts/core'
+import { CanvasRenderer } from 'echarts/renderers'
 import type { TypeDistribution } from '@/api/complaint'
+
+use([PieChart, LegendComponent, TooltipComponent, CanvasRenderer])
 
 interface Props {
   /** 图表标题 */
@@ -61,7 +66,7 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const chartRef = ref<HTMLElement | null>(null)
-let chartInstance: echarts.ECharts | null = null
+let chartInstance: ECharts | null = null
 
 // 是否有数据
 const hasData = computed(() => {
@@ -77,7 +82,7 @@ const initChart = () => {
     chartInstance.dispose()
   }
   
-  chartInstance = echarts.init(chartRef.value)
+  chartInstance = init(chartRef.value)
   updateChart()
 }
 
@@ -93,7 +98,7 @@ const updateChart = () => {
     }
   }))
   
-  const option: echarts.EChartsOption = {
+  const option: EChartsOption = {
     tooltip: {
       trigger: 'item',
       formatter: (params: any) => {

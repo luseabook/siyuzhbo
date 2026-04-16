@@ -1,0 +1,11 @@
+{
+  "tenant-id": "tenant_demo",
+  "app-id": "wxdf483ef8b08a46d9",
+  "api-base-url": "https://zsh5.hezechenxiu.cn/api/v1/user",
+  "api-public-url": "https://zsh5.hezechenxiu.cn/api/v1/public",
+  "static-url": "https://zsh5.hezechenxiu.cn",
+  "ws-url": "wss://zsh5.hezechenxiu.cn",
+  "ws-base-url": "wss://zsh5.hezechenxiu.cn",
+  "backend-origin": "https://zsh5.hezechenxiu.cn",
+  "output-dir": "dist/tenant-builds"
+}

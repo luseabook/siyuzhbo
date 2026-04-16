@@ -30,12 +30,17 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, nextTick, watch } from 'vue'
-import * as echarts from 'echarts'
+import { BarChart, LineChart } from 'echarts/charts'
+import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
+import { type ECharts, type EChartsOption, graphic, init, use } from 'echarts/core'
+import { CanvasRenderer } from 'echarts/renderers'
 import {
   getDistributionTrend,
   type DistributionTrendPeriod,
   type DistributionTrendItem
 } from '@/api/distribution'
+
+use([BarChart, LineChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer])
 
 interface Props {
   title?: string
@@ -60,7 +65,7 @@ const currentPeriod = ref<DistributionTrendPeriod>(props.period)
 const dateRange = ref<[string, string] | null>(null)
 const trendData = ref<DistributionTrendItem[]>([])
 
-let chartInstance: echarts.ECharts | null = null
+let chartInstance: ECharts | null = null
 
 // Initialize default date range (last 30 days)
 function initDateRange() {
@@ -119,10 +124,10 @@ function renderChart() {
   if (!chartRef.value || trendData.value.length === 0) return
 
   if (!chartInstance) {
-    chartInstance = echarts.init(chartRef.value)
+    chartInstance = init(chartRef.value)
   }
 
-  const option: echarts.EChartsOption = {
+  const option: EChartsOption = {
     tooltip: {
       trigger: 'axis',
       axisPointer: { type: 'cross' }
@@ -178,7 +183,7 @@ function renderChart() {
         yAxisIndex: 1,
         data: trendData.value.map(d => d.new_commission),
         areaStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+          color: new graphic.LinearGradient(0, 0, 0, 1, [
             { offset: 0, color: 'rgba(103, 194, 58, 0.3)' },
             { offset: 1, color: 'rgba(103, 194, 58, 0.05)' }
           ])

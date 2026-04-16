@@ -58,8 +58,13 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, nextTick } from 'vue'
-import * as echarts from 'echarts'
+import { BarChart, LineChart } from 'echarts/charts'
+import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
+import { type ECharts, graphic, init, use } from 'echarts/core'
+import { CanvasRenderer } from 'echarts/renderers'
 import { getDashboardChartData, type ChartDataResponse } from '@/api/dashboard'
+
+use([BarChart, LineChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer])
 
 // Props
 const props = defineProps<{
@@ -79,9 +84,9 @@ const orderChartRef = ref<HTMLElement>()
 const userChartRef = ref<HTMLElement>()
 
 // Chart instances
-let salesChart: echarts.ECharts | null = null
-let orderChart: echarts.ECharts | null = null
-let userChart: echarts.ECharts | null = null
+let salesChart: ECharts | null = null
+let orderChart: ECharts | null = null
+let userChart: ECharts | null = null
 
 // Range selections
 const salesRange = ref('7')
@@ -204,7 +209,7 @@ const fetchUserData = async () => {
  */
 const initSalesChart = () => {
   if (!salesChartRef.value) return
-  salesChart = echarts.init(salesChartRef.value)
+  salesChart = init(salesChartRef.value)
   updateSalesChart()
 }
 
@@ -254,7 +259,7 @@ const updateSalesChart = async () => {
       type: 'bar',
       data: data.datasets[0].data,
       itemStyle: {
-        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+        color: new graphic.LinearGradient(0, 0, 0, 1, [
           { offset: 0, color: '#67c23a' },
           { offset: 1, color: '#95d475' }
         ]),
@@ -270,7 +275,7 @@ const updateSalesChart = async () => {
  */
 const initOrderChart = () => {
   if (!orderChartRef.value) return
-  orderChart = echarts.init(orderChartRef.value)
+  orderChart = init(orderChartRef.value)
   updateOrderChart()
 }
 
@@ -327,7 +332,7 @@ const updateOrderChart = async () => {
         borderWidth: 2
       },
       areaStyle: {
-        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+        color: new graphic.LinearGradient(0, 0, 0, 1, [
           { offset: 0, color: 'rgba(64, 158, 255, 0.3)' },
           { offset: 1, color: 'rgba(64, 158, 255, 0.05)' }
         ])
@@ -341,7 +346,7 @@ const updateOrderChart = async () => {
  */
 const initUserChart = () => {
   if (!userChartRef.value) return
-  userChart = echarts.init(userChartRef.value)
+  userChart = init(userChartRef.value)
   updateUserChart()
 }
 

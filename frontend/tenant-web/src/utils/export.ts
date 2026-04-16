@@ -1,8 +1,3 @@
-/**
- * Excel export utility functions
- */
-import * as XLSX from 'xlsx'
-
 export interface ExportColumn {
   key: string
   title: string
@@ -10,15 +5,15 @@ export interface ExportColumn {
   formatter?: (value: any, row: any) => string
 }
 
-/**
- * Export data to Excel file
- */
-export function exportToExcel(
+async function getXLSX() {
+  return import('xlsx')
+}
+
+export async function exportToExcel(
   data: any[],
   columns: ExportColumn[],
   filename: string = 'export'
-): void {
-  // Transform data according to columns
+): Promise<void> {
   const exportData = data.map(row => {
     const exportRow: Record<string, any> = {}
     columns.forEach(col => {
@@ -28,28 +23,18 @@ export function exportToExcel(
     return exportRow
   })
 
-  // Create worksheet
+  const XLSX = await getXLSX()
   const worksheet = XLSX.utils.json_to_sheet(exportData)
+  worksheet['!cols'] = columns.map(col => ({ wch: col.width || 15 }))
 
-  // Set column widths
-  const colWidths = columns.map(col => ({ wch: col.width || 15 }))
-  worksheet['!cols'] = colWidths
-
-  // Create workbook
   const workbook = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(workbook, worksheet, 'Sheet1')
 
-  // Generate filename with timestamp
   const timestamp = new Date().toISOString().slice(0, 10)
   const fullFilename = `${filename}_${timestamp}.xlsx`
-
-  // Download file
   XLSX.writeFile(workbook, fullFilename)
 }
 
-/**
- * Download blob as file
- */
 export function downloadBlob(blob: Blob, filename: string): void {
   const url = window.URL.createObjectURL(blob)
   const link = document.createElement('a')
