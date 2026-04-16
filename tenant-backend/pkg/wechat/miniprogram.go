@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"sync"
 	"time"
 )
@@ -105,7 +106,7 @@ func (c *MiniProgramClient) GetPhoneNumber(accessToken, code string) (*GetPhoneN
 	)
 
 	reqBody := []byte(fmt.Sprintf(`{"code":"%s"}`, code))
-	
+
 	resp, err := http.Post(url, "application/json", bytes.NewReader(reqBody))
 	if err != nil {
 		return nil, fmt.Errorf("请求微信接口失败: %w", err)
@@ -217,16 +218,15 @@ func ClearAllAccessTokenCache() {
 	tokenCacheLock.Unlock()
 }
 
-
 // GetUnlimitedQRCodeRequest 获取小程序码请求参数
 type GetUnlimitedQRCodeRequest struct {
-	Scene     string `json:"scene"`               // 最大32个可见字符
-	Page      string `json:"page,omitempty"`      // 页面路径，不能带参数
-	CheckPath bool   `json:"check_path"`          // 是否检查页面是否存在
+	Scene      string `json:"scene"`                 // 最大32个可见字符
+	Page       string `json:"page,omitempty"`        // 页面路径，不能带参数
+	CheckPath  bool   `json:"check_path"`            // 是否检查页面是否存在
 	EnvVersion string `json:"env_version,omitempty"` // release/trial/develop
-	Width     int    `json:"width,omitempty"`     // 二维码宽度，默认430
-	AutoColor bool   `json:"auto_color"`          // 自动配置线条颜色
-	LineColor *struct {
+	Width      int    `json:"width,omitempty"`       // 二维码宽度，默认430
+	AutoColor  bool   `json:"auto_color"`            // 自动配置线条颜色
+	LineColor  *struct {
 		R int `json:"r"`
 		G int `json:"g"`
 		B int `json:"b"`
@@ -271,4 +271,120 @@ func (c *MiniProgramClient) GetUnlimitedQRCode(accessToken string, req *GetUnlim
 	}
 
 	return body, nil
+}
+
+type CommitCodeRequest struct {
+	TemplateID  int64  `json:"template_id"`
+	ExtJSON     string `json:"ext_json"`
+	UserVersion string `json:"user_version"`
+	UserDesc    string `json:"user_desc"`
+}
+
+type CommonResponse struct {
+	ErrCode int    `json:"errcode"`
+	ErrMsg  string `json:"errmsg"`
+}
+
+type SubmitAuditRequest struct {
+	ItemList    json.RawMessage `json:"item_list"`
+	VersionDesc string          `json:"version_desc,omitempty"`
+}
+
+type SubmitAuditResponse struct {
+	ErrCode int    `json:"errcode"`
+	ErrMsg  string `json:"errmsg"`
+	AuditID int64  `json:"auditid"`
+}
+
+type GetAuditStatusResponse struct {
+	ErrCode int    `json:"errcode"`
+	ErrMsg  string `json:"errmsg"`
+	Status  int    `json:"status"`
+	Reason  string `json:"reason"`
+}
+
+func (c *MiniProgramClient) CommitCode(accessToken string, req *CommitCodeRequest) (*CommonResponse, error) {
+	if req == nil {
+		return nil, errors.New("提交代码请求不能为空")
+	}
+	url := fmt.Sprintf("https://api.weixin.qq.com/wxa/commit?access_token=%s", accessToken)
+	var result CommonResponse
+	if err := c.postJSON(url, req, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+func (c *MiniProgramClient) SubmitAudit(accessToken string, req *SubmitAuditRequest) (*SubmitAuditResponse, error) {
+	if req == nil {
+		return nil, errors.New("提交审核请求不能为空")
+	}
+	url := fmt.Sprintf("https://api.weixin.qq.com/wxa/submit_audit?access_token=%s", accessToken)
+	var result SubmitAuditResponse
+	if err := c.postJSON(url, req, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+func (c *MiniProgramClient) GetAuditStatus(accessToken, auditID string) (*GetAuditStatusResponse, error) {
+	aid, err := strconv.ParseInt(auditID, 10, 64)
+	if err != nil {
+		return nil, fmt.Errorf("审核单号格式错误: %w", err)
+	}
+	url := fmt.Sprintf("https://api.weixin.qq.com/wxa/get_auditstatus?access_token=%s", accessToken)
+	var result GetAuditStatusResponse
+	if err := c.postJSON(url, map[string]int64{"auditid": aid}, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+func (c *MiniProgramClient) Release(accessToken string) (*CommonResponse, error) {
+	url := fmt.Sprintf("https://api.weixin.qq.com/wxa/release?access_token=%s", accessToken)
+	var result CommonResponse
+	if err := c.postJSON(url, map[string]any{}, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+func (c *MiniProgramClient) postJSON(url string, req any, result any) error {
+	reqBody, err := json.Marshal(req)
+	if err != nil {
+		return fmt.Errorf("序列化请求失败: %w", err)
+	}
+
+	resp, err := http.Post(url, "application/json", bytes.NewReader(reqBody))
+	if err != nil {
+		return fmt.Errorf("请求微信接口失败: %w", err)
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return fmt.Errorf("读取响应失败: %w", err)
+	}
+
+	if err := json.Unmarshal(body, result); err != nil {
+		return fmt.Errorf("解析响应失败: %w", err)
+	}
+
+	errCode, errMsg := extractWechatError(result)
+	if errCode != 0 {
+		return fmt.Errorf("微信接口错误: %d - %s", errCode, errMsg)
+	}
+	return nil
+}
+
+func extractWechatError(result any) (int, string) {
+	b, err := json.Marshal(result)
+	if err != nil {
+		return -1, ""
+	}
+	var errResp CommonResponse
+	if err := json.Unmarshal(b, &errResp); err != nil {
+		return -1, ""
+	}
+	return errResp.ErrCode, errResp.ErrMsg
 }

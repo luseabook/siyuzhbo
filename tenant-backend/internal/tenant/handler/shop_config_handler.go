@@ -13,12 +13,10 @@ import (
 	"github.com/labstack/echo/v4"
 )
 
-// ShopConfigHandler handles shop configuration requests
 type ShopConfigHandler struct {
 	service *service.ShopConfigService
 }
 
-// NewShopConfigHandler creates a new shop config handler
 func NewShopConfigHandler(svc *service.ShopConfigService) *ShopConfigHandler {
 	return &ShopConfigHandler{service: svc}
 }
@@ -45,8 +43,20 @@ func sanitizePublicSettings(raw json.RawMessage) json.RawMessage {
 	return filtered
 }
 
-// GetConfig returns the shop configuration
-// GET /api/v1/operator/shop/config or GET /api/v1/public/shop/config
+func miniProgramBuildOrigin(c echo.Context) string {
+	scheme := c.Scheme()
+	if forwardedProto := strings.TrimSpace(c.Request().Header.Get("X-Forwarded-Proto")); forwardedProto != "" {
+		scheme = strings.TrimSpace(strings.Split(forwardedProto, ",")[0])
+	}
+
+	host := c.Request().Host
+	if forwardedHost := strings.TrimSpace(c.Request().Header.Get("X-Forwarded-Host")); forwardedHost != "" {
+		host = strings.TrimSpace(strings.Split(forwardedHost, ",")[0])
+	}
+
+	return strings.TrimRight(fmt.Sprintf("%s://%s", scheme, host), "/")
+}
+
 func (h *ShopConfigHandler) GetConfig(c echo.Context) error {
 	tenantSchema := middleware.GetSchema(c)
 
@@ -68,12 +78,9 @@ func (h *ShopConfigHandler) GetConfig(c echo.Context) error {
 	})
 }
 
-// UpdateConfig updates the shop configuration
-// PUT /api/v1/operator/shop/config
 func (h *ShopConfigHandler) UpdateConfig(c echo.Context) error {
 	tenantSchema := middleware.GetSchema(c)
 
-	// 读取原始请求体
 	body, err := io.ReadAll(c.Request().Body)
 	if err != nil {
 		return c.JSON(http.StatusBadRequest, map[string]interface{}{
@@ -82,7 +89,6 @@ func (h *ShopConfigHandler) UpdateConfig(c echo.Context) error {
 		})
 	}
 
-	// 先解析为 map 以获取 settings 字段
 	var rawData map[string]interface{}
 	if err := json.Unmarshal(body, &rawData); err != nil {
 		return c.JSON(http.StatusBadRequest, map[string]interface{}{
@@ -91,7 +97,6 @@ func (h *ShopConfigHandler) UpdateConfig(c echo.Context) error {
 		})
 	}
 
-	// 解析为 ShopConfig 结构体
 	var config service.ShopConfig
 	if err := json.Unmarshal(body, &config); err != nil {
 		return c.JSON(http.StatusBadRequest, map[string]interface{}{
@@ -100,7 +105,6 @@ func (h *ShopConfigHandler) UpdateConfig(c echo.Context) error {
 		})
 	}
 
-	// 手动处理 settings 字段，确保它被正确序列化为 json.RawMessage
 	if settings, ok := rawData["settings"]; ok && settings != nil {
 		settingsBytes, err := json.Marshal(settings)
 		if err == nil {
@@ -121,8 +125,106 @@ func (h *ShopConfigHandler) UpdateConfig(c echo.Context) error {
 	})
 }
 
-// GetAgreementConfig returns agreement configuration
-// GET /api/v1/operator/agreement/config
+func (h *ShopConfigHandler) GetMiniProgramApp(c echo.Context) error {
+	tenantSchema := middleware.GetSchema(c)
+
+	app, err := h.service.GetMiniProgramApp(c.Request().Context(), tenantSchema)
+	if err != nil {
+		return c.JSON(http.StatusInternalServerError, map[string]interface{}{
+			"code":    1,
+			"message": "failed to get mini program app: " + err.Error(),
+		})
+	}
+
+	return c.JSON(http.StatusOK, map[string]interface{}{
+		"code": 0,
+		"data": app,
+	})
+}
+
+func (h *ShopConfigHandler) UpdateMiniProgramApp(c echo.Context) error {
+	tenantSchema := middleware.GetSchema(c)
+
+	var app service.MiniProgramApp
+	if err := c.Bind(&app); err != nil {
+		return c.JSON(http.StatusBadRequest, map[string]interface{}{
+			"code":    1,
+			"message": "invalid request: " + err.Error(),
+		})
+	}
+
+	if err := h.service.UpdateMiniProgramApp(c.Request().Context(), tenantSchema, &app); err != nil {
+		return c.JSON(http.StatusInternalServerError, map[string]interface{}{
+			"code":    1,
+			"message": "failed to update mini program app: " + err.Error(),
+		})
+	}
+
+	return c.JSON(http.StatusOK, map[string]interface{}{
+		"code":    0,
+		"message": "保存成功",
+	})
+}
+
+func (h *ShopConfigHandler) GetMiniProgramAuditItems(c echo.Context) error {
+	tenantSchema := middleware.GetSchema(c)
+
+	items, err := h.service.GetMiniProgramAuditItems(c.Request().Context(), tenantSchema)
+	if err != nil {
+		return c.JSON(http.StatusInternalServerError, map[string]interface{}{
+			"code":    1,
+			"message": "failed to get mini program audit items: " + err.Error(),
+		})
+	}
+
+	return c.JSON(http.StatusOK, map[string]interface{}{
+		"code": 0,
+		"data": items,
+	})
+}
+
+func (h *ShopConfigHandler) GetMiniProgramBuildConfig(c echo.Context) error {
+	tenantSchema := middleware.GetSchema(c)
+	tenantID := middleware.GetTenantID(c)
+
+	config, err := h.service.GetMiniProgramBuildConfig(c.Request().Context(), tenantID, tenantSchema, miniProgramBuildOrigin(c))
+	if err != nil {
+		return c.JSON(http.StatusInternalServerError, map[string]interface{}{
+			"code":    1,
+			"message": "failed to get mini program build config: " + err.Error(),
+		})
+	}
+
+	return c.JSON(http.StatusOK, map[string]interface{}{
+		"code": 0,
+		"data": config,
+	})
+}
+
+func (h *ShopConfigHandler) UpdateMiniProgramAuditItems(c echo.Context) error {
+	tenantSchema := middleware.GetSchema(c)
+
+	items := make([]service.MiniProgramAuditItem, 0)
+	if err := c.Bind(&items); err != nil {
+		return c.JSON(http.StatusBadRequest, map[string]interface{}{
+			"code":    1,
+			"message": "invalid request: " + err.Error(),
+		})
+	}
+
+	if err := h.service.UpdateMiniProgramAuditItems(c.Request().Context(), tenantSchema, items); err != nil {
+		return c.JSON(http.StatusInternalServerError, map[string]interface{}{
+			"code":    1,
+			"message": "failed to update mini program audit items: " + err.Error(),
+		})
+	}
+
+	return c.JSON(http.StatusOK, map[string]interface{}{
+		"code":    0,
+		"message": "保存成功",
+	})
+}
+
 func (h *ShopConfigHandler) GetAgreementConfig(c echo.Context) error {
 	tenantSchema := middleware.GetSchema(c)
 
@@ -147,8 +249,6 @@ func (h *ShopConfigHandler) GetAgreementConfig(c echo.Context) error {
 	})
 }
 
-// UpdateAgreementConfig updates agreement configuration
-// PUT /api/v1/operator/agreement/config
 func (h *ShopConfigHandler) UpdateAgreementConfig(c echo.Context) error {
 	tenantSchema := middleware.GetSchema(c)
 
@@ -203,9 +303,6 @@ func (h *ShopConfigHandler) UpdateAgreementConfig(c echo.Context) error {
 	})
 }
 
-// GetCustomerServiceConfig returns customer service configuration for mini program
-// GET /api/v1/public/shop/customer-service
-// Requirements 21.3: Return corpId and url for wx.openCustomerServiceChat
 func (h *ShopConfigHandler) GetCustomerServiceConfig(c echo.Context) error {
 	tenantSchema := middleware.GetSchema(c)
 
@@ -223,12 +320,9 @@ func (h *ShopConfigHandler) GetCustomerServiceConfig(c echo.Context) error {
 	})
 }
 
-// TestMiniProgramConfig tests mini program configuration by calling WeChat API
-// POST /api/v1/operator/shop/miniprogram/test
 func (h *ShopConfigHandler) TestMiniProgramConfig(c echo.Context) error {
 	tenantSchema := middleware.GetSchema(c)
 
-	// 获取小程序配置
 	appID, appSecret, err := h.service.GetMiniProgramConfig(c.Request().Context(), tenantSchema)
 	if err != nil {
 		return c.JSON(http.StatusOK, map[string]interface{}{
@@ -237,24 +331,22 @@ func (h *ShopConfigHandler) TestMiniProgramConfig(c echo.Context) error {
 		})
 	}
 
-	// 检查配置是否完整
-	errors := []string{}
+	errs := []string{}
 	if appID == "" {
-		errors = append(errors, "小程序AppID未配置")
+		errs = append(errs, "小程序AppID未配置")
 	}
 	if appSecret == "" {
-		errors = append(errors, "小程序AppSecret未配置")
+		errs = append(errs, "小程序AppSecret未配置")
 	}
 
-	if len(errors) > 0 {
+	if len(errs) > 0 {
 		return c.JSON(http.StatusOK, map[string]interface{}{
 			"success": false,
 			"message": "配置不完整",
-			"errors":  errors,
+			"errors":  errs,
 		})
 	}
 
-	// 调用微信接口获取 access_token 来验证配置
 	url := fmt.Sprintf("https://api.weixin.qq.com/cgi-bin/token?grant_type=client_credential&appid=%s&secret=%s", appID, appSecret)
 	resp, err := http.Get(url)
 	if err != nil {

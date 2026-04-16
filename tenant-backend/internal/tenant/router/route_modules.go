@@ -1,6 +1,9 @@
 package router
 
 import (
+	"os"
+	"strings"
+
 	"live-commerce-tenant/internal/config"
 	"live-commerce-tenant/internal/tenant/handler"
 	"live-commerce-tenant/internal/tenant/repository"
@@ -566,6 +569,8 @@ func registerPaymentAndComplaintRoutes(operator *echo.Group, rooms *echo.Group, 
 	}
 
 	shopConfigHandler := handler.NewShopConfigHandler(shopConfigService)
+	miniProgramReleaseProvider := buildMiniProgramReleaseProvider(db, log)
+	miniProgramReleaseHandler := handler.NewMiniProgramReleaseHandler(service.NewMiniProgramReleaseServiceWithProvider(db, log, miniProgramReleaseProvider))
 	agreementConfig := operator.Group("/agreement")
 	agreementConfig.GET("/config", shopConfigHandler.GetAgreementConfig)
 	agreementConfig.PUT("/config", shopConfigHandler.UpdateAgreementConfig)
@@ -573,6 +578,28 @@ func registerPaymentAndComplaintRoutes(operator *echo.Group, rooms *echo.Group, 
 	shopConfig.GET("/config", shopConfigHandler.GetConfig)
 	shopConfig.PUT("/config", shopConfigHandler.UpdateConfig)
 	shopConfig.POST("/miniprogram/test", shopConfigHandler.TestMiniProgramConfig)
+
+	miniProgram := operator.Group("/miniprogram")
+	miniProgram.GET("/app", shopConfigHandler.GetMiniProgramApp)
+	miniProgram.PUT("/app", shopConfigHandler.UpdateMiniProgramApp)
+	miniProgram.GET("/audit-items", shopConfigHandler.GetMiniProgramAuditItems)
+	miniProgram.PUT("/audit-items", shopConfigHandler.UpdateMiniProgramAuditItems)
+	miniProgram.GET("/build-config", shopConfigHandler.GetMiniProgramBuildConfig)
+	miniProgram.POST("/test", shopConfigHandler.TestMiniProgramConfig)
+	miniProgram.GET("/version-history", miniProgramReleaseHandler.ListVersionHistory)
+	miniProgram.GET("/publish-records", miniProgramReleaseHandler.ListPublishRecords)
+	miniProgram.POST("/upload-experience", miniProgramReleaseHandler.UploadExperience)
+	miniProgram.POST("/submit-audit", miniProgramReleaseHandler.SubmitAudit)
+	miniProgram.POST("/release", miniProgramReleaseHandler.Release)
+	miniProgram.GET("/audit-status", miniProgramReleaseHandler.GetAuditStatus)
+}
+
+func buildMiniProgramReleaseProvider(db *database.PostgresPool, log *logger.Logger) service.MiniProgramReleaseProvider {
+	provider := strings.ToLower(strings.TrimSpace(os.Getenv("MINIPROGRAM_RELEASE_PROVIDER")))
+	if provider == "wechat" {
+		return service.NewWechatMiniProgramReleaseProvider(db, log)
+	}
+	return service.NewStubMiniProgramReleaseProvider()
 }
 
 func registerOperatorContentRoutes(operator *echo.Group, db *database.PostgresPool, log *logger.Logger, diyConfigHandler *handler.DIYConfigHandler) {
