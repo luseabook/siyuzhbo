@@ -155,6 +155,54 @@ func (s *ShopConfigService) UpdateMiniProgramAuditItems(ctx context.Context, ten
 	return s.UpdateConfig(ctx, tenantSchema, config)
 }
 
+// GetShopBanners fetches the banner list from shop settings for public DIY
+// pages. Returns a slice of {image, url} maps, or an empty slice on any
+// error/missing data (public endpoint — must not leak internal errors).
+//
+// Moved here from DIYHandler to restore handler->service->DB layering and
+// ensure schema validation happens inside the service instead of a handler.
+func (s *ShopConfigService) GetShopBanners(ctx context.Context, tenantSchema string) []map[string]interface{} {
+	var shopBanners []map[string]interface{}
+
+	if tenantSchema == "" {
+		return shopBanners
+	}
+	// Normalize: accept either "xxx" or "tenant_xxx"; always end up with prefix.
+	if !strings.HasPrefix(tenantSchema, "tenant_") {
+		tenantSchema = "tenant_" + tenantSchema
+	}
+	// SECURITY: validate before interpolating into dynamic SQL.
+	if err := database.ValidateSchemaName(tenantSchema); err != nil {
+		return shopBanners
+	}
+
+	query := fmt.Sprintf(`SELECT COALESCE(settings, '{}') FROM %s.shop_configs WHERE id = 'default'`, tenantSchema)
+
+	var settingsJSON []byte
+	if err := s.db.Pool().QueryRow(ctx, query).Scan(&settingsJSON); err != nil {
+		return shopBanners
+	}
+
+	var settings map[string]interface{}
+	if err := json.Unmarshal(settingsJSON, &settings); err != nil {
+		return shopBanners
+	}
+
+	banners, ok := settings["banners"].([]interface{})
+	if !ok {
+		return shopBanners
+	}
+	for _, b := range banners {
+		if banner, ok := b.(map[string]interface{}); ok {
+			shopBanners = append(shopBanners, map[string]interface{}{
+				"image": banner["image"],
+				"url":   banner["link"],
+			})
+		}
+	}
+	return shopBanners
+}
+
 func validateMiniProgramAuditItems(items []MiniProgramAuditItem) error {
 	if len(items) > 20 {
 		return fmt.Errorf("%w: 提审配置最多支持20条", ErrInvalidMiniProgramAuditItems)

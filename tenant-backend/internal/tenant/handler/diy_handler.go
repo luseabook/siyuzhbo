@@ -2,10 +2,7 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 	"net/http"
-	"strings"
 
 	"live-commerce-tenant/internal/tenant/service"
 	"live-commerce-tenant/pkg/database"
@@ -30,57 +27,11 @@ func NewDIYHandler(diyService *service.DIYService, shopConfigService *service.Sh
 	}
 }
 
-// getShopBanners 直接从数据库获取店铺轮播图
+// getShopBanners delegates to the ShopConfig service. Kept as a thin
+// handler-local wrapper to minimize the blast radius of this refactor; the
+// real query now lives in service layer where schema validation runs.
 func (h *DIYHandler) getShopBanners(ctx context.Context, tenantSchema string) []map[string]interface{} {
-	var shopBanners []map[string]interface{}
-	
-	// 检查 schema 是否有效
-	if tenantSchema == "" {
-		fmt.Printf("[DIY] getShopBanners: tenantSchema is empty\n")
-		return shopBanners
-	}
-	
-	// 确保 schema 有 tenant_ 前缀
-	if !strings.HasPrefix(tenantSchema, "tenant_") {
-		tenantSchema = "tenant_" + tenantSchema
-	}
-	
-	// 直接查询 settings 字段
-	query := fmt.Sprintf(`SELECT COALESCE(settings, '{}') FROM %s.shop_configs WHERE id = 'default'`, tenantSchema)
-	fmt.Printf("[DIY] getShopBanners query: %s\n", query)
-	
-	var settingsJSON []byte
-	err := h.db.Pool().QueryRow(ctx, query).Scan(&settingsJSON)
-	if err != nil {
-		fmt.Printf("[DIY] Direct query error: %v\n", err)
-		return shopBanners
-	}
-	
-	fmt.Printf("[DIY] Direct query settings: %s\n", string(settingsJSON))
-	
-	// 解析 settings
-	var settings map[string]interface{}
-	if err := json.Unmarshal(settingsJSON, &settings); err != nil {
-		fmt.Printf("[DIY] Failed to unmarshal settings: %v\n", err)
-		return shopBanners
-	}
-	
-	// 提取 banners
-	if banners, ok := settings["banners"].([]interface{}); ok && len(banners) > 0 {
-		for _, b := range banners {
-			if banner, ok := b.(map[string]interface{}); ok {
-				shopBanners = append(shopBanners, map[string]interface{}{
-					"image": banner["image"],
-					"url":   banner["link"],
-				})
-			}
-		}
-		fmt.Printf("[DIY] Found %d banners from shop config\n", len(shopBanners))
-	} else {
-		fmt.Printf("[DIY] No banners found in settings, banners field: %v\n", settings["banners"])
-	}
-	
-	return shopBanners
+	return h.shopConfigService.GetShopBanners(ctx, tenantSchema)
 }
 
 // GetHomePage returns the home page DIY configuration
@@ -90,16 +41,12 @@ func (h *DIYHandler) GetHomePage(c echo.Context) error {
 	tenantSchema := middleware.GetSchema(c)
 	ctx := c.Request().Context()
 	
-	// 调试日志
-	fmt.Printf("[DIY] GetHomePage called, tenantSchema: %s\n", tenantSchema)
-	
+
 	// 获取当前首页配置
 	page, err := h.diyService.GetHomePageConfig(ctx, tenantSchema)
 	if err != nil {
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": err.Error()})
 	}
-	
-	fmt.Printf("[DIY] Got page: id=%s, name=%s, is_home=%v\n", page.ID, page.Name, page.IsHome)
 
 	// 直接从数据库获取店铺轮播图
 	shopBanners := h.getShopBanners(ctx, tenantSchema)
@@ -136,7 +83,6 @@ func (h *DIYHandler) GetHomePage(c echo.Context) error {
 					}
 					props["images"] = newImages
 					compMap["props"] = props
-					fmt.Printf("[DIY] Merged %d shop banners into banner component\n", len(newImages))
 				}
 			}
 			
