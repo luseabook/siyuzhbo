@@ -39,6 +39,8 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [uni()],
+    // Strip console/debugger in production builds; keep them in dev.
+    esbuild: mode === 'production' ? { drop: ['console', 'debugger'] } : {},
     css: {
       preprocessorOptions: {
         scss: {

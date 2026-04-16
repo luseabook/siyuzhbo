@@ -5,7 +5,11 @@ import Components from 'unplugin-vue-components/vite'
 import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 import path from 'path'
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  // Strip console/debugger calls from production bundles without touching
+  // source files. Keeps call sites useful in `npm run dev` and avoids
+  // leaking internal state to end users in production.
+  esbuild: mode === 'production' ? { drop: ['console', 'debugger'] } : {},
   plugins: [
     vue(),
     AutoImport({
@@ -79,4 +83,4 @@ export default defineConfig({
       },
     },
   },
-})
+}))
