@@ -242,7 +242,6 @@ import {
   VideoCamera, Calendar, View, TrendCharts, Star, Clock, Timer,
   Picture, DataAnalysis
 } from '@element-plus/icons-vue'
-import * as echarts from 'echarts'
 import {
   getLiveStatistics,
   getRoomStatistics,
@@ -272,10 +271,10 @@ const deviceChartRef = ref<HTMLElement | null>(null)
 const interactionChartRef = ref<HTMLElement | null>(null)
 
 // Chart instances
-let trendChart: echarts.ECharts | null = null
-let regionChart: echarts.ECharts | null = null
-let deviceChart: echarts.ECharts | null = null
-let interactionChart: echarts.ECharts | null = null
+let trendChart: ECharts | null = null
+let regionChart: ECharts | null = null
+let deviceChart: ECharts | null = null
+let interactionChart: ECharts | null = null
 
 // Helper functions
 function formatNumber(num: number): string {
@@ -387,11 +386,11 @@ function renderTrendChart() {
   if (!trendChartRef.value || !overviewStats.value?.trend) return
 
   if (!trendChart) {
-    trendChart = echarts.init(trendChartRef.value)
+    trendChart = init(trendChartRef.value)
   }
 
   const trend = overviewStats.value.trend
-  const option: echarts.EChartsOption = {
+  const option: EChartsOption = {
     tooltip: {
       trigger: 'axis',
       axisPointer: { type: 'cross' }
@@ -432,7 +431,7 @@ function renderTrendChart() {
         yAxisIndex: 0,
         data: trend.map(d => d.value),
         areaStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+          color: new graphic.LinearGradient(0, 0, 0, 1, [
             { offset: 0, color: 'rgba(64, 158, 255, 0.3)' },
             { offset: 1, color: 'rgba(64, 158, 255, 0.05)' }
           ])
@@ -465,11 +464,11 @@ function renderRegionChart() {
   if (!regionChartRef.value || !roomStats.value?.region_stats) return
 
   if (!regionChart) {
-    regionChart = echarts.init(regionChartRef.value)
+    regionChart = init(regionChartRef.value)
   }
 
   const data = roomStats.value.region_stats.slice(0, 10)
-  const option: echarts.EChartsOption = {
+  const option: EChartsOption = {
     tooltip: {
       trigger: 'item',
       formatter: '{b}: {c} ({d}%)'
@@ -504,7 +503,7 @@ function renderDeviceChart() {
   if (!deviceChartRef.value || !roomStats.value?.device_stats) return
 
   if (!deviceChart) {
-    deviceChart = echarts.init(deviceChartRef.value)
+    deviceChart = init(deviceChartRef.value)
   }
 
   const deviceLabels: Record<string, string> = {
@@ -516,7 +515,7 @@ function renderDeviceChart() {
   }
 
   const data = roomStats.value.device_stats
-  const option: echarts.EChartsOption = {
+  const option: EChartsOption = {
     tooltip: {
       trigger: 'item',
       formatter: '{b}: {c} ({d}%)'
@@ -548,11 +547,11 @@ function renderInteractionChart() {
   if (!interactionChartRef.value || !roomStats.value?.interaction_trend) return
 
   if (!interactionChart) {
-    interactionChart = echarts.init(interactionChartRef.value)
+    interactionChart = init(interactionChartRef.value)
   }
 
   const trend = roomStats.value.interaction_trend
-  const option: echarts.EChartsOption = {
+  const option: EChartsOption = {
     tooltip: {
       trigger: 'axis'
     },

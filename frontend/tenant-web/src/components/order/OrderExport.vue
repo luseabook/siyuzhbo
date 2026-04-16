@@ -220,7 +220,7 @@ async function handleExport() {
     const columns = fieldOptions.filter(f => exportForm.fields.includes(f.key))
 
     // Export to Excel
-    exportToExcel(exportData, columns, '订单列表')
+    await exportToExcel(exportData, columns, '订单列表')
 
     ElMessage.success(`成功导出 ${exportData.length} 条订单`)
     visible.value = false

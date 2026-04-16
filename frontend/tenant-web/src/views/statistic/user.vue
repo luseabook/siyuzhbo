@@ -201,8 +201,13 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { User, UserFilled, Promotion, Share, Download } from '@element-plus/icons-vue'
-import * as echarts from 'echarts'
+import { LineChart, PieChart } from 'echarts/charts'
+import { GridComponent, TooltipComponent } from 'echarts/components'
+import { type ECharts, graphic, init, use } from 'echarts/core'
+import { CanvasRenderer } from 'echarts/renderers'
 import { getUserStatistics, type DailyStatistic } from '@/api/statistic'
+
+use([LineChart, PieChart, GridComponent, TooltipComponent, CanvasRenderer])
 
 // Extended daily statistic with cumulative and active
 interface ExtendedDailyStatistic extends DailyStatistic {
@@ -249,8 +254,8 @@ const activityData = ref({
 // Chart refs
 const trendChartRef = ref<HTMLElement>()
 const activityChartRef = ref<HTMLElement>()
-let trendChart: echarts.ECharts | null = null
-let activityChart: echarts.ECharts | null = null
+let trendChart: ECharts | null = null
+let activityChart: ECharts | null = null
 
 /**
  * Format number with thousand separators
@@ -378,7 +383,7 @@ const fetchUserData = async () => {
  */
 const initTrendChart = () => {
   if (!trendChartRef.value) return
-  trendChart = echarts.init(trendChartRef.value)
+  trendChart = init(trendChartRef.value)
   updateTrendChart()
 }
 
@@ -453,7 +458,7 @@ const updateTrendChart = () => {
         borderWidth: 2
       },
       areaStyle: {
-        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+        color: new graphic.LinearGradient(0, 0, 0, 1, [
           { offset: 0, color: gradientColor[0] },
           { offset: 1, color: gradientColor[1] }
         ])
@@ -467,7 +472,7 @@ const updateTrendChart = () => {
  */
 const initActivityChart = () => {
   if (!activityChartRef.value) return
-  activityChart = echarts.init(activityChartRef.value)
+  activityChart = init(activityChartRef.value)
   updateActivityChart()
 }
 

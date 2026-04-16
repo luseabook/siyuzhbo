@@ -551,7 +551,7 @@ async function handleExport() {
       { key: 'paid_at', title: '打款时间', width: 20 }
     ]
 
-    exportToExcel(res.data || [], columns, '提现记录')
+    await exportToExcel(res.data || [], columns, '提现记录')
     ElMessage.success('导出成功')
   } catch (error) {
     console.error('Failed to export:', error)

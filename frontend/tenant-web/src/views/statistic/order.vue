@@ -112,7 +112,10 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
-import * as echarts from 'echarts'
+import { BarChart, LineChart, PieChart } from 'echarts/charts'
+import { GridComponent, LegendComponent, TooltipComponent, ToolboxComponent } from 'echarts/components'
+import { type ECharts, init, use } from 'echarts/core'
+import { CanvasRenderer } from 'echarts/renderers'
 import {
   getOrderBasicStats,
   getOrderTrendData,
@@ -120,6 +123,8 @@ import {
   getOrderTypeData,
   type AnalysisItem
 } from '@/api/statistic'
+
+use([BarChart, LineChart, PieChart, GridComponent, LegendComponent, TooltipComponent, ToolboxComponent, CanvasRenderer])
 
 // 日期快捷选项
 const dateShortcuts = [
@@ -167,7 +172,7 @@ const typeList = ref<AnalysisItem[]>([])
 const trendChartRef = ref<HTMLElement>()
 const channelChartRef = ref<HTMLElement>()
 const typeChartRef = ref<HTMLElement>()
-let charts: echarts.ECharts[] = []
+let charts: ECharts[] = []
 
 function initDefaultTime() {
   const end = new Date()
@@ -264,7 +269,7 @@ async function fetchTypeData() {
 function renderTrendChart(xAxis: string[], series: any[]) {
   if (!trendChartRef.value) return
   
-  const chart = echarts.init(trendChartRef.value)
+  const chart = init(trendChartRef.value)
   charts.push(chart)
   
   const colors = ['#5B8FF9', '#5AD8A6', '#FFAB2B', '#5D7092']
@@ -292,7 +297,7 @@ function renderPieChart(type: 'channel' | 'type') {
   
   if (!chartRef) return
   
-  const chart = echarts.init(chartRef)
+  const chart = init(chartRef)
   charts.push(chart)
   
   chart.setOption({

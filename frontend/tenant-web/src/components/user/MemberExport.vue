@@ -63,27 +63,22 @@
 import { ref, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Download } from '@element-plus/icons-vue'
-import * as XLSX from 'xlsx'
 import { exportMembers, getLevelLabel, type MemberFilter, type MemberExportItem } from '@/api/member'
 
-// Props
 const props = defineProps<{
   modelValue: boolean
   filter?: MemberFilter
 }>()
 
-// Emits
 const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void
 }>()
 
-// Computed
 const visible = computed({
   get: () => props.modelValue,
   set: (val) => emit('update:modelValue', val)
 })
 
-// Export fields configuration
 const exportFields = [
   { value: 'member_id', label: '会员ID' },
   { value: 'nickname', label: '昵称' },
@@ -95,11 +90,13 @@ const exportFields = [
   { value: 'promoter_name', label: '上级推荐人' }
 ]
 
-// State
 const selectedFields = ref<string[]>(['member_id', 'nickname', 'phone', 'level', 'balance', 'points', 'register_time', 'promoter_name'])
 const exporting = ref(false)
 
-// Export handler
+async function getXLSX() {
+  return import('xlsx')
+}
+
 async function handleExport() {
   if (selectedFields.value.length === 0) {
     ElMessage.warning('请至少选择一个导出字段')
@@ -109,20 +106,18 @@ async function handleExport() {
   exporting.value = true
   try {
     const result = await exportMembers(props.filter || {})
-    
+
     if (!result.data || result.data.length === 0) {
       ElMessage.warning('没有符合条件的会员数据')
       return
     }
 
-    // Build export data based on selected fields
     const exportData = result.data.map((item: MemberExportItem) => {
       const row: Record<string, any> = {}
       selectedFields.value.forEach(field => {
         const fieldConfig = exportFields.find(f => f.value === field)
         if (fieldConfig) {
           let value = item[field as keyof MemberExportItem]
-          // Format level
           if (field === 'level' && value) {
             value = getLevelLabel(value as any)
           }
@@ -132,11 +127,10 @@ async function handleExport() {
       return row
     })
 
-    // Create workbook and worksheet
+    const XLSX = await getXLSX()
     const wb = XLSX.utils.book_new()
     const ws = XLSX.utils.json_to_sheet(exportData)
 
-    // Set column widths
     const colWidths = selectedFields.value.map(field => {
       if (field === 'member_id') return { wch: 36 }
       if (field === 'phone') return { wch: 15 }
@@ -147,7 +141,6 @@ async function handleExport() {
 
     XLSX.utils.book_append_sheet(wb, ws, '会员数据')
 
-    // Generate filename with date
     const fileName = `会员数据_${new Date().toISOString().slice(0, 10)}.xlsx`
     XLSX.writeFile(wb, fileName)
 
@@ -161,12 +154,10 @@ async function handleExport() {
   }
 }
 
-// Close handler
 function handleClose() {
   visible.value = false
 }
 
-// Reset on open
 watch(() => props.modelValue, (val) => {
   if (val) {
     selectedFields.value = ['member_id', 'nickname', 'phone', 'level', 'balance', 'points', 'register_time', 'promoter_name']

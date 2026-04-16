@@ -176,13 +176,16 @@
 import { ref, computed, watch } from 'vue'
 import { ElMessage, type UploadInstance, type UploadFile, type UploadRawFile } from 'element-plus'
 import { Download, UploadFilled } from '@element-plus/icons-vue'
-import * as XLSX from 'xlsx'
 import {
   getPendingShipmentOrders,
   batchShipOrders,
   type PendingShipmentOrder,
   type BatchShipItem
 } from '@/api/order'
+
+async function getXLSX() {
+  return import('xlsx')
+}
 
 // Props
 const props = defineProps<{
@@ -483,9 +486,10 @@ async function submitBatchShip() {
 }
 
 // Download failed list
-function downloadFailedList() {
+async function downloadFailedList() {
   if (failedItems.value.length === 0) return
 
+  const XLSX = await getXLSX()
   const wb = XLSX.utils.book_new()
   const exportData = failedItems.value.map(item => ({
     '订单号': item.order_no,

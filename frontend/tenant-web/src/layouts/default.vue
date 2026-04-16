@@ -60,14 +60,13 @@
               <el-icon><VideoCamera /></el-icon>
               <span>直播管理</span>
             </template>
-            <el-menu-item index="/live/list">直播间列表</el-menu-item>
-            <el-menu-item index="/live/robot">机器人库</el-menu-item>
-            <el-menu-item index="/live/reward">观看奖励</el-menu-item>
-            <el-menu-item index="/live/red-packet">红包管理</el-menu-item>
-            <el-menu-item index="/live/coupon">优惠券管理</el-menu-item>
-            <el-menu-item index="/live/playback">录播管理</el-menu-item>
-            <el-menu-item index="/live/push-logs">推流日志</el-menu-item>
-            <el-menu-item index="/live/push-data">流量统计</el-menu-item>
+            <el-menu-item
+              v-for="item in liveMenuItems"
+              :key="item.path"
+              :index="item.path"
+            >
+              {{ item.title }}
+            </el-menu-item>
           </el-sub-menu>
           <el-sub-menu index="user">
             <template #title>
@@ -84,16 +83,13 @@
               <el-icon><Share /></el-icon>
               <span>分销管理</span>
             </template>
-            <el-menu-item index="/distribution/overview">分销统计</el-menu-item>
-            <el-menu-item index="/distribution/config">分销配置</el-menu-item>
-            <el-menu-item index="/distribution/promoter">推广员列表</el-menu-item>
-            <el-menu-item index="/distribution/spread-customer">推广客户</el-menu-item>
-            <el-menu-item index="/distribution/level">推广员等级</el-menu-item>
-            <!-- <el-menu-item index="/distribution/commission-policy">分佣政策</el-menu-item> -->
-            <el-menu-item index="/distribution/order">推广订单</el-menu-item>
-            <el-menu-item index="/distribution/commission">佣金记录</el-menu-item>
-            <el-menu-item index="/distribution/withdraw">分销提现</el-menu-item>
-            <el-menu-item index="/distribution/rebind-log">换绑日志</el-menu-item>
+            <el-menu-item
+              v-for="item in distributionMenuItems"
+              :key="item.path"
+              :index="item.path"
+            >
+              {{ item.title }}
+            </el-menu-item>
           </el-sub-menu>
           <el-sub-menu index="finance">
             <template #title>
@@ -109,18 +105,13 @@
               <el-icon><Present /></el-icon>
               <span>营销中心</span>
             </template>
-            <el-menu-item index="/marketing/center">营销总览</el-menu-item>
-            <el-menu-item index="/marketing/coupon">优惠券管理</el-menu-item>
-            <el-menu-item index="/marketing/promotion">促销活动</el-menu-item>
-            <el-menu-item index="/marketing/seckill">秒杀活动</el-menu-item>
-            <el-menu-item index="/marketing/combination">拼团活动</el-menu-item>
-            <el-menu-item index="/marketing/sign-in">签到有礼</el-menu-item>
-            <el-menu-item index="/marketing/points-mall">积分商城</el-menu-item>
-            <el-menu-item index="/marketing/task-center">任务中心</el-menu-item>
-            <el-menu-item index="/marketing/bargain">砍价活动</el-menu-item>
-            <el-menu-item index="/marketing/presale">预售活动</el-menu-item>
-            <el-menu-item index="/marketing/lottery">转盘抽奖</el-menu-item>
-            <el-menu-item index="/marketing/newcomer">新人专享</el-menu-item>
+            <el-menu-item
+              v-for="item in marketingMenuItems"
+              :key="item.path"
+              :index="item.path"
+            >
+              {{ item.title }}
+            </el-menu-item>
           </el-sub-menu>
           <el-sub-menu index="logistics">
             <template #title>
@@ -171,20 +162,14 @@
               <el-icon><Setting /></el-icon>
               <span>系统管理</span>
             </template>
-            <el-menu-item index="/settings/shop">店铺设置</el-menu-item>
-            <el-menu-item index="/settings/miniprogram">
-              <el-icon><Iphone /></el-icon>
-              小程序配置
+            <el-menu-item
+              v-for="item in settingsMenuItems"
+              :key="item.path"
+              :index="item.path"
+            >
+              <el-icon v-if="item.icon"><component :is="item.icon" /></el-icon>
+              {{ item.title }}
             </el-menu-item>
-            <el-menu-item index="/settings/payment">支付配置</el-menu-item>
-            <el-menu-item index="/settings/trade">交易设置</el-menu-item>
-            <el-menu-item index="/settings/sms">短信通道配置</el-menu-item>
-            <el-menu-item index="/settings/feature-switch">功能开关</el-menu-item>
-            <el-menu-item index="/settings/operator">操作员管理</el-menu-item>
-            <el-menu-item index="/settings/role">角色权限</el-menu-item>
-            <el-menu-item index="/settings/form">万能表单</el-menu-item>
-            <el-menu-item index="/settings/attachment">素材管理</el-menu-item>
-            <el-menu-item index="/settings/operation-log">操作日志</el-menu-item>
           </el-sub-menu>
         </el-menu>
       </el-scrollbar>
@@ -307,82 +292,61 @@ const passwordRules: FormRules = {
   ]
 }
 
+const liveMenuItems = [
+  { path: '/live/list', title: '直播间列表' },
+  { path: '/live/robot', title: '机器人库' },
+  { path: '/live/reward', title: '观看奖励' },
+  { path: '/live/red-packet', title: '红包管理' },
+  { path: '/live/coupon', title: '优惠券管理' },
+  { path: '/live/playback', title: '录播管理' },
+  { path: '/live/push-logs', title: '推流日志' },
+  { path: '/live/push-data', title: '流量统计' }
+]
+
+const distributionMenuItems = [
+  { path: '/distribution/overview', title: '分销统计' },
+  { path: '/distribution/config', title: '分销配置' },
+  { path: '/distribution/promoter', title: '推广员列表' },
+  { path: '/distribution/spread-customer', title: '推广客户' },
+  { path: '/distribution/level', title: '推广员等级' },
+  { path: '/distribution/order', title: '推广订单' },
+  { path: '/distribution/commission', title: '佣金记录' },
+  { path: '/distribution/withdraw', title: '分销提现' },
+  { path: '/distribution/rebind-log', title: '换绑日志' }
+]
+
+const marketingMenuItems = [
+  { path: '/marketing/center', title: '营销中心' },
+  { path: '/marketing/coupon', title: '优惠券管理' },
+  { path: '/marketing/promotion', title: '促销活动管理' },
+  { path: '/marketing/seckill', title: '秒杀活动管理' },
+  { path: '/marketing/combination', title: '拼团活动管理' },
+  { path: '/marketing/sign-in', title: '签到有礼' },
+  { path: '/marketing/points-mall', title: '积分商城' },
+  { path: '/marketing/task-center', title: '任务中心' },
+  { path: '/marketing/bargain', title: '砍价活动' },
+  { path: '/marketing/presale', title: '预售活动' },
+  { path: '/marketing/lottery', title: '抽奖活动' },
+  { path: '/marketing/newcomer', title: '新人专享' }
+]
+
+const settingsMenuItems = [
+  { path: '/settings/shop', title: '店铺设置' },
+  { path: '/settings/miniprogram', title: '小程序配置', icon: Iphone },
+  { path: '/settings/payment', title: '支付配置' },
+  { path: '/settings/trade', title: '交易设置' },
+  { path: '/settings/sms', title: '短信通道配置' },
+  { path: '/settings/feature-switch', title: '功能开关' },
+  { path: '/settings/operator', title: '操作员管理' },
+  { path: '/settings/role', title: '角色权限' },
+  { path: '/settings/form', title: '万能表单' },
+  { path: '/settings/attachment', title: '素材管理' },
+  { path: '/settings/operation-log', title: '操作日志' }
+]
+
 const pageTitle = computed(() => {
-  const titles: Record<string, string> = {
-    '/dashboard': '首页工作台',
-    '/product/list': '商品列表',
-    '/product/category': '商品分类',
-    '/order/list': '订单列表',
-    '/order/aftersale': '售后管理',
-    '/live/list': '直播间列表',
-    '/live/robot': '机器人库',
-    '/live/reward': '观看奖励',
-    '/live/red-packet': '红包管理',
-    '/live/coupon': '优惠券管理',
-    '/live/playback': '录播管理',
-    '/live/push-logs': '推流日志',
-    '/live/push-data': '流量统计',
-    '/user/member': '会员列表',
-    '/distribution/overview': '分销统计',
-    '/distribution/config': '分销配置',
-    '/distribution/promoter': '推广员列表',
-    '/distribution/level': '推广员等级',
-    '/distribution/order': '推广订单',
-    '/distribution/commission': '佣金记录',
-    '/distribution/withdraw': '分销提现',
-    '/distribution/spread-customer': '推广客户',
-    '/distribution/commission-policy': '分佣政策',
-    '/distribution/rebind-log': '换绑日志',
-    '/finance/capital-flow': '资金流水',
-    '/finance/commission': '佣金管理',
-    '/finance/withdraw': '提现管理',
-    '/logistics/express': '快递公司',
-    '/logistics/freight': '运费模板',
-    '/marketing/coupon': '优惠券管理',
-    '/marketing/promotion': '促销活动',
-    '/marketing/seckill': '秒杀活动',
-    '/marketing/combination': '拼团活动',
-    '/statistic/product': '商品统计',
-    '/statistic/transaction': '交易统计',
-    '/statistic/order': '订单统计',
-    '/statistic/sales': '销售统计',
-    '/statistic/user': '用户统计',
-    '/settings/shop': '店铺设置',
-    '/settings/miniprogram': '小程序配置',
-    '/settings/payment': '支付配置',
-    '/settings/feature-switch': '功能开关',
-    '/settings/operator': '操作员管理',
-    '/settings/role': '角色权限',
-    '/diy': '店铺装修',
-    '/diy/templates': '首页装修',
-    '/diy/theme': '主题风格',
-    '/diy/category': '商品分类装修',
-    '/diy/user-center': '个人中心装修',
-    '/diy/product-detail': '商品详情装修',
-    '/diy/floating-menu': '悬浮菜单',
-    '/complaint': '投诉列表',
-    '/complaint/dashboard': '客诉统计',
-    '/member/points-settings': '积分配置',
-    '/member/points-detail': '积分明细',
-    '/settings/trade': '交易设置',
-    '/settings/sms': '短信通道配置',
-    '/marketing/center': '营销中心',
-    '/marketing/sign-in': '签到有礼',
-    '/marketing/points-mall': '积分商城',
-    '/marketing/task-center': '任务中心',
-    '/store/list': '门店管理',
-    '/store/clerks': '店员管理',
-    '/store/verifications': '核销记录',
-    '/marketing/bargain': '砍价活动',
-    '/marketing/presale': '预售活动',
-    '/marketing/lottery': '转盘抽奖',
-    '/logistics/waybill': '电子面单',
-    '/settings/form': '万能表单',
-    '/settings/attachment': '素材管理',
-    '/settings/operation-log': '操作日志',
-    '/marketing/newcomer': '新人专享'
-  }
-  return titles[route.path] || ''
+  const matchedRoute = [...route.matched].reverse().find(item => item.meta?.title)
+  return typeof matchedRoute?.meta?.title === 'string' ? matchedRoute.meta.title : ''
 })
 
 function showChangePassword() {

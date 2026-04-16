@@ -413,7 +413,7 @@ async function handleExport() {
       { key: 'mark', title: '备注', width: 25 }
     ]
 
-    exportToExcel(res.data || [], columns, '资金流水')
+    await exportToExcel(res.data || [], columns, '资金流水')
     ElMessage.success('导出成功')
   } catch (error) {
     console.error('Failed to export:', error)

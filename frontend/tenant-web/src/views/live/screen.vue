@@ -92,7 +92,7 @@
             />
           </div>
           <!-- 直播播放器 -->
-          <LivePlayer
+          <AsyncLivePlayer
             v-if="playUrl"
             :play-url="playUrl"
             :rts-url="useRts ? rtsUrl : ''"
@@ -127,7 +127,7 @@
             <div class="control-panel">
               <div class="control-section">
                 <div class="section-title">红包管理</div>
-                <RedPacketSendPanel
+                <AsyncRedPacketSendPanel
                   ref="redPacketPanelRef"
                   :room-id="roomId"
                   :send-message="sendMessage"
@@ -137,7 +137,7 @@
               
               <div class="control-section">
                 <div class="section-title">机器人</div>
-                <RoomRobotList
+                <AsyncRoomRobotList
                   ref="roomRobotListRef"
                   :room-id="roomId"
                   @robot-message="handleRobotMessage"
@@ -190,7 +190,7 @@
               </div>
               <!-- 商品列表组件 -->
               <div class="product-list-wrapper">
-                <RoomProductList
+                <AsyncRoomProductList
                   ref="roomProductListRef"
                   :room-id="roomId"
                   :sortable="true"
@@ -238,7 +238,7 @@
             </template>
             <div class="rtc-panel">
               <div class="rtc-left">
-                <RTCControlPanel
+                <AsyncRTCControlPanel
                   ref="rtcControlPanelRef"
                   :room-id="roomId"
                   :room-status="room.status || 'pending'"
@@ -247,14 +247,14 @@
                 />
               </div>
               <div class="rtc-right">
-                <RTCRequestList
+                <AsyncRTCRequestList
                   v-if="rtcEnabled"
                   ref="rtcRequestListRef"
                   :room-id="roomId"
                   @request-processed="handleRTCRequestProcessed"
                   @count-change="handleRTCPendingCountChange"
                 />
-                <RTCParticipants
+                <AsyncRTCParticipants
                   v-if="rtcEnabled"
                   :room-id="roomId"
                   :participants="rtcParticipants"
@@ -302,7 +302,7 @@
       <!-- Right Panel: 互动消息 -->
       <div class="right-panel">
         <div class="message-area">
-          <MessageList
+          <AsyncMessageList
             ref="messageListRef"
             :room-id="roomId"
             @message-deleted="handleMessageDeleted"
@@ -332,7 +332,7 @@
                 </div>
               </div>
             </template>
-          </MessageList>
+          </AsyncMessageList>
         </div>
         <div class="message-input">
           <el-input 
@@ -348,7 +348,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, defineAsyncComponent, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { VideoCamera, MoreFilled, Close } from '@element-plus/icons-vue'
@@ -376,16 +376,22 @@ import {
   type RoomProduct,
   type ScreenRobotItem,
 } from '@/api/live'
-import RoomProductList from '@/components/live/RoomProductList.vue'
-import RoomRobotList from '@/components/live/RoomRobotList.vue'
-import MessageList from '@/components/live/MessageList.vue'
-import RedPacketSendPanel from '@/components/live/RedPacketSendPanel.vue'
-import LivePlayer from '@/components/live/LivePlayer.vue'
-import RTCControlPanel from '@/components/live/rtc/RTCControlPanel.vue'
-import RTCRequestList from '@/components/live/rtc/RTCRequestList.vue'
-import RTCParticipants from '@/components/live/rtc/RTCParticipants.vue'
 import RTCPipOverlay from '@/components/live/rtc/RTCPipOverlay.vue'
+import type MessageList from '@/components/live/MessageList.vue'
+import type RedPacketSendPanel from '@/components/live/RedPacketSendPanel.vue'
+import type RoomRobotList from '@/components/live/RoomRobotList.vue'
+import type RTCControlPanel from '@/components/live/rtc/RTCControlPanel.vue'
+import type RTCRequestList from '@/components/live/rtc/RTCRequestList.vue'
 import type { RTCStatusResponse, RTCParticipant } from '@/api/rtc'
+
+const AsyncMessageList = defineAsyncComponent(() => import('@/components/live/MessageList.vue'))
+const AsyncRoomProductList = defineAsyncComponent(() => import('@/components/live/RoomProductList.vue'))
+const AsyncRoomRobotList = defineAsyncComponent(() => import('@/components/live/RoomRobotList.vue'))
+const AsyncRedPacketSendPanel = defineAsyncComponent(() => import('@/components/live/RedPacketSendPanel.vue'))
+const AsyncLivePlayer = defineAsyncComponent(() => import('@/components/live/LivePlayer.vue'))
+const AsyncRTCControlPanel = defineAsyncComponent(() => import('@/components/live/rtc/RTCControlPanel.vue'))
+const AsyncRTCRequestList = defineAsyncComponent(() => import('@/components/live/rtc/RTCRequestList.vue'))
+const AsyncRTCParticipants = defineAsyncComponent(() => import('@/components/live/rtc/RTCParticipants.vue'))
 
 const route = useRoute()
 const roomId = route.params.roomId as string

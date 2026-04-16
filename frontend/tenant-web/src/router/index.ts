@@ -97,6 +97,8 @@ const routes: RouteRecordRaw[] = [
       // 系统设置
       { path: 'settings/shop', name: 'ShopSettings', component: () => import('@/views/settings/ShopConfig.vue'), meta: { title: '店铺设置', icon: 'Setting' } },
       { path: 'settings/miniprogram', name: 'MiniProgramConfig', component: () => import('@/views/settings/MiniProgramConfig.vue'), meta: { title: '小程序配置', icon: 'Iphone' } },
+      { path: 'settings/miniprogram/version-history', name: 'MiniProgramVersionHistory', component: () => import('@/views/settings/MiniProgramVersionHistory.vue'), meta: { title: '版本历史' } },
+      { path: 'settings/miniprogram/publish-records', name: 'MiniProgramPublishRecords', component: () => import('@/views/settings/MiniProgramPublishRecords.vue'), meta: { title: '发布记录' } },
       { path: 'settings/payment', name: 'PaymentSettings', component: () => import('@/views/settings/PaymentConfig.vue'), meta: { title: '支付配置' } },
       { path: 'settings/feature-switch', name: 'FeatureSwitchConfig', component: () => import('@/views/settings/featureSwitch.vue'), meta: { title: '功能开关配置' } },
       { path: 'settings/operator', name: 'OperatorList', component: () => import('@/views/settings/operator-list.vue'), meta: { title: '操作员管理' } },
@@ -137,7 +139,6 @@ const routes: RouteRecordRaw[] = [
       // ===== P0 升级模块 =====
       { path: 'settings/operation-log', name: 'OperationLog', component: () => import('@/views/settings/operation-log.vue'), meta: { title: '操作日志' } },
       { path: 'settings/attachment', name: 'AttachmentManager', component: () => import('@/views/settings/attachment.vue'), meta: { title: '素材管理' } },
-      { path: 'marketing/promotion', name: 'PromotionManage', component: () => import('@/views/marketing/promotion.vue'), meta: { title: '满减满折' } },
       { path: 'marketing/newcomer', name: 'NewcomerBenefit', component: () => import('@/views/marketing/newcomer.vue'), meta: { title: '新人专享' } },
     ]
   }

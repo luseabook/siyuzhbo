@@ -157,7 +157,6 @@ import { defaultFooterConfig } from '@/components/diy/components/defaults'
 import { getDiyPage, updateDiyPage, publishDiyPage, createDiyPage } from '@/api/diy'
 import type { PageConfig } from '@/api/diy'
 import type { FooterConfig, DIYComponent } from '@/components/diy/components/types'
-import QRCode from 'qrcode'
 
 import { createEditorSnapshot, restoreEditorSnapshot, type EditorStateSnapshot } from './editorHistory'
 
@@ -216,6 +215,10 @@ const previewTab = ref('qrcode')
 const previewUrl = ref('')
 const generatingQR = ref(false)
 const qrcodeCanvas = ref<HTMLCanvasElement | null>(null)
+
+async function getQRCode() {
+  return import('qrcode')
+}
 
 const selectedComponent = computed(() => {
   if (selectedIndex.value >= 0 && selectedIndex.value < components.value.length) {
@@ -383,6 +386,7 @@ async function generateQRCode() {
   try {
     previewUrl.value = generatePreviewUrlValue()
     
+    const QRCode = await getQRCode()
     await QRCode.toCanvas(qrcodeCanvas.value, previewUrl.value, {
       width: 200,
       margin: 2,

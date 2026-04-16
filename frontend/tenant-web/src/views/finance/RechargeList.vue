@@ -668,7 +668,7 @@ async function handleExport() {
       { key: 'remark', title: '备注', width: 25 }
     ]
 
-    exportToExcel(res.data || [], columns, '充值记录')
+    await exportToExcel(res.data || [], columns, '充值记录')
     ElMessage.success('导出成功')
   } catch (error) {
     console.error('Failed to export:', error)

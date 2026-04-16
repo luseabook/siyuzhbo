@@ -132,7 +132,10 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted, onUnmounted, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
-import * as echarts from 'echarts'
+import { BarChart, LineChart } from 'echarts/charts'
+import { GridComponent, LegendComponent, TooltipComponent, ToolboxComponent } from 'echarts/components'
+import { type ECharts, init, use } from 'echarts/core'
+import { CanvasRenderer } from 'echarts/renderers'
 import StatCard from './components/StatCard.vue'
 import {
   getProductBasicStats,
@@ -142,6 +145,8 @@ import {
   type ProductBasicStats,
   type ProductRankItem
 } from '@/api/statistic'
+
+use([BarChart, LineChart, GridComponent, LegendComponent, TooltipComponent, ToolboxComponent, CanvasRenderer])
 
 // 日期快捷选项
 const dateShortcuts = [
@@ -262,7 +267,7 @@ const rankList = ref<ProductRankItem[]>([])
 
 // 图表
 const trendChartRef = ref<HTMLElement>()
-let trendChart: echarts.ECharts | null = null
+let trendChart: ECharts | null = null
 
 // 初始化默认时间（近30天）
 function initDefaultTime() {
@@ -432,9 +437,9 @@ async function fetchRankList() {
 
 // 初始化图表
 function initChart() {
-  if (trendChartRef.value) {
-    trendChart = echarts.init(trendChartRef.value)
-  }
+  if (!trendChartRef.value) return
+  trendChart?.dispose()
+  trendChart = init(trendChartRef.value)
 }
 
 // 窗口resize

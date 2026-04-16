@@ -73,7 +73,7 @@ export const useUserStore = defineStore('user', () => {
     const baseUrl = (import.meta as any).env?.VITE_STATIC_URL || ''
     // #endif
     // #ifndef H5
-    const baseUrl = 'https://zsh5.hezechenxiu.cn'
+    const baseUrl = (import.meta as any).env?.VITE_STATIC_URL || ''
     // #endif
     const url = `${baseUrl}/api/v1/auth/wx-login`
     

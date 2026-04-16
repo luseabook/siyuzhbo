@@ -411,7 +411,7 @@ const connectWebSocket = () => {
   const wsBaseUrl = (import.meta as any).env?.VITE_WS_URL || 'wss://zsh5.hezechenxiu.cn'
   // #endif
   // #ifndef H5
-  const wsBaseUrl = 'wss://zsh5.hezechenxiu.cn'
+  const wsBaseUrl = (import.meta as any).env?.VITE_WS_URL || ''
   // #endif
   
   const wsUrl = `${wsBaseUrl}/ws/live/${roomId.value}`

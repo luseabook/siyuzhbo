@@ -135,7 +135,7 @@
     </div>
 
     <!-- Add Product Dialog -->
-    <RoomProductForm
+    <AsyncRoomProductForm
       v-model:visible="showAddDialog"
       :room-id="roomId"
       :existing-product-ids="existingProductIds"
@@ -145,11 +145,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, defineAsyncComponent, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Rank, Picture, MoreFilled, Hide, View, Delete, ShoppingCart } from '@element-plus/icons-vue'
 import draggable from 'vuedraggable'
-import RoomProductForm from './RoomProductForm.vue'
+const AsyncRoomProductForm = defineAsyncComponent(() => import('./RoomProductForm.vue'))
 import {
   getRoomProducts,
   removeRoomProduct,
