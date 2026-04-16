@@ -1,0 +1,74 @@
+name: Admin Backend CI
+
+on:
+  push:
+    paths:
+      - '.github/workflows/admin-backend-ci.yml'
+      - 'admin-backend/**'
+  pull_request:
+    paths:
+      - '.github/workflows/admin-backend-ci.yml'
+      - 'admin-backend/**'
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    name: Build + Vet + Test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: admin-backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.21'
+          cache-dependency-path: admin-backend/go.sum
+
+      - name: Download modules
+        run: go mod download
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: Build
+        run: go build ./...
+
+      - name: Test (race + cover)
+        run: go test -race -coverprofile=coverage.out -covermode=atomic ./...
+
+      - name: Coverage summary
+        run: go tool cover -func=coverage.out | tail -n 20
+
+      - name: Upload coverage artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: admin-backend-coverage
+          path: admin-backend/coverage.out
+          retention-days: 7
+
+  lint:
+    name: golangci-lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.21'
+          cache-dependency-path: admin-backend/go.sum
+
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v6
+        with:
+          version: v1.62
+          working-directory: admin-backend
+          args: --timeout=5m

@@ -1,0 +1,41 @@
+# golangci-lint config for tenant-backend and admin-backend.
+# Start conservative to avoid blocking CI on first run; tighten over time.
+run:
+  timeout: 5m
+  tests: true
+
+linters:
+  disable-all: true
+  enable:
+    - errcheck      # unchecked errors
+    - govet         # vet
+    - ineffassign   # ineffectual assignments
+    - staticcheck   # correctness
+    - unused        # unused code
+    - gosimple      # simplifications
+    - misspell      # typos
+    - gosec         # security (relaxed)
+    - bodyclose     # http body close
+
+linters-settings:
+  gosec:
+    excludes:
+      # G115: integer overflow conversion — many false positives in ORM code
+      - G115
+      # G101: hardcoded credentials — scans detect var names, not real secrets
+      - G101
+
+issues:
+  exclude-rules:
+    # Tests often reuse patterns that trigger false positives
+    - path: _test\.go
+      linters:
+        - errcheck
+        - gosec
+    # Generated migration files
+    - path: migrations/
+      linters:
+        - errcheck
+        - unused
+  max-issues-per-linter: 0
+  max-same-issues: 0
