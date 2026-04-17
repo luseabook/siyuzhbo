@@ -3,6 +3,7 @@ package handler
 import (
 	"encoding/json"
 	"encoding/xml"
+	"fmt"
 	"io"
 	"net/http"
 
@@ -12,6 +13,20 @@ import (
 
 	"github.com/labstack/echo/v4"
 )
+
+const maxPaymentCallbackBodySize int64 = 1 << 20 // 1 MiB
+
+func readLimitedBody(req *http.Request, maxBytes int64) ([]byte, error) {
+	reader := io.LimitReader(req.Body, maxBytes+1)
+	body, err := io.ReadAll(reader)
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(body)) > maxBytes {
+		return nil, fmt.Errorf("request body too large")
+	}
+	return body, nil
+}
 
 // PaymentHandler handles payment HTTP requests
 type PaymentHandler struct {
@@ -85,7 +100,7 @@ func (h *PaymentHandler) PaymentNotify(c echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 
 	// Read raw body for signature verification
-	body, err := io.ReadAll(c.Request().Body)
+	body, err := readLimitedBody(c.Request(), maxPaymentCallbackBodySize)
 	if err != nil {
 		return c.XML(http.StatusOK, models.PaymentCallbackResponse{
 			ReturnCode: "FAIL",
@@ -192,7 +207,7 @@ func (h *PaymentHandler) PaymentNotifyPublic(c echo.Context) error {
 	}
 
 	// Read raw body
-	body, err := io.ReadAll(c.Request().Body)
+	body, err := readLimitedBody(c.Request(), maxPaymentCallbackBodySize)
 	if err != nil {
 		return c.XML(http.StatusOK, models.PaymentCallbackResponse{
 			ReturnCode: "FAIL",
@@ -304,7 +319,7 @@ func (h *PaymentHandler) GetPayment(c echo.Context) error {
 // 注意：汇付回调没有 JWT token，所以使用 HandleHuifuNotifyPublic 自动查找租户
 func (h *PaymentHandler) HuifuPaymentNotify(c echo.Context) error {
 	// 读取原始请求体
-	body, err := io.ReadAll(c.Request().Body)
+	body, err := readLimitedBody(c.Request(), maxPaymentCallbackBodySize)
 	if err != nil {
 		return c.JSON(http.StatusOK, map[string]interface{}{
 			"resp_code": "000001",
@@ -339,7 +354,7 @@ func (h *PaymentHandler) HuifuPaymentNotify(c echo.Context) error {
 // This endpoint doesn't require authentication and gets tenantID from config
 func (h *PaymentHandler) HuifuPaymentNotifyPublic(c echo.Context) error {
 	// 读取原始请求体
-	body, err := io.ReadAll(c.Request().Body)
+	body, err := readLimitedBody(c.Request(), maxPaymentCallbackBodySize)
 	if err != nil {
 		return c.JSON(http.StatusOK, map[string]interface{}{
 			"resp_code": "000001",

@@ -250,7 +250,7 @@ func (s *PointsService) AdminAdjust(ctx context.Context, schema string, req Admi
 		if req.AssetType == "points" && req.Amount > 0 {
 			addTotalQuery := fmt.Sprintf(`UPDATE %s.members SET total_points = COALESCE(total_points,0) + $1 WHERE id = $2`, schema)
 			if _, err := tx.Exec(ctx, addTotalQuery, req.Amount, req.UserID); err != nil {
-				return fmt.Errorf("failed to update member total_points: %w", err)
+				return fmt.Errorf("failed to update total_points: %w", err)
 			}
 		}
 
@@ -266,9 +266,10 @@ func (s *PointsService) AdminAdjust(ctx context.Context, schema string, req Admi
 			INSERT INTO %s.asset_transactions (id, user_id, asset_type, amount, balance_after, scene, description, admin_remark, created_at)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
 		`, schema)
-		if _, err := tx.Exec(ctx, insertQuery,
+		_, err := tx.Exec(ctx, insertQuery,
 			uuid.New().String(), req.UserID, req.AssetType, req.Amount, newBalance, scene, desc, req.Remark,
-		); err != nil {
+		)
+		if err != nil {
 			return fmt.Errorf("failed to insert transaction: %w", err)
 		}
 

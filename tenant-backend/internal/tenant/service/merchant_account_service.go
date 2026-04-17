@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"live-commerce-tenant/internal/tenant/models"
 	"live-commerce-tenant/internal/tenant/repository"
@@ -11,11 +12,11 @@ import (
 )
 
 var (
-	ErrMerchantNotFound       = errors.New("merchant account not found")
-	ErrMerchantDeleted        = errors.New("merchant account has been deleted")
-	ErrMerchantAlreadyExists  = errors.New("merchant account with this mch_id already exists")
-	ErrNoAvailableMerchant    = errors.New("no available merchant account")
-	ErrInvalidCredentials     = errors.New("invalid merchant credentials")
+	ErrMerchantNotFound      = errors.New("merchant account not found")
+	ErrMerchantDeleted       = errors.New("merchant account has been deleted")
+	ErrMerchantAlreadyExists = errors.New("merchant account with this mch_id already exists")
+	ErrNoAvailableMerchant   = errors.New("no available merchant account")
+	ErrInvalidCredentials    = errors.New("invalid merchant credentials")
 )
 
 // MerchantAccountService handles merchant account business logic
@@ -54,17 +55,19 @@ func (s *MerchantAccountService) Create(ctx context.Context, tenantID string, re
 
 	// Create account model
 	account := &models.WechatMerchantAccount{
-		Name:        req.Name,
-		AppID:       req.AppID,
-		MchID:       req.MchID,
-		APIKey:      req.APIKey,
-		APIKeyV3:    req.APIKeyV3,
-		SerialNo:    req.SerialNo,
-		PrivateKey:  req.PrivateKey,
-		Certificate: req.Certificate,
-		NotifyURL:   req.NotifyURL,
-		Weight:      req.Weight,
-		Enabled:     true, // Default to enabled
+		Name:              req.Name,
+		AppID:             req.AppID,
+		MchID:             req.MchID,
+		APIKey:            req.APIKey,
+		APIKeyV3:          req.APIKeyV3,
+		SerialNo:          req.SerialNo,
+		PrivateKey:        req.PrivateKey,
+		Certificate:       req.Certificate,
+		PlatformPublicKey: req.PlatformPublicKey,
+		PlatformSerialNo:  req.PlatformSerialNo,
+		NotifyURL:         req.NotifyURL,
+		Weight:            req.Weight,
+		Enabled:           true, // Default to enabled
 	}
 
 	if account.Weight <= 0 {
@@ -93,7 +96,6 @@ func (s *MerchantAccountService) Create(ctx context.Context, tenantID string, re
 	s.log.Info("Merchant account created", "id", account.ID, "mch_id", account.MchID)
 	return account, nil
 }
-
 
 // Update updates an existing merchant account
 // Requirements 1.3: Update merchant account with re-validation
@@ -134,6 +136,12 @@ func (s *MerchantAccountService) Update(ctx context.Context, tenantID, id string
 	if req.Certificate != "" {
 		account.Certificate = req.Certificate
 	}
+	if req.PlatformPublicKey != "" {
+		account.PlatformPublicKey = req.PlatformPublicKey
+	}
+	if req.PlatformSerialNo != "" {
+		account.PlatformSerialNo = req.PlatformSerialNo
+	}
 	if req.NotifyURL != "" {
 		account.NotifyURL = req.NotifyURL
 	}
@@ -143,7 +151,7 @@ func (s *MerchantAccountService) Update(ctx context.Context, tenantID, id string
 
 	// Re-validate credentials if key fields changed
 	// Requirements 1.3: Re-validate credentials on update
-	if req.APIKey != "" || req.APIKeyV3 != "" || req.PrivateKey != "" || req.Certificate != "" {
+	if req.APIKey != "" || req.APIKeyV3 != "" || req.PrivateKey != "" || req.Certificate != "" || req.PlatformPublicKey != "" || req.PlatformSerialNo != "" {
 		if err := s.ValidateCredentials(ctx, account); err != nil {
 			s.log.Warn("Credential validation failed on update", "id", id, "error", err)
 			// For now, we log the warning but still allow update
@@ -211,7 +219,6 @@ func (s *MerchantAccountService) GetByMchID(ctx context.Context, tenantID, mchID
 	}
 	return account, nil
 }
-
 
 // List returns all non-deleted merchant accounts
 // Requirements 1.6: Return only non-deleted accounts with masked sensitive data
@@ -304,6 +311,19 @@ func (s *MerchantAccountService) ValidateCredentials(ctx context.Context, accoun
 		if account.SerialNo == "" {
 			return fmt.Errorf("%w: serial_no is required when certificate is provided", ErrInvalidCredentials)
 		}
+	}
+
+	// V3 callback verification materials are mandatory when API V3 key is configured.
+	if account.APIKeyV3 != "" {
+		if strings.TrimSpace(account.PlatformPublicKey) == "" {
+			return fmt.Errorf("%w: platform_public_key is required when api_key_v3 is provided", ErrInvalidCredentials)
+		}
+		if strings.TrimSpace(account.PlatformSerialNo) == "" {
+			return fmt.Errorf("%w: platform_serial_no is required when api_key_v3 is provided", ErrInvalidCredentials)
+		}
+	}
+	if strings.TrimSpace(account.PlatformPublicKey) != "" && strings.TrimSpace(account.PlatformSerialNo) == "" {
+		return fmt.Errorf("%w: platform_serial_no is required when platform_public_key is provided", ErrInvalidCredentials)
 	}
 
 	// TODO: In production, you might want to make a test API call to WeChat
