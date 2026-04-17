@@ -1,4 +1,4 @@
-﻿package router
+package router
 
 import (
 	"net/http"
@@ -27,6 +27,7 @@ func SetupAdminRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *redi
 	e.Use(middleware.LoggerMiddleware(log))
 	e.Use(middleware.CORSMiddleware())
 	e.Use(middleware.MetricsMiddlewareWithService("admin"))
+	e.Use(echoMiddleware.BodyLimit("10M"))
 
 	// Health check
 	e.GET("/health", func(c echo.Context) error {
@@ -72,11 +73,11 @@ func SetupAdminRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *redi
 
 	// API v1 group
 	api := e.Group("/api/v1")
+	api.Use(echoMiddleware.BodyLimit("2M"))
 
 	// Public routes (no auth required)
 	public := api.Group("/public")
-	public.POST("/login", authHandler.Login)
-	public.POST("/refresh-token", authHandler.RefreshToken)
+	registerPublicAuthRoutes(public, authHandler)
 
 	// Admin routes (auth required)
 	admin := api.Group("/admin")
@@ -115,59 +116,59 @@ func SetupAdminRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *redi
 
 	// Tenant management routes
 	tenants := admin.Group("/tenants")
-	tenants.GET("/overview", tenantHandler.GetTenantsOverview)           // Get tenants overview (must be before /:id)
-	tenants.GET("/monitor", tenantHandler.ListMonitorData)               // List tenant monitor data (must be before /:id)
-	tenants.GET("", tenantHandler.List)                                  // List tenants
-	tenants.POST("", tenantHandler.Create)                               // Create tenant
-	tenants.GET("/:id", tenantHandler.GetByID)                           // Get tenant
-	tenants.PUT("/:id", tenantHandler.Update)                            // Update tenant
-	tenants.DELETE("/:id", tenantHandler.Delete)                         // Delete tenant
-	tenants.POST("/:id/approve", tenantHandler.Approve)                  // Approve tenant
-	tenants.POST("/:id/disable", tenantHandler.Disable)                  // Disable tenant
-	tenants.POST("/:id/enable", tenantHandler.Enable)                    // Enable tenant
-	tenants.GET("/:id/secret-key", tenantHandler.GetSecretKey)           // Get secret key
+	tenants.GET("/overview", tenantHandler.GetTenantsOverview)                    // Get tenants overview (must be before /:id)
+	tenants.GET("/monitor", tenantHandler.ListMonitorData)                        // List tenant monitor data (must be before /:id)
+	tenants.GET("", tenantHandler.List)                                           // List tenants
+	tenants.POST("", tenantHandler.Create)                                        // Create tenant
+	tenants.GET("/:id", tenantHandler.GetByID)                                    // Get tenant
+	tenants.PUT("/:id", tenantHandler.Update)                                     // Update tenant
+	tenants.DELETE("/:id", tenantHandler.Delete)                                  // Delete tenant
+	tenants.POST("/:id/approve", tenantHandler.Approve)                           // Approve tenant
+	tenants.POST("/:id/disable", tenantHandler.Disable)                           // Disable tenant
+	tenants.POST("/:id/enable", tenantHandler.Enable)                             // Enable tenant
+	tenants.GET("/:id/secret-key", tenantHandler.GetSecretKey)                    // Get secret key
 	tenants.POST("/:id/regenerate-secret-key", tenantHandler.RegenerateSecretKey) // Regenerate secret key
 	tenants.GET("/:id/heartbeat-status", tenantVerifyHandler.GetHeartbeatStatus)  // Get heartbeat status
 	// 任务 4.3: 租户资源配额管理
-	tenants.GET("/:id/quota", tenantHandler.GetQuota)                    // Get tenant quota
-	tenants.PUT("/:id/quota", tenantHandler.UpdateQuota)                 // Update tenant quota
-	tenants.GET("/:id/quota-usage", tenantHandler.GetQuotaUsage)         // Get quota usage
-	tenants.GET("/:id/quota-check", tenantHandler.CheckQuotaExceeded)    // Check quota exceeded
+	tenants.GET("/:id/quota", tenantHandler.GetQuota)                 // Get tenant quota
+	tenants.PUT("/:id/quota", tenantHandler.UpdateQuota)              // Update tenant quota
+	tenants.GET("/:id/quota-usage", tenantHandler.GetQuotaUsage)      // Get quota usage
+	tenants.GET("/:id/quota-check", tenantHandler.CheckQuotaExceeded) // Check quota exceeded
 	// 任务 4.4: 租户监控数据查询
-	tenants.GET("/:id/monitor", tenantHandler.GetMonitorData)            // Get tenant monitor data
+	tenants.GET("/:id/monitor", tenantHandler.GetMonitorData) // Get tenant monitor data
 
 	// 租户运营人员管理
-	tenants.GET("/:tenant_id/operators", operatorHandler.List)                      // List operators
-	tenants.POST("/:tenant_id/operators", operatorHandler.Create)                   // Create operator
-	tenants.GET("/:tenant_id/operators/:id", operatorHandler.GetByID)               // Get operator
-	tenants.PUT("/:tenant_id/operators/:id", operatorHandler.Update)                // Update operator
-	tenants.DELETE("/:tenant_id/operators/:id", operatorHandler.Delete)             // Delete operator
+	tenants.GET("/:tenant_id/operators", operatorHandler.List)                              // List operators
+	tenants.POST("/:tenant_id/operators", operatorHandler.Create)                           // Create operator
+	tenants.GET("/:tenant_id/operators/:id", operatorHandler.GetByID)                       // Get operator
+	tenants.PUT("/:tenant_id/operators/:id", operatorHandler.Update)                        // Update operator
+	tenants.DELETE("/:tenant_id/operators/:id", operatorHandler.Delete)                     // Delete operator
 	tenants.POST("/:tenant_id/operators/:id/reset-password", operatorHandler.ResetPassword) // Reset password
 
 	// Tenant verification routes (for tenant system) - No auth required
 	// Implements Requirements 6.1, 6.2, 6.5
 	verify := api.Group("/tenant")
-	verify.POST("/verify", tenantVerifyHandler.VerifyTenant)       // Verify tenant identity (Req 6.1)
-	verify.POST("/heartbeat", tenantVerifyHandler.Heartbeat)       // Heartbeat (Req 6.2, 6.5)
+	verify.POST("/verify", tenantVerifyHandler.VerifyTenant) // Verify tenant identity (Req 6.1)
+	verify.POST("/heartbeat", tenantVerifyHandler.Heartbeat) // Heartbeat (Req 6.2, 6.5)
 
 	// Traffic management routes
 	traffic := admin.Group("/traffic")
-	traffic.GET("/overview", trafficHandler.GetOverview)                      // Get traffic overview
-	traffic.POST("/purchase", trafficHandler.Purchase)                        // Purchase traffic
-	traffic.GET("/purchase-logs", trafficHandler.ListPurchaseLogs)            // List purchase logs
-	traffic.DELETE("/purchase-logs/:id", trafficHandler.DeletePurchaseLog)    // Delete purchase log
-	traffic.POST("/allocate", trafficHandler.Allocate)                        // Allocate traffic to tenant
-	traffic.POST("/adjust", trafficHandler.Adjust)                            // Adjust tenant traffic
-	traffic.POST("/consume", trafficHandler.Consume)                          // Record traffic consumption
-	traffic.GET("/tenant/:tenant_id", trafficHandler.GetTenantTraffic)        // Get tenant traffic
-	traffic.GET("/tenant/:tenant_id/alert", trafficHandler.CheckAlert)        // Check tenant traffic alert
+	traffic.GET("/overview", trafficHandler.GetOverview)                            // Get traffic overview
+	traffic.POST("/purchase", trafficHandler.Purchase)                              // Purchase traffic
+	traffic.GET("/purchase-logs", trafficHandler.ListPurchaseLogs)                  // List purchase logs
+	traffic.DELETE("/purchase-logs/:id", trafficHandler.DeletePurchaseLog)          // Delete purchase log
+	traffic.POST("/allocate", trafficHandler.Allocate)                              // Allocate traffic to tenant
+	traffic.POST("/adjust", trafficHandler.Adjust)                                  // Adjust tenant traffic
+	traffic.POST("/consume", trafficHandler.Consume)                                // Record traffic consumption
+	traffic.GET("/tenant/:tenant_id", trafficHandler.GetTenantTraffic)              // Get tenant traffic
+	traffic.GET("/tenant/:tenant_id/alert", trafficHandler.CheckAlert)              // Check tenant traffic alert
 	traffic.GET("/tenant/:tenant_id/consumptions", trafficHandler.ListConsumptions) // List tenant consumptions
 
 	// Prepaid balance management routes
 	prepaid := admin.Group("/prepaid")
-	prepaid.POST("/recharge", trafficHandler.RechargePrepaid)                 // Recharge prepaid balance
-	prepaid.GET("/tenant/:tenant_id", trafficHandler.GetPrepaidBalance)       // Get tenant prepaid balance
-	prepaid.GET("/tenant/:tenant_id/alert", trafficHandler.CheckPrepaidAlert) // Check tenant prepaid alert
+	prepaid.POST("/recharge", trafficHandler.RechargePrepaid)                      // Recharge prepaid balance
+	prepaid.GET("/tenant/:tenant_id", trafficHandler.GetPrepaidBalance)            // Get tenant prepaid balance
+	prepaid.GET("/tenant/:tenant_id/alert", trafficHandler.CheckPrepaidAlert)      // Check tenant prepaid alert
 	prepaid.GET("/tenant/:tenant_id/logs", trafficHandler.ListPrepaidRechargeLogs) // List recharge logs
 
 	// Key management routes
@@ -181,19 +182,19 @@ func SetupAdminRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *redi
 	keys.PUT("/aliyun-live", keyHandler.SetAliyunLiveConfig) // Set Aliyun Live config
 
 	// Push URL logs routes
-	admin.GET("/push-url-logs", keyHandler.GetPushURLLogs)   // List push URL logs
+	admin.GET("/push-url-logs", keyHandler.GetPushURLLogs) // List push URL logs
 
 	// Live push data routes (推流数据统计)
 	livePushDataService := service.NewLivePushDataService(db, log)
 	livePushDataHandler := handler.NewLivePushDataHandler(livePushDataService)
 	pushData := admin.Group("/push-data")
-	pushData.GET("", livePushDataHandler.List)       // List push data across all tenants
+	pushData.GET("", livePushDataHandler.List)           // List push data across all tenants
 	pushData.GET("/stats", livePushDataHandler.GetStats) // Get push data statistics
 
 	// Tenant push permission routes (add to tenant routes)
-	tenants.GET("/:id/push-permission", keyHandler.GetTenantPushPermission)  // Get push permission
-	tenants.POST("/:id/disable-push", keyHandler.DisableTenantPush)          // Disable push
-	tenants.POST("/:id/enable-push", keyHandler.EnableTenantPush)            // Enable push
+	tenants.GET("/:id/push-permission", keyHandler.GetTenantPushPermission) // Get push permission
+	tenants.POST("/:id/disable-push", keyHandler.DisableTenantPush)         // Disable push
+	tenants.POST("/:id/enable-push", keyHandler.EnableTenantPush)           // Enable push
 
 	// Push URL routes (for tenant system to call)
 	live := api.Group("/live")
@@ -203,8 +204,8 @@ func SetupAdminRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *redi
 	// Requirements 16.3, 16.4: Handle stream status callbacks
 	// Note: Aliyun sends callbacks via GET, so we support both GET and POST
 	liveCallbackHandler := handler.NewLiveCallbackHandler(db, log, trafficAutoSyncService)
-	live.GET("/callback", liveCallbackHandler.HandleCallback)  // Aliyun uses GET
-	live.POST("/callback", liveCallbackHandler.HandleCallback) // Also support POST
+	live.GET("/callback", liveCallbackHandler.HandleCallback)    // Aliyun uses GET
+	live.POST("/callback", liveCallbackHandler.HandleCallback)   // Also support POST
 	live.POST("/forbid", liveCallbackHandler.HandleForbidStream) // Stop a live stream
 
 	// Internal API routes (for tenant backend to call)
@@ -221,48 +222,48 @@ func SetupAdminRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *redi
 		}
 	})
 	internalConfig := internal.Group("/config")
-	internalConfig.GET("/oss", internalConfigHandler.GetOSSConfig)             // Get OSS config (Req 15.3)
-	internalConfig.GET("/sms", internalConfigHandler.GetSMSConfig)             // Get SMS config (Req 15.4)
-	internalConfig.GET("/payment", internalConfigHandler.GetPaymentConfig)     // Get payment config (Req 15.5)
+	internalConfig.GET("/oss", internalConfigHandler.GetOSSConfig)                // Get OSS config (Req 15.3)
+	internalConfig.GET("/sms", internalConfigHandler.GetSMSConfig)                // Get SMS config (Req 15.4)
+	internalConfig.GET("/payment", internalConfigHandler.GetPaymentConfig)        // Get payment config (Req 15.5)
 	internalConfig.GET("/aliyun-live", internalConfigHandler.GetAliyunLiveConfig) // Get Aliyun Live config
 
 	// System config routes (Requirement 7.1)
 	// /api/v1/admin/system-config
 	systemConfig := admin.Group("/system-config")
-	systemConfig.GET("", systemConfigHandler.List)                                    // List configs with pagination
-	systemConfig.POST("", systemConfigHandler.Create)                                 // Create config
-	systemConfig.GET("/categories", systemConfigHandler.GetCategories)                // Get all categories
-	systemConfig.GET("/category/:category", systemConfigHandler.GetByCategory)        // Get configs by category
-	systemConfig.GET("/export", systemConfigHandler.Export)                           // Export configs
-	systemConfig.POST("/import", systemConfigHandler.Import)                          // Import configs
-	systemConfig.POST("/validate", systemConfigHandler.Validate)                      // Validate config value
-	systemConfig.POST("/initialize", systemConfigHandler.Initialize)                  // Initialize default configs
-	systemConfig.GET("/histories", systemConfigHandler.ListAllHistories)              // List all histories (Req 10.1, 10.2)
-	systemConfig.GET("/:id", systemConfigHandler.GetByID)                             // Get config by ID
-	systemConfig.PUT("/:id", systemConfigHandler.Update)                              // Update config
-	systemConfig.DELETE("/:id", systemConfigHandler.Delete)                           // Delete config
-	systemConfig.GET("/:id/history", systemConfigHandler.GetHistory)                  // Get config history
-	systemConfig.POST("/:id/rollback/:historyId", systemConfigHandler.Rollback)       // Rollback config
+	systemConfig.GET("", systemConfigHandler.List)                              // List configs with pagination
+	systemConfig.POST("", systemConfigHandler.Create)                           // Create config
+	systemConfig.GET("/categories", systemConfigHandler.GetCategories)          // Get all categories
+	systemConfig.GET("/category/:category", systemConfigHandler.GetByCategory)  // Get configs by category
+	systemConfig.GET("/export", systemConfigHandler.Export)                     // Export configs
+	systemConfig.POST("/import", systemConfigHandler.Import)                    // Import configs
+	systemConfig.POST("/validate", systemConfigHandler.Validate)                // Validate config value
+	systemConfig.POST("/initialize", systemConfigHandler.Initialize)            // Initialize default configs
+	systemConfig.GET("/histories", systemConfigHandler.ListAllHistories)        // List all histories (Req 10.1, 10.2)
+	systemConfig.GET("/:id", systemConfigHandler.GetByID)                       // Get config by ID
+	systemConfig.PUT("/:id", systemConfigHandler.Update)                        // Update config
+	systemConfig.DELETE("/:id", systemConfigHandler.Delete)                     // Delete config
+	systemConfig.GET("/:id/history", systemConfigHandler.GetHistory)            // Get config history
+	systemConfig.POST("/:id/rollback/:historyId", systemConfigHandler.Rollback) // Rollback config
 
 	// Traffic statistics routes (V2 - optimized traffic monitoring)
 	// Requirements: 7.1, 7.2, 7.3, 7.4, 8.1, 8.2, 8.3
 	trafficStatsHandler := handler.NewTrafficStatsHandler(db, log)
 	trafficStats := admin.Group("/traffic-stats")
-	trafficStats.GET("/dashboard", trafficStatsHandler.GetDashboard)                    // Get traffic dashboard (Req 7.1)
-	trafficStats.GET("/trend", trafficStatsHandler.GetTrend)                            // Get traffic trend (Req 7.2)
-	trafficStats.GET("/distribution", trafficStatsHandler.GetDistribution)              // Get traffic distribution (Req 7.3)
-	trafficStats.GET("/tenant-ranking", trafficStatsHandler.GetTenantRanking)           // Get tenant ranking (Req 7.4)
-	trafficStats.POST("/sync", trafficStatsHandler.ManualSync)                          // Manual sync (Req 6.3, 6.4)
+	trafficStats.GET("/dashboard", trafficStatsHandler.GetDashboard)          // Get traffic dashboard (Req 7.1)
+	trafficStats.GET("/trend", trafficStatsHandler.GetTrend)                  // Get traffic trend (Req 7.2)
+	trafficStats.GET("/distribution", trafficStatsHandler.GetDistribution)    // Get traffic distribution (Req 7.3)
+	trafficStats.GET("/tenant-ranking", trafficStatsHandler.GetTenantRanking) // Get tenant ranking (Req 7.4)
+	trafficStats.POST("/sync", trafficStatsHandler.ManualSync)                // Manual sync (Req 6.3, 6.4)
 	// Alert rules management (Req 8.1, 8.2, 8.3)
-	trafficStats.GET("/alert-rules", trafficStatsHandler.GetAlertRules)                 // List alert rules (Req 8.1)
-	trafficStats.POST("/alert-rules", trafficStatsHandler.CreateAlertRule)              // Create alert rule (Req 8.2)
-	trafficStats.GET("/alert-rules/:id", trafficStatsHandler.GetAlertRuleByID)          // Get alert rule by ID
-	trafficStats.PUT("/alert-rules/:id", trafficStatsHandler.UpdateAlertRule)           // Update alert rule (Req 8.3)
-	trafficStats.DELETE("/alert-rules/:id", trafficStatsHandler.DeleteAlertRule)        // Delete alert rule
+	trafficStats.GET("/alert-rules", trafficStatsHandler.GetAlertRules)          // List alert rules (Req 8.1)
+	trafficStats.POST("/alert-rules", trafficStatsHandler.CreateAlertRule)       // Create alert rule (Req 8.2)
+	trafficStats.GET("/alert-rules/:id", trafficStatsHandler.GetAlertRuleByID)   // Get alert rule by ID
+	trafficStats.PUT("/alert-rules/:id", trafficStatsHandler.UpdateAlertRule)    // Update alert rule (Req 8.3)
+	trafficStats.DELETE("/alert-rules/:id", trafficStatsHandler.DeleteAlertRule) // Delete alert rule
 	// Alerts management
-	trafficStats.GET("/alerts", trafficStatsHandler.GetAlerts)                          // List alerts
+	trafficStats.GET("/alerts", trafficStatsHandler.GetAlerts)                                // List alerts
 	trafficStats.GET("/alerts/unresolved-count", trafficStatsHandler.GetUnresolvedAlertCount) // Get unresolved count
-	trafficStats.POST("/alerts/:id/resolve", trafficStatsHandler.ResolveAlert)          // Resolve alert
+	trafficStats.POST("/alerts/:id/resolve", trafficStatsHandler.ResolveAlert)                // Resolve alert
 
 	// Operation logs and login logs
 	logs := admin.Group("/logs")
