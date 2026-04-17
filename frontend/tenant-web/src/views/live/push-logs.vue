@@ -408,7 +408,7 @@ function showDetail(log: PushURLLog, useDialog = true) {
     // Navigate to detail page with log data in state
     router.push({
       path: `/live/push-logs/${log.id}`,
-      state: { pushLog: log }
+      state: { pushLog: log } as unknown as History['state']
     })
   }
 }

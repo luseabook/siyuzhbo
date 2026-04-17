@@ -224,7 +224,7 @@ export function useRTCGuest(options: RTCGuestOptions) {
       
       // 使用 uni-app API 获取媒体流
       // 在 H5 环境下使用标准 WebRTC API
-      // @ts-ignore - uni-app 类型
+      // @ts-expect-error uni-app exposes createLivePusherContext at runtime
       if (typeof uni !== 'undefined' && uni.createLivePusherContext) {
         // 小程序环境 - 使用 live-pusher 组件
         // 这里返回一个模拟的 MediaStream

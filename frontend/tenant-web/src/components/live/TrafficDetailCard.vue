@@ -93,13 +93,8 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { Upload, Download, Clock, Warning } from '@element-plus/icons-vue'
-import { PieChart } from 'echarts/charts'
-import { TooltipComponent } from 'echarts/components'
-import { type ECharts, type EChartsOption, init, use } from 'echarts/core'
-import { CanvasRenderer } from 'echarts/renderers'
+import * as echarts from 'echarts'
 import type { TrafficSyncStatus } from '@/api/live'
-
-use([PieChart, TooltipComponent, CanvasRenderer])
 
 // Custom icons
 const DataLine = {
@@ -126,7 +121,7 @@ const props = defineProps<{
 
 // Chart ref
 const chartRef = ref<HTMLElement | null>(null)
-let chart: ECharts | null = null
+let chart: echarts.ECharts | null = null
 
 // Computed
 const totalTraffic = computed(() => {
@@ -212,10 +207,10 @@ function renderChart() {
   if (!chartRef.value || !hasProtocolData.value) return
 
   if (!chart) {
-    chart = init(chartRef.value)
+    chart = echarts.init(chartRef.value)
   }
 
-  const option: EChartsOption = {
+  const option: echarts.EChartsOption = {
     tooltip: {
       trigger: 'item',
       formatter: (params: any) => {

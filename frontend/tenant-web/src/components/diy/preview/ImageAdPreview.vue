@@ -21,11 +21,11 @@ import { computed } from 'vue'
 import { Picture } from '@element-plus/icons-vue'
 import type { ImageAdProps } from '@/api/diy'
 
-const props = defineProps<{ props: ImageAdProps }>()
+const { props } = defineProps<{ props: ImageAdProps }>()
 
 const displayImages = computed(() => {
-  const images = props.props.images || []
-  const layout = props.props.layout
+  const images = props.images || []
+  const layout = props.layout
   let count = 1
   if (layout === 'row2') count = 2
   else if (layout === 'row3') count = 3

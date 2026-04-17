@@ -195,6 +195,7 @@ import {
   WarningFilled,
   CircleCloseFilled
 } from '@element-plus/icons-vue'
+import QRCode from 'qrcode'
 import {
   type PushURLInfo,
   type StreamStatus,
@@ -213,10 +214,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void
 }>()
-
-async function getQRCode() {
-  return import('qrcode')
-}
 
 // Computed
 const visible = computed({
@@ -383,7 +380,6 @@ async function generateQRCode() {
   if (!pushURLInfo.value?.push_url || !qrcodeCanvas.value) return
   
   try {
-    const QRCode = await getQRCode()
     await QRCode.toCanvas(qrcodeCanvas.value, pushURLInfo.value.push_url, {
       width: 150,
       margin: 2,

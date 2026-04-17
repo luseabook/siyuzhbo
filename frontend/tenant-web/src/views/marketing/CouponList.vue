@@ -506,7 +506,7 @@ async function handleDelete(coupon: Coupon) {
       {
         confirmButtonText: '确定',
         cancelButtonText: '取消',
-        type: 'danger'
+        type: 'warning'
       }
     )
 

@@ -47,7 +47,7 @@ const NO_AUTH_PATTERNS: RegExp[] = [
 
 // ============ Axios实例 ============
 
-const request = axios.create({
+const http = axios.create({
   baseURL: REQUEST_CONFIG.baseURL,
   timeout: REQUEST_CONFIG.timeout,
   headers: {
@@ -57,7 +57,7 @@ const request = axios.create({
 
 // ============ 请求拦截器 ============
 
-request.interceptors.request.use(
+http.interceptors.request.use(
   (config) => {
     const needsAuth = !NO_AUTH_PATTERNS.some(pattern => 
       pattern.test(config.url || '')
@@ -83,7 +83,7 @@ request.interceptors.request.use(
 
 // ============ 响应拦截器 ============
 
-request.interceptors.response.use(
+http.interceptors.response.use(
   (response: AxiosResponse) => {
     return response.data
   },
@@ -249,52 +249,88 @@ async function retryRequest(
   
   console.info(`[Request] Retrying (${config._retryCount}/${REQUEST_CONFIG.maxRetries}):`, config.url)
   
-  return request(config)
+  return http(config)
 }
 
 // ============ 导出 ============
 
+const request = {
+  defaults: http.defaults,
+  interceptors: http.interceptors,
+  request<T = any, R = T>(
+    config: AxiosRequestConfig & { _silent?: boolean }
+  ): Promise<R> {
+    return requestWithConfig<T, R>(config)
+  },
+  get<T = any, R = T>(
+    url: string,
+    config?: AxiosRequestConfig & { _silent?: boolean }
+  ): Promise<R> {
+    return requestWithConfig<T, R>({ ...config, method: 'get', url })
+  },
+  post<T = any, R = T>(
+    url: string,
+    data?: unknown,
+    config?: AxiosRequestConfig & { _silent?: boolean }
+  ): Promise<R> {
+    return requestWithConfig<T, R>({ ...config, method: 'post', url, data })
+  },
+  put<T = any, R = T>(
+    url: string,
+    data?: unknown,
+    config?: AxiosRequestConfig & { _silent?: boolean }
+  ): Promise<R> {
+    return requestWithConfig<T, R>({ ...config, method: 'put', url, data })
+  },
+  delete<T = any, R = T>(
+    url: string,
+    config?: AxiosRequestConfig & { _silent?: boolean }
+  ): Promise<R> {
+    return requestWithConfig<T, R>({ ...config, method: 'delete', url })
+  },
+}
+
 export default request
 
-export function requestWithConfig<T = unknown>(
+export function requestWithConfig<T = any, R = T>(
   config: AxiosRequestConfig & { _silent?: boolean }
-): Promise<T> {
-  return request(config) as Promise<T>
+): Promise<R> {
+  return http(config) as unknown as Promise<R>
 }
 
-export function silentRequest<T = unknown>(
+export function silentRequest<T = any, R = T>(
   config: AxiosRequestConfig
-): Promise<T> {
-  return request({ ...config, _silent: true } as AxiosRequestConfig) as Promise<T>
+): Promise<R> {
+  return requestWithConfig<T, R>({ ...config, _silent: true } as AxiosRequestConfig & { _silent?: boolean })
 }
 
-export function get<T = unknown>(
+export function get<T = any>(
   url: string,
   params?: Record<string, unknown>,
   config?: AxiosRequestConfig
 ): Promise<T> {
-  return request.get(url, { params, ...config }) as Promise<T>
+  return requestWithConfig<T>({ ...config, method: 'get', url, params })
 }
 
-export function post<T = unknown>(
+export function post<T = any>(
   url: string,
   data?: unknown,
   config?: AxiosRequestConfig
 ): Promise<T> {
-  return request.post(url, data, config) as Promise<T>
+  return requestWithConfig<T>({ ...config, method: 'post', url, data })
 }
 
-export function put<T = unknown>(
+export function put<T = any>(
   url: string,
   data?: unknown,
   config?: AxiosRequestConfig
 ): Promise<T> {
-  return request.put(url, data, config) as Promise<T>
+  return requestWithConfig<T>({ ...config, method: 'put', url, data })
 }
 
-export function del<T = unknown>(
+export function del<T = any>(
   url: string,
   config?: AxiosRequestConfig
 ): Promise<T> {
-  return request.delete(url, config) as Promise<T>
+  return requestWithConfig<T>({ ...config, method: 'delete', url })
 }

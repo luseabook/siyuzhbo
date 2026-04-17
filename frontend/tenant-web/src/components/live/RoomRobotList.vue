@@ -85,7 +85,7 @@
     </div>
 
     <!-- Add Robot Dialog -->
-    <AsyncRoomRobotForm
+    <RoomRobotForm
       v-model:visible="showAddDialog"
       :room-id="roomId"
       :existing-robot-ids="existingRobotIds"
@@ -160,13 +160,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, defineAsyncComponent, watch } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { 
   Plus, User, ChatDotRound, VideoPlay, VideoPause, 
   MoreFilled, Setting, Delete, Minus 
 } from '@element-plus/icons-vue'
-const AsyncRoomRobotForm = defineAsyncComponent(() => import('./RoomRobotForm.vue'))
+import RoomRobotForm from './RoomRobotForm.vue'
 import {
   getScreenRobots,
   removeScreenRobot,

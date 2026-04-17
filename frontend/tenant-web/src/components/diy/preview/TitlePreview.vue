@@ -1,5 +1,5 @@
 <template>
-  <div class="title-preview" :style="{ textAlign: props.align }">
+  <div class="title-preview" :style="titleContainerStyle">
     <span
       class="title-text"
       :style="{
@@ -15,7 +15,10 @@
 </template>
 
 <script setup lang="ts">
-defineProps<{
+import { computed } from 'vue'
+import type { CSSProperties } from 'vue'
+
+const { props } = defineProps<{
   props: {
     text: string
     fontSize: number
@@ -27,6 +30,10 @@ defineProps<{
     moreLink: string
   }
 }>()
+
+const titleContainerStyle = computed<CSSProperties>(() => ({
+  textAlign: props.align as CSSProperties['textAlign'],
+}))
 </script>
 
 <style scoped lang="scss">

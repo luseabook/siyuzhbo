@@ -92,6 +92,7 @@
 import { ref, computed, watch, defineAsyncComponent, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import { CopyDocument, HomeFilled, Grid, ShoppingCart, User } from '@element-plus/icons-vue'
+import QRCode from 'qrcode'
 import type { DIYComponent, PageSettings, FooterConfig } from './components/types'
 
 // Props
@@ -171,10 +172,6 @@ const phoneContentStyle = computed(() => {
 })
 
 // Methods
-async function getQRCode() {
-  return import('qrcode')
-}
-
 function getPreviewComponent(type: string) {
   return previewComponents[type] || null
 }
@@ -199,7 +196,6 @@ async function generateQRCode() {
   try {
     previewUrl.value = generatePreviewUrl()
     
-    const QRCode = await getQRCode()
     await QRCode.toCanvas(qrcodeCanvas.value, previewUrl.value, {
       width: 200,
       margin: 2,

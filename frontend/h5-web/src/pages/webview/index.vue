@@ -9,7 +9,7 @@
       <text class="fallback-desc">{{ fallbackText }}</text>
 
       <view v-if="targetUrl" class="fallback-actions">
-        <button class="fallback-button" type="primary" @click="copyLink">复制链接</button>
+        <button class="fallback-button" @click="() => copyLink()">复制链接</button>
         <!-- #ifdef H5 -->
         <button class="fallback-button fallback-button-secondary" @click="openInBrowser">打开链接</button>
         <!-- #endif -->
@@ -83,7 +83,7 @@ const openInBrowser = () => {
 }
 // #endif
 
-onLoad((options: Record<string, string | string[] | undefined>) => {
+onLoad(((options?: Record<string, string | string[] | undefined>) => {
   const rawUrl = Array.isArray(options?.url) ? options.url[0] : options?.url
 
   if (!rawUrl) {
@@ -97,7 +97,7 @@ onLoad((options: Record<string, string | string[] | undefined>) => {
     targetUrl.value = ''
     uni.showToast({ title: '外链地址无效', icon: 'none' })
   }
-})
+}) as any)
 </script>
 
 <style scoped>

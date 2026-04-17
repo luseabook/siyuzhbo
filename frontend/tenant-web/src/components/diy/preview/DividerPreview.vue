@@ -8,25 +8,25 @@
 import { computed } from 'vue'
 import type { DividerProps } from '../components/types'
 
-const props = defineProps<{ props: DividerProps }>()
+const { props } = defineProps<{ props: DividerProps }>()
 
 // 容器样式
 const containerStyle = computed(() => ({
-  marginTop: `${props.props.marginTop || 0}px`,
-  marginBottom: `${props.props.marginBottom || 0}px`,
-  marginLeft: `${props.props.marginLeft || 0}px`,
-  marginRight: `${props.props.marginRight || 0}px`,
-  paddingLeft: `${props.props.paddingHorizontal || 15}px`,
-  paddingRight: `${props.props.paddingHorizontal || 15}px`,
-  backgroundColor: props.props.backgroundColor || 'transparent',
-  backgroundImage: props.props.backgroundImage ? `url(${props.props.backgroundImage})` : 'none'
+  marginTop: `${props.marginTop || 0}px`,
+  marginBottom: `${props.marginBottom || 0}px`,
+  marginLeft: `${props.marginLeft || 0}px`,
+  marginRight: `${props.marginRight || 0}px`,
+  paddingLeft: `${props.paddingHorizontal || 15}px`,
+  paddingRight: `${props.paddingHorizontal || 15}px`,
+  backgroundColor: props.backgroundColor || 'transparent',
+  backgroundImage: props.backgroundImage ? `url(${props.backgroundImage})` : 'none'
 }))
 
 // 分割线样式
 const dividerStyle = computed(() => ({
-  borderTopStyle: props.props.style || 'solid',
-  borderTopColor: props.props.color || '#eeeeee',
-  borderTopWidth: `${props.props.thickness || 1}px`
+  borderTopStyle: props.style || 'solid',
+  borderTopColor: props.color || '#eeeeee',
+  borderTopWidth: `${props.thickness || 1}px`
 }))
 </script>
 

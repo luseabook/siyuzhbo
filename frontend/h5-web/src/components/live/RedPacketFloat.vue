@@ -103,6 +103,8 @@ interface RedPacket {
   id: string
   name: string
   type: 'random' | 'fixed'
+  reward_type?: 'cash' | 'points'
+  total_count?: number
   cashout_type: 'balance' | 'wechat'
   total_amount: number
   total_num: number
@@ -111,6 +113,11 @@ interface RedPacket {
   scheduled_at?: string
   sent_at?: string
   claimed_count?: number
+}
+
+interface ActiveRedPacket extends RedPacket {
+  reward_type: 'cash' | 'points'
+  total_count: number
 }
 
 const props = defineProps<{
@@ -134,9 +141,15 @@ let countdownTimer: ReturnType<typeof setInterval> | null = null
 let entranceTimer: ReturnType<typeof setTimeout> | null = null
 
 // 当前活跃的红包（已发送且未领完）
-const activePacket = computed(() => {
+const activePacket = computed<ActiveRedPacket | null>(() => {
   if (!props.redPackets || props.redPackets.length === 0) return null
-  return props.redPackets.find(p => p.status === 'sent' && p.remain_num > 0) || null
+  const packet = props.redPackets.find(p => p.status === 'sent' && p.remain_num > 0)
+  if (!packet) return null
+  return {
+    ...packet,
+    reward_type: packet.reward_type || (packet.cashout_type === 'wechat' ? 'cash' : 'points') as 'cash' | 'points',
+    total_count: packet.total_count || packet.total_num,
+  }
 })
 
 // 是否可以领取

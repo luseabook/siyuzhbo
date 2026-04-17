@@ -99,25 +99,26 @@
 import { computed } from 'vue'
 import { VideoCamera, View } from '@element-plus/icons-vue'
 import type { LiveEntryProps } from '../components/types'
+import type { CSSProperties } from 'vue'
 
-const props = defineProps<{ props: LiveEntryProps }>()
+const { props } = defineProps<{ props: LiveEntryProps }>()
 
 // 容器样式
-const containerStyle = computed(() => ({
-  marginTop: `${props.props.marginTop || 0}px`,
-  marginBottom: `${props.props.marginBottom || 0}px`,
-  marginLeft: `${props.props.marginLeft || 0}px`,
-  marginRight: `${props.props.marginRight || 0}px`,
-  backgroundColor: props.props.backgroundColor || 'transparent',
-  backgroundImage: props.props.backgroundImage ? `url(${props.props.backgroundImage})` : 'none',
-  position: props.props.layout === 'float' ? 'relative' : 'static',
-  minHeight: props.props.layout === 'float' ? '100px' : 'auto'
+const containerStyle = computed<CSSProperties>(() => ({
+  marginTop: `${props.marginTop || 0}px`,
+  marginBottom: `${props.marginBottom || 0}px`,
+  marginLeft: `${props.marginLeft || 0}px`,
+  marginRight: `${props.marginRight || 0}px`,
+  backgroundColor: props.backgroundColor || 'transparent',
+  backgroundImage: props.backgroundImage ? `url(${props.backgroundImage})` : 'none',
+  position: props.layout === 'float' ? 'relative' : 'static',
+  minHeight: props.layout === 'float' ? '100px' : 'auto'
 }))
 
 // 模拟直播间数据
 const liveRooms = computed(() => {
-  const limit = props.props.limit || 4
-  const source = props.props.source || 'live'
+  const limit = props.limit || 4
+  const source = props.source || 'live'
   
   // 根据数据源筛选模拟数据
   const mockRooms = [

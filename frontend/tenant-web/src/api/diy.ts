@@ -39,9 +39,13 @@ export interface DiyComponent {
 export interface BannerProps {
   images: BannerImage[]
   height: number
+  borderRadius?: number
   autoplay: boolean
   interval: number
   indicatorType: 'dot' | 'number' | 'none'
+  indicatorPosition?: 'left' | 'center' | 'right'
+  indicatorColor?: string
+  indicatorActiveColor?: string
 }
 
 export interface BannerImage {

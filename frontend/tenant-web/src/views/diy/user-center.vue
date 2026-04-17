@@ -334,8 +334,8 @@ function goBack() {
 async function loadConfig() {
   try {
     const res = await getUserCenterConfig()
-    if (res && res.data) {
-      config.value = { ...config.value, ...res.data }
+    if (res) {
+      config.value = { ...config.value, ...res }
     }
   } catch {
     console.log('使用默认个人中心配置')

@@ -16,7 +16,7 @@
 import { computed } from 'vue'
 import { Bell } from '@element-plus/icons-vue'
 
-const props = defineProps<{
+const { props } = defineProps<{
   props: {
     notices: Array<{ text: string; link: string }>
     backgroundColor: string
@@ -26,8 +26,8 @@ const props = defineProps<{
 }>()
 
 const displayNotices = computed(() => {
-  return props.props.notices?.length > 0
-    ? props.props.notices
+  return props.notices?.length > 0
+    ? props.notices
     : [{ text: '这里是公告内容', link: '' }]
 })
 </script>

@@ -597,7 +597,7 @@ async function handleEnd(seckill: Seckill) {
       {
         confirmButtonText: '确定',
         cancelButtonText: '取消',
-        type: 'danger'
+        type: 'warning'
       }
     )
 
@@ -620,7 +620,7 @@ async function handleDelete(seckill: Seckill) {
       {
         confirmButtonText: '确定',
         cancelButtonText: '取消',
-        type: 'danger'
+        type: 'warning'
       }
     )
 

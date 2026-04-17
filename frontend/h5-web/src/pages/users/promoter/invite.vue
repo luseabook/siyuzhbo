@@ -68,6 +68,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import { onShareAppMessage } from '@dcloudio/uni-app'
 import { useUserStore } from '../../../store/user'
 import { getShareLink, generatePoster, getTeamList } from '../../../api/distribution'
 
@@ -135,10 +136,6 @@ onShareAppMessage(() => ({
   title: `${userInfo.value.nickname || '好友'}邀您加入，一起赚钱`,
   path: `/pages/index/index?inviteCode=${inviteCode.value}`
 }))
-</script>
-
-<script lang="ts">
-export default { onShareAppMessage() { return {} } }
 </script>
 
 <style lang="scss" scoped>

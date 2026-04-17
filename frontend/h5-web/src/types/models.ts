@@ -265,16 +265,11 @@ export interface LiveRoom {
  */
 export interface LiveProduct {
   id: string
-  product_id?: string
-  product_type?: 'internal' | 'external'
+  product_id: string
   product_name: string
   product_image: string
   price: number
   original_price?: number
-  external_url?: string
-  external_title?: string
-  external_image?: string
-  external_price?: string
   is_explaining: boolean
   sales_count: number
 }

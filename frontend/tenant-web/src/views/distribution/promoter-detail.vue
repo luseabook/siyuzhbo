@@ -29,8 +29,8 @@
           </div>
           <div class="info-row">
             <span class="label">状态：</span>
-            <el-tag :type="getPromoterStatusType(promoter.status)" size="small">
-              {{ getPromoterStatusLabel(promoter.status) }}
+            <el-tag :type="getPromoterStatusType(promoter.status || 'pending')" size="small">
+              {{ getPromoterStatusLabel(promoter.status || 'pending') }}
             </el-tag>
           </div>
           <div class="info-row">

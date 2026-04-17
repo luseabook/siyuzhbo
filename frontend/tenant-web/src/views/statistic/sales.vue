@@ -206,18 +206,13 @@
 import { ref, onMounted, onUnmounted, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Money, Document, TrendCharts, RefreshLeft, Download, Picture } from '@element-plus/icons-vue'
-import { LineChart } from 'echarts/charts'
-import { GridComponent, TooltipComponent } from 'echarts/components'
-import { type ECharts, graphic, init, use } from 'echarts/core'
-import { CanvasRenderer } from 'echarts/renderers'
+import * as echarts from 'echarts'
 import {
   getSalesStatistics,
   getProductSalesRank,
   type ProductRanking,
   type DailyStatistic
 } from '@/api/statistic'
-
-use([LineChart, GridComponent, TooltipComponent, CanvasRenderer])
 
 
 // Date range selection
@@ -257,7 +252,7 @@ const productRankList = ref<ProductRanking[]>([])
 
 // Chart refs
 const trendChartRef = ref<HTMLElement>()
-let trendChart: ECharts | null = null
+let trendChart: echarts.ECharts | null = null
 
 /**
  * Format money value
@@ -380,7 +375,7 @@ const fetchProductRank = async () => {
  */
 const initTrendChart = () => {
   if (!trendChartRef.value) return
-  trendChart = init(trendChartRef.value)
+  trendChart = echarts.init(trendChartRef.value)
   updateTrendChart()
 }
 
@@ -455,7 +450,7 @@ const updateTrendChart = () => {
         borderWidth: 2
       },
       areaStyle: {
-        color: new graphic.LinearGradient(0, 0, 0, 1, [
+        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
           { offset: 0, color: gradientColor[0] },
           { offset: 1, color: gradientColor[1] }
         ])

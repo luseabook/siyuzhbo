@@ -348,7 +348,7 @@ const fetchPromoterInfo = async () => {
 const fetchCouponCount = async () => {
   if (!userStore.isLoggedIn) return
   try {
-    const res = await getCouponList({ status: 'available', page: 1, page_size: 1 })
+    const res = await getCouponList({ status: 'unused', page: 1, page_size: 1 })
     if (res && res.total !== undefined) {
       couponCount.value = res.total
     }

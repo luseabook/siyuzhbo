@@ -73,25 +73,25 @@
               </view>
 
               <!-- Product card -->
-              <view v-else-if="msg.message_type === 'product'" class="product-card" @click="goProduct(msg.extra_data)">
-                <image :src="msg.extra_data?.product_image" class="product-image" mode="aspectFill" />
+              <view v-else-if="msg.message_type === 'product'" class="product-card" @click="goProduct(asProductCardData(msg.extra_data))">
+                <image :src="asProductCardData(msg.extra_data)?.product_image" class="product-image" mode="aspectFill" />
                 <view class="product-info">
-                  <text class="product-name">{{ msg.extra_data?.product_name }}</text>
-                  <text class="product-price">¥{{ msg.extra_data?.product_price }}</text>
+                  <text class="product-name">{{ asProductCardData(msg.extra_data)?.product_name }}</text>
+                  <text class="product-price">¥{{ asProductCardData(msg.extra_data)?.product_price }}</text>
                 </view>
               </view>
 
               <!-- Order card -->
-              <view v-else-if="msg.message_type === 'order'" class="order-card" @click="goOrder(msg.extra_data)">
+              <view v-else-if="msg.message_type === 'order'" class="order-card" @click="goOrder(asOrderCardData(msg.extra_data))">
                 <view class="order-header">
                   <text class="order-label">订单</text>
-                  <text class="order-no">{{ msg.extra_data?.order_no }}</text>
+                  <text class="order-no">{{ asOrderCardData(msg.extra_data)?.order_no }}</text>
                 </view>
                 <view class="order-content">
-                  <image :src="msg.extra_data?.product_image" class="order-image" mode="aspectFill" />
+                  <image :src="asOrderCardData(msg.extra_data)?.product_image" class="order-image" mode="aspectFill" />
                   <view class="order-info">
-                    <text class="order-product">{{ msg.extra_data?.product_name }}</text>
-                    <text class="order-amount">¥{{ msg.extra_data?.order_amount }}</text>
+                    <text class="order-product">{{ asOrderCardData(msg.extra_data)?.product_name }}</text>
+                    <text class="order-amount">¥{{ asOrderCardData(msg.extra_data)?.order_amount }}</text>
                   </view>
                 </view>
               </view>
@@ -236,6 +236,20 @@ const pageSize = 20
 const showRatingModal = ref(false)
 const rating = ref(5)
 const ratingComment = ref('')
+
+const asProductCardData = (data: unknown): ProductCardData | undefined => {
+  if (data && typeof data === 'object' && 'product_id' in data) {
+    return data as ProductCardData
+  }
+  return undefined
+}
+
+const asOrderCardData = (data: unknown): OrderCardData | undefined => {
+  if (data && typeof data === 'object' && 'order_id' in data) {
+    return data as OrderCardData
+  }
+  return undefined
+}
 
 // Polling
 let pollingTimer: ReturnType<typeof setInterval> | null = null

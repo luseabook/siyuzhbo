@@ -1,7 +1,7 @@
 <template>
   <div class="blank-preview" :style="containerStyle">
     <div class="blank-content" :style="blankStyle">
-      <span class="blank-label">辅助空白 {{ props.props.height || 20 }}px</span>
+      <span class="blank-label">辅助空白 {{ props.height || 20 }}px</span>
     </div>
   </div>
 </template>
@@ -10,21 +10,21 @@
 import { computed } from 'vue'
 import type { BlankProps } from '../components/types'
 
-const props = defineProps<{ props: BlankProps }>()
+const { props } = defineProps<{ props: BlankProps }>()
 
 // 容器样式
 const containerStyle = computed(() => ({
-  marginTop: `${props.props.marginTop || 0}px`,
-  marginBottom: `${props.props.marginBottom || 0}px`,
-  marginLeft: `${props.props.marginLeft || 0}px`,
-  marginRight: `${props.props.marginRight || 0}px`,
-  backgroundColor: props.props.backgroundColor || 'transparent',
-  backgroundImage: props.props.backgroundImage ? `url(${props.props.backgroundImage})` : 'none'
+  marginTop: `${props.marginTop || 0}px`,
+  marginBottom: `${props.marginBottom || 0}px`,
+  marginLeft: `${props.marginLeft || 0}px`,
+  marginRight: `${props.marginRight || 0}px`,
+  backgroundColor: props.backgroundColor || 'transparent',
+  backgroundImage: props.backgroundImage ? `url(${props.backgroundImage})` : 'none'
 }))
 
 // 空白区域样式
 const blankStyle = computed(() => ({
-  height: `${props.props.height || 20}px`
+  height: `${props.height || 20}px`
 }))
 </script>
 

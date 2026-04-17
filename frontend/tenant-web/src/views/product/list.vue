@@ -309,6 +309,7 @@ import { ref, reactive, onMounted, nextTick, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Loading, Download } from '@element-plus/icons-vue'
 import { exportProducts } from '@/api/export'
+import QRCode from 'qrcode'
 import ProductForm from '@/components/product/ProductForm.vue'
 import {
   type Product,
@@ -342,10 +343,6 @@ const editingProductId = ref<string>()
 const qrcodeVisible = ref(false)
 const qrcodeProduct = ref<Product | null>(null)
 const qrcodeCanvas = ref<HTMLCanvasElement | null>(null)
-
-async function getQRCode() {
-  return import('qrcode')
-}
 const qrcodeType = ref<'miniprogram' | 'h5'>('miniprogram')
 const miniQrcodeUrl = ref('')
 const miniQrcodeLoading = ref(false)
@@ -685,7 +682,6 @@ async function generateH5QRCode(productId: string) {
   if (qrcodeCanvas.value) {
     const productUrl = getH5ProductUrl(productId)
     try {
-      const QRCode = await getQRCode()
       await QRCode.toCanvas(qrcodeCanvas.value, productUrl, {
         width: 200,
         margin: 2,

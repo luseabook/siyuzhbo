@@ -42,7 +42,7 @@
 import { ref, watch } from 'vue'
 
 interface Coupon {
-  id: number
+  id: number | string
   name: string
   value: number
   minAmount: number
@@ -53,7 +53,7 @@ interface Coupon {
 const props = defineProps<{
   show: boolean
   coupons: Coupon[]
-  selected?: number
+  selected?: number | string
 }>()
 
 const emit = defineEmits<{
@@ -61,7 +61,7 @@ const emit = defineEmits<{
   (e: 'select', coupon: Coupon | null): void
 }>()
 
-const selectedId = ref<number | null>(null)
+const selectedId = ref<number | string | null>(null)
 
 watch(() => props.show, (val) => {
   if (val) {

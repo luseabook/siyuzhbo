@@ -5,7 +5,7 @@ import {
   formatAgreementRichText,
   formatDiyRichText,
   formatHelpArticleRichText,
-} from './richText.ts'
+} from './richText'
 
 test('formatHelpArticleRichText injects article styles for paragraph and image tags', () => {
   const html = '<p>hello</p><img src="https://example.com/a.png">'

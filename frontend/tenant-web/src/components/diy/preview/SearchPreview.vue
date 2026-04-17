@@ -2,11 +2,7 @@
   <div class="search-preview">
     <div
       class="search-box"
-      :style="{
-        borderRadius: props.borderRadius + 'px',
-        backgroundColor: props.backgroundColor,
-        textAlign: props.textAlign
-      }"
+      :style="searchBoxStyle"
     >
       <el-icon><Search /></el-icon>
       <span class="placeholder">{{ props.placeholder || '搜索商品' }}</span>
@@ -15,9 +11,11 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
+import type { CSSProperties } from 'vue'
 import { Search } from '@element-plus/icons-vue'
 
-defineProps<{
+const { props } = defineProps<{
   props: {
     placeholder: string
     borderRadius: number
@@ -25,6 +23,12 @@ defineProps<{
     textAlign: string
   }
 }>()
+
+const searchBoxStyle = computed<CSSProperties>(() => ({
+  borderRadius: `${props.borderRadius}px`,
+  backgroundColor: props.backgroundColor,
+  textAlign: props.textAlign as CSSProperties['textAlign'],
+}))
 </script>
 
 <style scoped lang="scss">

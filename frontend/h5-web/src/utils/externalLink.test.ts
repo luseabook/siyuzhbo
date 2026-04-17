@@ -7,7 +7,7 @@ import {
   shouldShowExternalLinkFallback,
   resolveExternalLinkTarget,
   sanitizeExternalLinkUrl,
-} from './externalLink.ts'
+} from './externalLink'
 
 test('buildExternalLinkWebViewRoute encodes the external target url', () => {
   const route = buildExternalLinkWebViewRoute('https://example.com/product?id=1&sku=blue')

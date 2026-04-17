@@ -22,7 +22,7 @@
 import { Picture } from '@element-plus/icons-vue'
 import type { BannerProps } from '@/api/diy'
 
-defineProps<{ props: BannerProps }>()
+const { props } = defineProps<{ props: BannerProps }>()
 
 const defaultImage = 'https://via.placeholder.com/375x200?text=Banner'
 </script>

@@ -130,21 +130,21 @@ import { computed } from 'vue'
 import { UserFilled } from '@element-plus/icons-vue'
 import type { GroupBuyProps } from '../components/types'
 
-const props = defineProps<{ props: GroupBuyProps }>()
+const { props } = defineProps<{ props: GroupBuyProps }>()
 
 // 容器样式
 const containerStyle = computed(() => ({
-  marginTop: `${props.props.marginTop || 0}px`,
-  marginBottom: `${props.props.marginBottom || 0}px`,
-  marginLeft: `${props.props.marginLeft || 0}px`,
-  marginRight: `${props.props.marginRight || 0}px`,
-  backgroundColor: props.props.backgroundColor || '#fff',
-  backgroundImage: props.props.backgroundImage ? `url(${props.props.backgroundImage})` : 'none'
+  marginTop: `${props.marginTop || 0}px`,
+  marginBottom: `${props.marginBottom || 0}px`,
+  marginLeft: `${props.marginLeft || 0}px`,
+  marginRight: `${props.marginRight || 0}px`,
+  backgroundColor: props.backgroundColor || '#fff',
+  backgroundImage: props.backgroundImage ? `url(${props.backgroundImage})` : 'none'
 }))
 
 // 模拟商品数据
 const products = computed(() => {
-  const limit = props.props.limit || 5
+  const limit = props.limit || 5
   return Array.from({ length: Math.min(limit, 4) }, (_, i) => ({
     id: i + 1,
     name: `拼团商品${i + 1}`,

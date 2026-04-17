@@ -92,7 +92,7 @@
             />
           </div>
           <!-- 直播播放器 -->
-          <AsyncLivePlayer
+          <LivePlayer
             v-if="playUrl"
             :play-url="playUrl"
             :rts-url="useRts ? rtsUrl : ''"
@@ -127,17 +127,17 @@
             <div class="control-panel">
               <div class="control-section">
                 <div class="section-title">红包管理</div>
-                <AsyncRedPacketSendPanel
+                <RedPacketSendPanel
                   ref="redPacketPanelRef"
                   :room-id="roomId"
-                  :send-message="sendMessage"
+                  :send-message="sendWsMessage"
                   @red-packet-sent="handleRedPacketSent"
                 />
               </div>
               
               <div class="control-section">
                 <div class="section-title">机器人</div>
-                <AsyncRoomRobotList
+                <RoomRobotList
                   ref="roomRobotListRef"
                   :room-id="roomId"
                   @robot-message="handleRobotMessage"
@@ -154,7 +154,7 @@
                   <span class="label">当前讲解:</span>
                   <img :src="currentProduct.product_image || '/placeholder.png'" class="mini-image" />
                   <span class="name">{{ currentProduct.product_name }}</span>
-                  <span class="price">{{ getRoomProductPriceLabel(currentProduct) }}</span>
+                  <span class="price">¥{{ currentProduct.product_price.toFixed(2) }}</span>
                 </div>
                 <!-- 热卖控制 -->
                 <div class="hot-sales-control">
@@ -190,7 +190,7 @@
               </div>
               <!-- 商品列表组件 -->
               <div class="product-list-wrapper">
-                <AsyncRoomProductList
+                <RoomProductList
                   ref="roomProductListRef"
                   :room-id="roomId"
                   :sortable="true"
@@ -238,7 +238,7 @@
             </template>
             <div class="rtc-panel">
               <div class="rtc-left">
-                <AsyncRTCControlPanel
+                <RTCControlPanel
                   ref="rtcControlPanelRef"
                   :room-id="roomId"
                   :room-status="room.status || 'pending'"
@@ -247,14 +247,14 @@
                 />
               </div>
               <div class="rtc-right">
-                <AsyncRTCRequestList
+                <RTCRequestList
                   v-if="rtcEnabled"
                   ref="rtcRequestListRef"
                   :room-id="roomId"
                   @request-processed="handleRTCRequestProcessed"
                   @count-change="handleRTCPendingCountChange"
                 />
-                <AsyncRTCParticipants
+                <RTCParticipants
                   v-if="rtcEnabled"
                   :room-id="roomId"
                   :participants="rtcParticipants"
@@ -302,7 +302,7 @@
       <!-- Right Panel: 互动消息 -->
       <div class="right-panel">
         <div class="message-area">
-          <AsyncMessageList
+          <MessageList
             ref="messageListRef"
             :room-id="roomId"
             @message-deleted="handleMessageDeleted"
@@ -332,7 +332,7 @@
                 </div>
               </div>
             </template>
-          </AsyncMessageList>
+          </MessageList>
         </div>
         <div class="message-input">
           <el-input 
@@ -348,7 +348,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, defineAsyncComponent, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { VideoCamera, MoreFilled, Close } from '@element-plus/icons-vue'
@@ -376,22 +376,16 @@ import {
   type RoomProduct,
   type ScreenRobotItem,
 } from '@/api/live'
+import RoomProductList from '@/components/live/RoomProductList.vue'
+import RoomRobotList from '@/components/live/RoomRobotList.vue'
+import MessageList from '@/components/live/MessageList.vue'
+import RedPacketSendPanel from '@/components/live/RedPacketSendPanel.vue'
+import LivePlayer from '@/components/live/LivePlayer.vue'
+import RTCControlPanel from '@/components/live/rtc/RTCControlPanel.vue'
+import RTCRequestList from '@/components/live/rtc/RTCRequestList.vue'
+import RTCParticipants from '@/components/live/rtc/RTCParticipants.vue'
 import RTCPipOverlay from '@/components/live/rtc/RTCPipOverlay.vue'
-import type MessageList from '@/components/live/MessageList.vue'
-import type RedPacketSendPanel from '@/components/live/RedPacketSendPanel.vue'
-import type RoomRobotList from '@/components/live/RoomRobotList.vue'
-import type RTCControlPanel from '@/components/live/rtc/RTCControlPanel.vue'
-import type RTCRequestList from '@/components/live/rtc/RTCRequestList.vue'
 import type { RTCStatusResponse, RTCParticipant } from '@/api/rtc'
-
-const AsyncMessageList = defineAsyncComponent(() => import('@/components/live/MessageList.vue'))
-const AsyncRoomProductList = defineAsyncComponent(() => import('@/components/live/RoomProductList.vue'))
-const AsyncRoomRobotList = defineAsyncComponent(() => import('@/components/live/RoomRobotList.vue'))
-const AsyncRedPacketSendPanel = defineAsyncComponent(() => import('@/components/live/RedPacketSendPanel.vue'))
-const AsyncLivePlayer = defineAsyncComponent(() => import('@/components/live/LivePlayer.vue'))
-const AsyncRTCControlPanel = defineAsyncComponent(() => import('@/components/live/rtc/RTCControlPanel.vue'))
-const AsyncRTCRequestList = defineAsyncComponent(() => import('@/components/live/rtc/RTCRequestList.vue'))
-const AsyncRTCParticipants = defineAsyncComponent(() => import('@/components/live/rtc/RTCParticipants.vue'))
 
 const route = useRoute()
 const roomId = route.params.roomId as string
@@ -435,6 +429,14 @@ const roomProductListRef = ref()
 const products = ref<RoomProduct[]>([])
 const currentProduct = ref<RoomProduct | null>(null)
 
+const normalizeRoomProduct = (product: RoomProduct | null): RoomProduct | null => {
+  if (!product) return null
+  return {
+    ...product,
+    in_cart: product.in_cart ?? false,
+  }
+}
+
 // 热卖控制
 const hotSalesPopoverVisible = ref(false)
 const hotSalesInput = ref('')
@@ -442,13 +444,13 @@ const currentHotSales = ref('')
 
 // Handle explain change from RoomProductList
 function handleExplainChange(product: RoomProduct | null) {
-  currentProduct.value = product
+  currentProduct.value = normalizeRoomProduct(product)
   // 切换商品时重置热卖状态
   currentHotSales.value = ''
   hotSalesInput.value = ''
   if (product) {
     sendMessage(WS_MSG_TYPES.PRODUCT_UPDATE, {
-      product_id: product.id,
+      product_id: product.product_id,
       action: 'explain',
     })
   } else {
@@ -463,7 +465,7 @@ async function applyHotSales() {
   if (!currentProduct.value) return
   try {
     // 调用 HTTP API 设置讲解商品（带热卖数字）
-    await setScreenProductExplaining(roomId, currentProduct.value.id, hotSalesInput.value)
+    await setScreenProductExplaining(roomId, currentProduct.value.product_id, hotSalesInput.value)
     currentHotSales.value = hotSalesInput.value
     hotSalesPopoverVisible.value = false
     ElMessage.success('热卖已应用')
@@ -477,7 +479,7 @@ async function cancelHotSales() {
   if (!currentProduct.value) return
   try {
     // 调用 HTTP API 设置讲解商品（不带热卖数字）
-    await setScreenProductExplaining(roomId, currentProduct.value.id, '')
+    await setScreenProductExplaining(roomId, currentProduct.value.product_id, '')
     currentHotSales.value = ''
     hotSalesInput.value = ''
     hotSalesPopoverVisible.value = false
@@ -630,6 +632,8 @@ const {
   },
 })
 
+const sendWsMessage = (type: string, data: unknown) => sendMessage(type as any, data as any)
+
 // Computed
 const statusTagType = computed(() => {
   switch (room.value.status) {
@@ -760,7 +764,10 @@ function setupMessageHandlers() {
     switch (data.action) {
       case 'add':
         if (data.product) {
-          products.value.push(data.product)
+          const nextProduct = normalizeRoomProduct(data.product as RoomProduct)
+          if (nextProduct) {
+            products.value.push(nextProduct)
+          }
         }
         break
       case 'remove':
@@ -771,7 +778,7 @@ function setupMessageHandlers() {
         break
       case 'explain':
         if (data.product) {
-          currentProduct.value = data.product
+          currentProduct.value = normalizeRoomProduct(data.product as RoomProduct)
         }
         break
       case 'close_explain':
@@ -781,7 +788,10 @@ function setupMessageHandlers() {
         if (data.product) {
           const index = products.value.findIndex(p => p.id === data.product_id)
           if (index !== -1) {
-            products.value[index] = data.product
+            const nextProduct = normalizeRoomProduct(data.product as RoomProduct)
+            if (nextProduct) {
+              products.value[index] = nextProduct
+            }
           }
         }
         break
@@ -1121,17 +1131,6 @@ watch(() => room.value.status, (newStatus) => {
     rtsUrl.value = ''
   }
 })
-
-function getRoomProductPriceLabel(product: RoomProduct) {
-  if (product.product_type === 'external') {
-    if (product.external_price) {
-      return `¥${product.external_price}`
-    }
-    return '外链商品'
-  }
-
-  return `¥${product.product_price.toFixed(2)}`
-}
 
 // Initialize
 onMounted(() => {

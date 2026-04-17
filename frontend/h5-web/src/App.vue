@@ -25,8 +25,8 @@ onLaunch(async (options: any) => {
     await shopStore.fetchConfig()
     console.log('Shop config loaded:', shopStore.config)
     // 设置小程序标题
-    if (shopStore.config.name) {
-      uni.setNavigationBarTitle({ title: shopStore.config.name })
+    if (shopStore.config.shop_name) {
+      uni.setNavigationBarTitle({ title: shopStore.config.shop_name })
     }
   } catch (error) {
     console.error('Failed to load shop config:', error)

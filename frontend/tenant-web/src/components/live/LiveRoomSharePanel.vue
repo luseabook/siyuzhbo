@@ -151,6 +151,7 @@
 import { ref, reactive, watch, nextTick, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Link, CopyDocument, Grid, Download, Picture } from '@element-plus/icons-vue'
+import QRCode from 'qrcode'
 import {
   type LiveRoom,
   type LiveRoomStatus,
@@ -168,10 +169,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void
 }>()
-
-async function getQRCode() {
-  return import('qrcode')
-}
 
 // Refs
 const qrcodeRef = ref<HTMLDivElement>()
@@ -283,7 +280,6 @@ async function generateQRCode() {
   if (!schemeInfo.value || !qrcodeCanvas.value) return
   
   try {
-    const QRCode = await getQRCode()
     await QRCode.toCanvas(qrcodeCanvas.value, schemeInfo.value.scheme, {
       width: 200,
       margin: 2,

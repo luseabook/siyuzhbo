@@ -1,50 +1,82 @@
-import axios, { AxiosResponse } from 'axios'
-import { ElMessage } from 'element-plus'
-import { useUserStore } from '@/store/user'
+import type { AxiosRequestConfig } from 'axios'
 
-// API response type
-interface ApiResponse<T = any> {
-  code: number
-  message?: string
-  data?: T
+import request, { del as baseDel, get as baseGet, post as basePost, put as basePut, requestWithConfig as baseRequestWithConfig, silentRequest as baseSilentRequest } from '@/api/request'
+
+function withOperatorPrefix(url: string): string {
+  if (!url) {
+    return '/operator'
+  }
+
+  const normalized = url.startsWith('/') ? url : `/${url}`
+  if (normalized.startsWith('/operator/')) {
+    return normalized
+  }
+  return `/operator${normalized}`
 }
 
-const request = axios.create({
-  baseURL: '/api/v1/operator',
-  timeout: 10000,
-})
-
-request.interceptors.request.use(
-  (config) => {
-    const userStore = useUserStore()
-    if (userStore.token) {
-      config.headers.Authorization = `Bearer ${userStore.token}`
-    }
-    // Add tenant ID header for multi-tenant support
-    // Use configured tenant ID or default to dev-tenant-001
-    config.headers['X-Tenant-ID'] = userStore.userInfo?.tenantId || 'dev-tenant-001'
-    return config
-  },
-  (error) => Promise.reject(error)
-)
-
-request.interceptors.response.use(
-  (response: AxiosResponse<ApiResponse>): any => response.data,
-  (error) => {
-    const message = error.response?.data?.message || 'Request failed'
-    // Don't show error message for 401 in development (mock login)
-    if (error.response?.status !== 401) {
-      ElMessage.error(message)
-    }
-    // In development, don't redirect to login on 401
-    // This allows testing with mock data
-    if (error.response?.status === 401 && import.meta.env.PROD) {
-      const userStore = useUserStore()
-      userStore.logout()
-      window.location.href = '/login'
-    }
-    return Promise.reject(error)
+function withOperatorConfig(config: AxiosRequestConfig): AxiosRequestConfig {
+  return {
+    ...config,
+    url: withOperatorPrefix(config.url || ''),
   }
-)
+}
 
-export default request
+const operatorRequest = {
+  ...request,
+  get<T = any>(url: string, config?: AxiosRequestConfig) {
+    return baseGet<T>(withOperatorPrefix(url), undefined, config)
+  },
+  post<T = any>(url: string, data?: unknown, config?: AxiosRequestConfig) {
+    return basePost<T>(withOperatorPrefix(url), data, config)
+  },
+  put<T = any>(url: string, data?: unknown, config?: AxiosRequestConfig) {
+    return basePut<T>(withOperatorPrefix(url), data, config)
+  },
+  delete<T = any>(url: string, config?: AxiosRequestConfig) {
+    return baseDel<T>(withOperatorPrefix(url), config)
+  },
+  request<T = any>(config: AxiosRequestConfig) {
+    return baseRequestWithConfig<T>(withOperatorConfig(config))
+  },
+}
+
+export default operatorRequest
+
+export function requestWithConfig<T = any>(config: AxiosRequestConfig): Promise<T> {
+  return baseRequestWithConfig<T>(withOperatorConfig(config))
+}
+
+export function silentRequest<T = any>(config: AxiosRequestConfig): Promise<T> {
+  return baseSilentRequest<T>(withOperatorConfig(config))
+}
+
+export function get<T = any>(
+  url: string,
+  params?: Record<string, unknown>,
+  config?: AxiosRequestConfig
+): Promise<T> {
+  return baseGet<T>(withOperatorPrefix(url), params, config)
+}
+
+export function post<T = any>(
+  url: string,
+  data?: unknown,
+  config?: AxiosRequestConfig
+): Promise<T> {
+  return basePost<T>(withOperatorPrefix(url), data, config)
+}
+
+export function put<T = any>(
+  url: string,
+  data?: unknown,
+  config?: AxiosRequestConfig
+): Promise<T> {
+  return basePut<T>(withOperatorPrefix(url), data, config)
+}
+
+export function del<T = any>(
+  url: string,
+  config?: AxiosRequestConfig
+): Promise<T> {
+  return baseDel<T>(withOperatorPrefix(url), config)
+}

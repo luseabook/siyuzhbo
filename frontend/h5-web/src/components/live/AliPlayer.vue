@@ -48,6 +48,12 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted, computed } from 'vue'
 
+declare global {
+  interface Window {
+    Aliplayer?: any
+  }
+}
+
 const props = defineProps<{
   // 播放地址（支持 RTMP、FLV、HLS）
   src?: string
@@ -61,6 +67,9 @@ const props = defineProps<{
   loop?: boolean
   // 是否显示控制条
   controls?: boolean
+  // 小程序视频组件扩展
+  showCenterPlayBtn?: boolean
+  enableProgressGesture?: boolean
   // 填充模式
   objectFit?: 'contain' | 'fill' | 'cover'
   // 是否直播模式
@@ -240,7 +249,7 @@ const stop = () => {
   // #endif
   // #ifdef MP-WEIXIN
   const ctx = uni.createVideoContext(playerId.value)
-  ctx?.stop()
+  ;(ctx as any)?.stop?.()
   // #endif
 }
 

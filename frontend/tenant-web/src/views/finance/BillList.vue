@@ -361,7 +361,7 @@ async function handleExport() {
       { key: 'profit', title: '利润', width: 15, formatter: (v) => v?.toFixed(2) || '0.00' }
     ]
 
-    await exportToExcel(res.data || [], columns, '财务报表')
+    exportToExcel(res.data || [], columns, '财务报表')
     ElMessage.success('导出成功')
   } catch (error) {
     console.error('Failed to export:', error)

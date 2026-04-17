@@ -1,9 +1,9 @@
 <template>
   <div class="category-nav-preview">
-    <div class="nav-grid" :style="{ gridTemplateColumns: `repeat(${props.props.columns || 5}, 1fr)` }">
+    <div class="nav-grid" :style="{ gridTemplateColumns: `repeat(${props.columns || 5}, 1fr)` }">
       <div v-for="(cat, index) in displayCategories" :key="index" class="nav-item">
-        <div class="nav-icon" :class="props.props.style || 'image'">
-          <el-icon v-if="props.props.style === 'icon'" :size="24"><Grid /></el-icon>
+        <div class="nav-icon" :class="props.style || 'image'">
+          <el-icon v-if="props.style === 'icon'" :size="24"><Grid /></el-icon>
           <img v-else :src="cat.image || defaultImage" class="nav-image" />
         </div>
         <span class="nav-name">{{ cat.name || '分类' + (index + 1) }}</span>
@@ -17,15 +17,15 @@ import { computed } from 'vue'
 import { Grid } from '@element-plus/icons-vue'
 import type { CategoryNavProps } from '@/api/diy'
 
-const props = defineProps<{ props: CategoryNavProps }>()
+const { props } = defineProps<{ props: CategoryNavProps }>()
 
 const defaultImage = 'data:image/svg+xml;utf8,<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 16L8.586 11.414C8.96106 11.0391 9.46967 10.8284 10 10.8284C10.5303 10.8284 11.0389 11.0391 11.414 11.414L16 16M14 14L15.586 12.414C15.9611 12.0391 16.4697 11.8284 17 11.8284C17.5303 11.8284 18.0389 12.0391 18.414 12.414L20 14" stroke="%23cccccc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 
 const displayCategories = computed(() => {
-  if (props.props.categories && props.props.categories.length > 0) {
-    return props.props.categories
+  if (props.categories && props.categories.length > 0) {
+    return props.categories
   }
-  return Array(props.props.columns || 5).fill({ name: '', image: '' })
+  return Array(props.columns || 5).fill({ name: '', image: '' })
 })
 </script>
 

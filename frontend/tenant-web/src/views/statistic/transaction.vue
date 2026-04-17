@@ -147,10 +147,7 @@
 import { ref, reactive, onMounted, onUnmounted, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import { CaretTop, CaretBottom } from '@element-plus/icons-vue'
-import { LineChart } from 'echarts/charts'
-import { GridComponent, LegendComponent, TooltipComponent, ToolboxComponent } from 'echarts/components'
-import { type ECharts, graphic, init, use } from 'echarts/core'
-import { CanvasRenderer } from 'echarts/renderers'
+import * as echarts from 'echarts'
 import StatCard from './components/StatCard.vue'
 import {
   getTradeTopData,
@@ -158,8 +155,6 @@ import {
   type TradeTopData,
   type TradeStatItem
 } from '@/api/statistic'
-
-use([LineChart, GridComponent, LegendComponent, TooltipComponent, ToolboxComponent, CanvasRenderer])
 
 // 日期快捷选项
 const dateShortcuts = [
@@ -192,7 +187,7 @@ const todayChartRef = ref<HTMLElement>()
 const orderChartRef = ref<HTMLElement>()
 const payUserChartRef = ref<HTMLElement>()
 const trendChartRef = ref<HTMLElement>()
-let charts: ECharts[] = []
+let charts: echarts.ECharts[] = []
 
 function getRateClass(rate: number | undefined) {
   return (rate || 0) >= 0 ? 'up' : 'down'
@@ -260,7 +255,7 @@ async function fetchBottomData() {
 function renderTodayCharts(data: TradeTopData) {
   // 今日订单金额图表
   if (todayChartRef.value) {
-    const chart = init(todayChartRef.value)
+    const chart = echarts.init(todayChartRef.value)
     charts.push(chart)
     
     const leftX = data.left?.x || []
@@ -274,15 +269,15 @@ function renderTodayCharts(data: TradeTopData) {
       xAxis: [{ boundaryGap: false, data: leftX, axisLine: { show: false }, show: false }],
       yAxis: { show: false },
       series: [
-        { name: '今天', type: 'line', data: todayValues, symbol: 'none', smooth: true, areaStyle: { color: new graphic.LinearGradient(0,0,0,1,[{offset:0,color:'#5B8FF9'},{offset:0.5,color:'#fff'},{offset:1,color:'#fff'}]) }, itemStyle: { color: '#5B8FF9' } },
-        { name: '昨天', type: 'line', data: yesterdayValues, symbol: 'none', smooth: true, areaStyle: { color: new graphic.LinearGradient(0,0,0,1,[{offset:0,color:'#BFBFBF'},{offset:0.5,color:'#fff'},{offset:1,color:'#fff'}]) }, itemStyle: { color: '#D9D9D9' } }
+        { name: '今天', type: 'line', data: todayValues, symbol: 'none', smooth: true, areaStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'#5B8FF9'},{offset:0.5,color:'#fff'},{offset:1,color:'#fff'}]) }, itemStyle: { color: '#5B8FF9' } },
+        { name: '昨天', type: 'line', data: yesterdayValues, symbol: 'none', smooth: true, areaStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'#BFBFBF'},{offset:0.5,color:'#fff'},{offset:1,color:'#fff'}]) }, itemStyle: { color: '#D9D9D9' } }
       ]
     })
   }
   
   // 今日订单数迷你图
   if (orderChartRef.value) {
-    const chart = init(orderChartRef.value)
+    const chart = echarts.init(orderChartRef.value)
     charts.push(chart)
     const values = Object.values(data.right?.today?.series?.[0]?.value || {}).map(Number)
     renderMiniChart(chart, data.right?.today?.x || [], values)
@@ -290,14 +285,14 @@ function renderTodayCharts(data: TradeTopData) {
   
   // 今日支付人数迷你图
   if (payUserChartRef.value) {
-    const chart = init(payUserChartRef.value)
+    const chart = echarts.init(payUserChartRef.value)
     charts.push(chart)
     const values = Object.values(data.right?.today?.series?.[1]?.value || {}).map(Number)
     renderMiniChart(chart, data.right?.today?.x || [], values)
   }
 }
 
-function renderMiniChart(chart: ECharts, xData: string[], data: number[]) {
+function renderMiniChart(chart: echarts.ECharts, xData: string[], data: number[]) {
   chart.setOption({
     tooltip: { trigger: 'axis' },
     grid: { left: '0%', right: '4%', bottom: '3%', containLabel: true },
@@ -305,7 +300,7 @@ function renderMiniChart(chart: ECharts, xData: string[], data: number[]) {
     yAxis: { show: false },
     series: [{
       name: '今天', type: 'line', data, symbol: 'none', smooth: true,
-      areaStyle: { color: new graphic.LinearGradient(0,0,0,1,[{offset:0,color:'#5B8FF9'},{offset:0.5,color:'#fff'},{offset:1,color:'#fff'}]) },
+      areaStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'#5B8FF9'},{offset:0.5,color:'#fff'},{offset:1,color:'#fff'}]) },
       itemStyle: { color: '#5B8FF9' }
     }]
   })
@@ -314,7 +309,7 @@ function renderMiniChart(chart: ECharts, xData: string[], data: number[]) {
 function renderTrendChart(xAxis: string[], series: TradeStatItem[]) {
   if (!trendChartRef.value) return
   
-  const chart = init(trendChartRef.value)
+  const chart = echarts.init(trendChartRef.value)
   charts.push(chart)
   
   const colors = ['#5B8FF9', '#5AD8A6', '#5D7092', '#F5222D', '#FFAB2B', '#B37FEB']

@@ -55,16 +55,15 @@
                 {{ product.product_name }}
               </div>
               <div class="product-meta">
-                <span class="price">{{ getPriceLabel(product) }}</span>
+                <span class="price">¥{{ product.product_price.toFixed(2) }}</span>
                 <span class="sales">已售 {{ product.sales_count }}</span>
               </div>
             </div>
 
             <!-- Status Tags -->
             <div class="product-tags">
-              <el-tag v-if="product.product_type === 'external'" type="warning" size="small">外链</el-tag>
               <el-tag v-if="product.is_explaining" type="danger" size="small">讲解中</el-tag>
-              <el-tag v-if="product.product_type === 'internal' && product.in_cart" type="success" size="small">已上架</el-tag>
+              <el-tag v-if="product.in_cart" type="success" size="small">已上架</el-tag>
               <el-tag v-if="!product.is_online" type="info" size="small">已隐藏</el-tag>
             </div>
 
@@ -88,7 +87,7 @@
                   关闭
                 </el-button>
                 <el-button 
-                  v-if="product.product_type === 'internal' && !product.in_cart" 
+                  v-if="!product.in_cart" 
                   type="success" 
                   @click="handleAddToCart(product)"
                   :loading="actionLoading === `cart-${product.id}`"
@@ -96,7 +95,7 @@
                   上架
                 </el-button>
                 <el-button 
-                  v-else-if="product.product_type === 'internal'"
+                  v-else 
                   type="info" 
                   @click="handleRemoveFromCart(product)"
                   :loading="actionLoading === `cart-${product.id}`"
@@ -135,7 +134,7 @@
     </div>
 
     <!-- Add Product Dialog -->
-    <AsyncRoomProductForm
+    <RoomProductForm
       v-model:visible="showAddDialog"
       :room-id="roomId"
       :existing-product-ids="existingProductIds"
@@ -145,11 +144,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, defineAsyncComponent, watch } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Rank, Picture, MoreFilled, Hide, View, Delete, ShoppingCart } from '@element-plus/icons-vue'
 import draggable from 'vuedraggable'
-const AsyncRoomProductForm = defineAsyncComponent(() => import('./RoomProductForm.vue'))
+import RoomProductForm from './RoomProductForm.vue'
 import {
   getRoomProducts,
   removeRoomProduct,
@@ -219,7 +218,7 @@ async function handleSortChange() {
 async function handleSetExplaining(product: RoomProduct) {
   actionLoading.value = `explain-${product.id}`
   try {
-    await setProductExplaining(props.roomId, product.id)
+    await setProductExplaining(props.roomId, product.product_id)
     // Update local state
     products.value.forEach(p => {
       p.is_explaining = p.id === product.id
@@ -237,7 +236,7 @@ async function handleSetExplaining(product: RoomProduct) {
 async function handleCancelExplaining(product: RoomProduct) {
   actionLoading.value = `cancel-${product.id}`
   try {
-    await cancelProductExplaining(props.roomId, product.id)
+    await cancelProductExplaining(props.roomId, product.product_id)
     product.is_explaining = false
     emit('explain-change', null)
     ElMessage.success('已关闭讲解')
@@ -266,7 +265,7 @@ async function handleCommand(command: string, product: RoomProduct) {
 // Hide product
 async function handleHide(product: RoomProduct) {
   try {
-    await hideRoomProduct(props.roomId, product.id)
+    await hideRoomProduct(props.roomId, product.product_id)
     product.is_online = false
     ElMessage.success('商品已隐藏')
   } catch {
@@ -277,7 +276,7 @@ async function handleHide(product: RoomProduct) {
 // Show product
 async function handleShow(product: RoomProduct) {
   try {
-    await showRoomProduct(props.roomId, product.id)
+    await showRoomProduct(props.roomId, product.product_id)
     product.is_online = true
     ElMessage.success('商品已显示')
   } catch {
@@ -289,7 +288,7 @@ async function handleShow(product: RoomProduct) {
 async function handleAddToCart(product: RoomProduct) {
   actionLoading.value = `cart-${product.id}`
   try {
-    await addRoomProductToCart(props.roomId, product.id)
+    await addRoomProductToCart(props.roomId, product.product_id)
     product.in_cart = true
     ElMessage.success('商品已上架到购物袋')
   } catch {
@@ -303,7 +302,7 @@ async function handleAddToCart(product: RoomProduct) {
 async function handleRemoveFromCart(product: RoomProduct) {
   actionLoading.value = `cart-${product.id}`
   try {
-    await removeRoomProductFromCart(props.roomId, product.id)
+    await removeRoomProductFromCart(props.roomId, product.product_id)
     product.in_cart = false
     ElMessage.success('商品已从购物袋下架')
   } catch {
@@ -322,7 +321,7 @@ async function handleRemove(product: RoomProduct) {
       { type: 'warning' }
     )
     
-    await removeRoomProduct(props.roomId, product.id)
+    await removeRoomProduct(props.roomId, product.product_id)
     products.value = products.value.filter(p => p.id !== product.id)
     emit('products-change', products.value)
     ElMessage.success('商品已移除')
@@ -331,17 +330,6 @@ async function handleRemove(product: RoomProduct) {
       ElMessage.error('移除商品失败')
     }
   }
-}
-
-function getPriceLabel(product: RoomProduct) {
-  if (product.product_type === 'external') {
-    if (product.external_price) {
-      return `¥${product.external_price}`
-    }
-    return '外链商品'
-  }
-
-  return `¥${product.product_price.toFixed(2)}`
 }
 
 // Handle add success

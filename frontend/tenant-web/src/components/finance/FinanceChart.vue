@@ -29,13 +29,8 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, nextTick } from 'vue'
-import { BarChart, LineChart } from 'echarts/charts'
-import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
-import { type ECharts, graphic, init, use } from 'echarts/core'
-import { CanvasRenderer } from 'echarts/renderers'
+import * as echarts from 'echarts'
 import { getFinanceTrend, type FinanceTrendItem, type FinanceTrendPeriod } from '@/api/financeStat'
-
-use([BarChart, LineChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer])
 
 // Props
 const props = defineProps<{
@@ -56,7 +51,7 @@ const period = ref<FinanceTrendPeriod>('day')
 const trendData = ref<FinanceTrendItem[]>([])
 
 // Chart instance
-let chart: ECharts | null = null
+let chart: echarts.ECharts | null = null
 
 // Methods
 async function loadTrendData() {
@@ -115,7 +110,7 @@ function formatDate(date: Date): string {
 
 function initChart() {
   if (!chartRef.value) return
-  chart = init(chartRef.value)
+  chart = echarts.init(chartRef.value)
   updateChart()
 }
 
@@ -143,7 +138,7 @@ function updateChart() {
       type: 'bar',
       data: incomeData,
       itemStyle: {
-        color: new graphic.LinearGradient(0, 0, 0, 1, [
+        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
           { offset: 0, color: '#67c23a' },
           { offset: 1, color: '#95d475' }
         ]),
@@ -160,7 +155,7 @@ function updateChart() {
       type: 'bar',
       data: expenseData,
       itemStyle: {
-        color: new graphic.LinearGradient(0, 0, 0, 1, [
+        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
           { offset: 0, color: '#f56c6c' },
           { offset: 1, color: '#fab6b6' }
         ]),
@@ -189,7 +184,7 @@ function updateChart() {
         borderWidth: 2
       },
       areaStyle: chartType.value === 'profit' ? {
-        color: new graphic.LinearGradient(0, 0, 0, 1, [
+        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
           { offset: 0, color: 'rgba(64, 158, 255, 0.3)' },
           { offset: 1, color: 'rgba(64, 158, 255, 0.05)' }
         ])

@@ -259,8 +259,8 @@ function goBack() {
 async function loadConfig() {
   try {
     const res = await getThemeConfig()
-    if (res && res.data) {
-      themeConfig.value = { ...themeConfig.value, ...res.data }
+    if (res) {
+      themeConfig.value = { ...themeConfig.value, ...res }
     }
   } catch {
     console.log('使用默认主题配置')

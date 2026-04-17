@@ -78,12 +78,15 @@ async function loadProducts() {
       params.keyword = searchKeyword.value
     }
     const res = await request.get('/operator/products', { params })
-    products.value = (res.data || []).map((p: Record<string, unknown>) => ({
+    const productList = Array.isArray(res.data) ? res.data : []
+    products.value = productList.map((p: Record<string, unknown>) => {
+      const images = Array.isArray(p.images) ? p.images : []
+      return {
       id: p.id,
       name: p.name,
-      image: p.main_image || p.images?.[0] || '',
+      image: (p.main_image as string) || (images[0] as string) || '',
       price: p.price
-    }))
+    }})
     total.value = res.total || 0
   } catch (error) {
     console.error('Failed to load products:', error)

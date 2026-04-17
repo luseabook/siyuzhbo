@@ -13,7 +13,7 @@
           <view class="price-row">
             <text class="currency">¥</text>
             <text class="price">{{ displayPrice }}</text>
-            <text v-if="originalPrice > displayPrice" class="original-price">¥{{ originalPrice }}</text>
+            <text v-if="Number(originalPrice) > Number(displayPrice.split(' - ')[0])" class="original-price">¥{{ originalPrice }}</text>
           </view>
           <view class="stock-row">
             <text class="stock">库存: {{ displayStock }}</text>
