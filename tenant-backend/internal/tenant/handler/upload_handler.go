@@ -1,6 +1,7 @@
-﻿package handler
+package handler
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -19,8 +20,101 @@ type UploadHandler struct {
 	ossClient *oss.Client
 }
 
+var (
+	ErrInvalidUploadCategory = errors.New("invalid upload category")
+	allowedUploadCategories  = map[string]struct{}{
+		"common":  {},
+		"images":  {},
+		"files":   {},
+		"videos":  {},
+		"product": {},
+		"live":    {},
+		"avatar":  {},
+	}
+)
+
 func NewUploadHandler(ossClient *oss.Client) *UploadHandler {
 	return &UploadHandler{ossClient: ossClient}
+}
+
+func NormalizeUploadCategory(category string, fallback string) (string, error) {
+	normalized := strings.ToLower(strings.TrimSpace(category))
+	if normalized == "" {
+		normalized = strings.ToLower(strings.TrimSpace(fallback))
+	}
+	if normalized == "" {
+		return "", ErrInvalidUploadCategory
+	}
+	if _, ok := allowedUploadCategories[normalized]; !ok {
+		return "", ErrInvalidUploadCategory
+	}
+	return normalized, nil
+}
+
+func BuildImageCategoryPath(category string) string {
+	if category == "images" {
+		return "images"
+	}
+	return filepath.Join("images", category)
+}
+
+func uploadStorageRootPath() (string, error) {
+	return filepath.Abs(filepath.Join("storage", "uploads"))
+}
+
+func ResolveUploadStoragePath(relativePath string) (string, error) {
+	rootAbs, err := uploadStorageRootPath()
+	if err != nil {
+		return "", err
+	}
+
+	rel := filepath.Clean(filepath.FromSlash(relativePath))
+	if rel == "." || rel == "" || rel == string(filepath.Separator) || filepath.IsAbs(rel) {
+		return "", fmt.Errorf("invalid upload path")
+	}
+	if rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("invalid upload path")
+	}
+
+	targetAbs, err := filepath.Abs(filepath.Join(rootAbs, rel))
+	if err != nil {
+		return "", err
+	}
+	checkRel, err := filepath.Rel(rootAbs, targetAbs)
+	if err != nil {
+		return "", err
+	}
+	if checkRel == ".." || strings.HasPrefix(checkRel, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("invalid upload path")
+	}
+	return targetAbs, nil
+}
+
+func ResolveUploadURLPath(urlPath string) (string, error) {
+	if !strings.HasPrefix(urlPath, "/uploads/") {
+		return "", fmt.Errorf("invalid upload url")
+	}
+	relativePath := strings.TrimPrefix(urlPath, "/uploads/")
+	return ResolveUploadStoragePath(relativePath)
+}
+
+func UploadURLFromStoragePath(storagePath string) (string, error) {
+	rootAbs, err := uploadStorageRootPath()
+	if err != nil {
+		return "", err
+	}
+	absPath, err := filepath.Abs(storagePath)
+	if err != nil {
+		return "", err
+	}
+	rel, err := filepath.Rel(rootAbs, absPath)
+	if err != nil {
+		return "", err
+	}
+	if rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("invalid upload path")
+	}
+	return "/uploads/" + filepath.ToSlash(rel), nil
 }
 
 // UploadImage handles image upload
@@ -48,9 +142,12 @@ func (h *UploadHandler) UploadImage(c echo.Context) error {
 		})
 	}
 
-	category := c.QueryParam("category")
-	if category == "" {
-		category = "common"
+	category, err := NormalizeUploadCategory(c.QueryParam("category"), "common")
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, map[string]interface{}{
+			"code":    1,
+			"message": "invalid category",
+		})
 	}
 
 	src, err := file.Open()
@@ -72,7 +169,7 @@ func (h *UploadHandler) UploadImage(c echo.Context) error {
 			})
 		}
 	} else {
-		url, err = h.saveToLocal(src, file.Filename, "images/"+category)
+		url, err = h.saveToLocal(src, file.Filename, BuildImageCategoryPath(category))
 		if err != nil {
 			return c.JSON(http.StatusInternalServerError, map[string]interface{}{
 				"code":    1,
@@ -242,15 +339,18 @@ func (h *UploadHandler) DeleteFile(c echo.Context) error {
 			})
 		}
 	} else {
-		if strings.HasPrefix(req.URL, "/uploads/") {
-			localPath := filepath.Clean(filepath.Join("storage", strings.TrimPrefix(req.URL, "/")))
-			if !strings.HasPrefix(localPath, filepath.Clean("storage"+string(filepath.Separator)+"uploads")) {
-				return c.JSON(http.StatusBadRequest, map[string]interface{}{
-					"code":    1,
-					"message": "invalid file path",
-				})
-			}
-			os.Remove(localPath)
+		localPath, err := ResolveUploadURLPath(req.URL)
+		if err != nil {
+			return c.JSON(http.StatusBadRequest, map[string]interface{}{
+				"code":    1,
+				"message": "invalid file path",
+			})
+		}
+		if err := os.Remove(localPath); err != nil && !os.IsNotExist(err) {
+			return c.JSON(http.StatusInternalServerError, map[string]interface{}{
+				"code":    1,
+				"message": "delete failed: " + err.Error(),
+			})
 		}
 	}
 
@@ -262,14 +362,21 @@ func (h *UploadHandler) DeleteFile(c echo.Context) error {
 
 func (h *UploadHandler) saveToLocal(src io.Reader, filename string, category string) (string, error) {
 	dateDir := time.Now().Format("2006/01/02")
-	dir := filepath.Join("storage", "uploads", category, dateDir)
+	relativeDir := filepath.Join(category, dateDir)
+	dir, err := ResolveUploadStoragePath(relativeDir)
+	if err != nil {
+		return "", fmt.Errorf("failed to resolve directory: %w", err)
+	}
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return "", fmt.Errorf("failed to create directory: %w", err)
 	}
 
 	ext := filepath.Ext(filename)
 	newFilename := uuid.New().String() + ext
-	filePath := filepath.Join(dir, newFilename)
+	filePath, err := ResolveUploadStoragePath(filepath.Join(relativeDir, newFilename))
+	if err != nil {
+		return "", fmt.Errorf("failed to resolve file path: %w", err)
+	}
 
 	dst, err := os.Create(filePath)
 	if err != nil {
@@ -281,21 +388,29 @@ func (h *UploadHandler) saveToLocal(src io.Reader, filename string, category str
 		return "", fmt.Errorf("failed to write file: %w", err)
 	}
 
-	return "/uploads/" + category + "/" + dateDir + "/" + newFilename, nil
+	url, err := UploadURLFromStoragePath(filePath)
+	if err != nil {
+		return "", fmt.Errorf("failed to generate upload url: %w", err)
+	}
+	return url, nil
 }
 
 // ListImages lists all uploaded images
 func (h *UploadHandler) ListImages(c echo.Context) error {
-	category := c.QueryParam("category")
-	if category == "" {
-		category = "images"
+	category, err := NormalizeUploadCategory(c.QueryParam("category"), "images")
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, map[string]interface{}{
+			"code":    1,
+			"message": "invalid category",
+		})
 	}
+	imageCategoryPath := BuildImageCategoryPath(category)
 
 	var images []map[string]interface{}
 
 	if h.ossClient != nil {
 		// List from OSS with detailed info
-		prefix := category + "/"
+		prefix := imageCategoryPath + "/"
 		files, err := h.ossClient.ListFilesWithInfo(c.Request().Context(), prefix, 200)
 		if err != nil {
 			return c.JSON(http.StatusInternalServerError, map[string]interface{}{
@@ -317,8 +432,14 @@ func (h *UploadHandler) ListImages(c echo.Context) error {
 		}
 	} else {
 		// List from local storage
-		baseDir := filepath.Join("storage", "uploads", category)
-		err := filepath.Walk(baseDir, func(path string, info os.FileInfo, err error) error {
+		baseDir, err := ResolveUploadStoragePath(imageCategoryPath)
+		if err != nil {
+			return c.JSON(http.StatusBadRequest, map[string]interface{}{
+				"code":    1,
+				"message": "invalid category",
+			})
+		}
+		err = filepath.Walk(baseDir, func(path string, info os.FileInfo, err error) error {
 			if err != nil {
 				return nil // Skip errors
 			}
@@ -327,10 +448,12 @@ func (h *UploadHandler) ListImages(c echo.Context) error {
 			}
 			ext := strings.ToLower(filepath.Ext(path))
 			if ext == ".jpg" || ext == ".jpeg" || ext == ".png" || ext == ".gif" || ext == ".webp" {
-				relPath := strings.TrimPrefix(path, "storage")
-				relPath = strings.ReplaceAll(relPath, "\\", "/")
+				url, err := UploadURLFromStoragePath(path)
+				if err != nil {
+					return nil
+				}
 				images = append(images, map[string]interface{}{
-					"url":       relPath,
+					"url":       url,
 					"name":      info.Name(),
 					"size":      info.Size(),
 					"updatedAt": info.ModTime().Format(time.RFC3339),
