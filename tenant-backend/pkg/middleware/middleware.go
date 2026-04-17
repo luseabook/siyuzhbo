@@ -142,8 +142,10 @@ func JWTMiddlewareWithSecret(secret string) echo.MiddlewareFunc {
 			c.Set("operator_id", claims.OperatorID)
 			c.Set("operator_name", claims.Name)
 			c.Set("operator_role", claims.Role)
-			c.Set(string(TenantIDKey), claims.TenantID)
 			c.Set(string(UserIDKey), claims.OperatorID)
+			if err := enforceTenantClaim(c, claims.TenantID); err != nil {
+				return err
+			}
 
 			return next(c)
 		}
@@ -199,51 +201,14 @@ func UserAuthMiddlewareWithSecret(secret string) echo.MiddlewareFunc {
 			// Set user_id in echo context
 			c.Set(string(UserIDKey), userID)
 
-			// Extract tenant_id and schema from claims
-			// Only set if present in token, don't override existing values from TenantMiddleware
 			tenantID, _ := claims["tenant_id"].(string)
-			schemaName, _ := claims["schema"].(string)
-
-			// If schema is empty but tenant_id exists, derive schema from tenant_id
-			if schemaName == "" && tenantID != "" {
-				schemaName = database.GetSchemaName(tenantID)
-			}
-
-			// SECURITY: validate schema name before accepting (protects all downstream
-			// dynamic SQL that interpolates %s schema into queries). A malformed or
-			// tampered schema claim must fail fast with 401 — never flow downstream.
-			if schemaName != "" {
-				if err := database.ValidateSchemaName(schemaName); err != nil {
-					return echo.NewHTTPError(http.StatusUnauthorized, "invalid tenant schema in token")
-				}
-			}
-			if tenantID != "" {
-				if err := database.ValidateTenantID(tenantID); err != nil {
-					return echo.NewHTTPError(http.StatusUnauthorized, "invalid tenant id in token")
-				}
-			}
-
-			// Only set tenant_id if it's in the token (don't override TenantMiddleware)
-			if tenantID != "" {
-				c.Set(string(TenantIDKey), tenantID)
-			}
-
-			// Only set schema if it's in the token (don't override TenantMiddleware)
-			if schemaName != "" {
-				c.Set(string(SchemaKey), schemaName)
+			if err := enforceTenantClaim(c, tenantID); err != nil {
+				return err
 			}
 
 			// Update request context with user_id
 			ctx := c.Request().Context()
 			ctx = context.WithValue(ctx, "user_id", userID)
-
-			// Only update tenant context if values are present in token
-			if tenantID != "" {
-				ctx = context.WithValue(ctx, "tenant_id", tenantID)
-			}
-			if schemaName != "" {
-				ctx = context.WithValue(ctx, "tenant_schema", schemaName)
-			}
 			c.SetRequest(c.Request().WithContext(ctx))
 
 			return next(c)
@@ -288,16 +253,14 @@ func UserAuthMiddlewareOptional(secret string) echo.MiddlewareFunc {
 				return next(c)
 			}
 
-			// Extract user_id from claims
+			tenantID, _ := claims["tenant_id"].(string)
+			if err := enforceTenantClaim(c, tenantID); err != nil {
+				return next(c)
+			}
+
 			userID, _ := claims["user_id"].(string)
 			if userID != "" {
 				c.Set(string(UserIDKey), userID)
-			}
-
-			// Extract tenant_id from claims
-			tenantID, _ := claims["tenant_id"].(string)
-			if tenantID != "" {
-				c.Set(string(TenantIDKey), tenantID)
 			}
 
 			return next(c)
@@ -343,19 +306,12 @@ func TenantMiddlewareWithConfig(db *database.PostgresPool, configuredTenantID st
 				return echo.NewHTTPError(http.StatusBadRequest, "tenant ID is required")
 			}
 
-			// Validate tenant ID format (char whitelist + length)
 			if err := database.ValidateTenantID(tenantID); err != nil {
 				return echo.NewHTTPError(http.StatusBadRequest, "invalid tenant ID format")
 			}
 
 			// Set schema name using the database helper
 			schemaName := database.GetSchemaName(tenantID)
-			// SECURITY: defence-in-depth — ensure derived schema still matches
-			// the strict regex (guards against unexpected characters slipping through
-			// via tenantID normalization).
-			if err := database.ValidateSchemaName(schemaName); err != nil {
-				return echo.NewHTTPError(http.StatusBadRequest, "invalid tenant schema")
-			}
 			c.Set(string(SchemaKey), schemaName)
 			c.Set(string(TenantIDKey), tenantID)
 
@@ -393,14 +349,7 @@ func TenantMiddlewareOptional(db *database.PostgresPool) echo.MiddlewareFunc {
 
 			// If tenant ID is provided, set up tenant context
 			if tenantID != "" {
-				// SECURITY: validate untrusted header/claim input before deriving schema.
-				if err := database.ValidateTenantID(tenantID); err != nil {
-					return echo.NewHTTPError(http.StatusBadRequest, "invalid tenant ID format")
-				}
 				schemaName := database.GetSchemaName(tenantID)
-				if err := database.ValidateSchemaName(schemaName); err != nil {
-					return echo.NewHTTPError(http.StatusBadRequest, "invalid tenant schema")
-				}
 				c.Set(string(SchemaKey), schemaName)
 				c.Set(string(TenantIDKey), tenantID)
 				c.Set("db_pool", db)

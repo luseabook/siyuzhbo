@@ -6,11 +6,29 @@ import (
 	"net/http"
 	"strings"
 
-	"live-commerce-tenant/pkg/database"
-
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/labstack/echo/v4"
 )
+
+func enforceTenantClaim(c echo.Context, tokenTenantID string) error {
+	if tokenTenantID == "" {
+		return nil
+	}
+
+	requestTenantID := GetTenantID(c)
+	if requestTenantID == "" {
+		if tid, ok := c.Request().Context().Value("tenant_id").(string); ok {
+			requestTenantID = tid
+		}
+	}
+	if requestTenantID == "" {
+		return nil
+	}
+	if requestTenantID != tokenTenantID {
+		return echo.NewHTTPError(http.StatusForbidden, "tenant mismatch")
+	}
+	return nil
+}
 
 // JWTSecretProvider is an interface for getting JWT secrets dynamically
 type JWTSecretProvider interface {
@@ -35,7 +53,7 @@ func DynamicJWTMiddleware(provider JWTSecretProvider, defaultSecret string) echo
 
 			// Get tenant ID from context (set by TenantMiddleware)
 			tenantID := GetTenantID(c)
-			
+
 			// Get the appropriate secret for this tenant
 			secret := defaultSecret
 			if provider != nil && tenantID != "" {
@@ -63,8 +81,10 @@ func DynamicJWTMiddleware(provider JWTSecretProvider, defaultSecret string) echo
 			c.Set("operator_id", claims.OperatorID)
 			c.Set("operator_name", claims.Name)
 			c.Set("operator_role", claims.Role)
-			c.Set(string(TenantIDKey), claims.TenantID)
 			c.Set(string(UserIDKey), claims.OperatorID)
+			if err := enforceTenantClaim(c, claims.TenantID); err != nil {
+				return err
+			}
 
 			return next(c)
 		}
@@ -87,7 +107,7 @@ func DynamicUserAuthMiddleware(provider JWTSecretProvider, defaultSecret string)
 
 			// Get tenant ID from context (set by TenantMiddleware)
 			tenantID := GetTenantID(c)
-			
+
 			// Get the appropriate secret for this tenant
 			secret := defaultSecret
 			if provider != nil && tenantID != "" {
@@ -120,43 +140,13 @@ func DynamicUserAuthMiddleware(provider JWTSecretProvider, defaultSecret string)
 			// Set user_id in echo context
 			c.Set(string(UserIDKey), userID)
 
-			// Extract tenant_id and schema from claims
 			tokenTenantID, _ := claims["tenant_id"].(string)
-			schemaName, _ := claims["schema"].(string)
-
-			if schemaName == "" && tokenTenantID != "" {
-				schemaName = database.GetSchemaName(tokenTenantID)
+			if err := enforceTenantClaim(c, tokenTenantID); err != nil {
+				return err
 			}
 
-			// SECURITY: validate tenant_id and schema from JWT claims before they
-			// flow into dynamic SQL interpolation across the codebase.
-			if tokenTenantID != "" {
-				if err := database.ValidateTenantID(tokenTenantID); err != nil {
-					return echo.NewHTTPError(http.StatusUnauthorized, "invalid tenant id in token")
-				}
-			}
-			if schemaName != "" {
-				if err := database.ValidateSchemaName(schemaName); err != nil {
-					return echo.NewHTTPError(http.StatusUnauthorized, "invalid tenant schema in token")
-				}
-			}
-
-			if tokenTenantID != "" {
-				c.Set(string(TenantIDKey), tokenTenantID)
-			}
-			if schemaName != "" {
-				c.Set(string(SchemaKey), schemaName)
-			}
-			
-			// Update request context
 			ctx := c.Request().Context()
 			ctx = context.WithValue(ctx, "user_id", userID)
-			if tokenTenantID != "" {
-				ctx = context.WithValue(ctx, "tenant_id", tokenTenantID)
-			}
-			if schemaName != "" {
-				ctx = context.WithValue(ctx, "tenant_schema", schemaName)
-			}
 			c.SetRequest(c.Request().WithContext(ctx))
 
 			return next(c)
@@ -180,7 +170,7 @@ func DynamicUserAuthMiddlewareOptional(provider JWTSecretProvider, defaultSecret
 
 			// Get tenant ID from context
 			tenantID := GetTenantID(c)
-			
+
 			// Get the appropriate secret for this tenant
 			secret := defaultSecret
 			if provider != nil && tenantID != "" {
@@ -203,14 +193,16 @@ func DynamicUserAuthMiddlewareOptional(provider JWTSecretProvider, defaultSecret
 				return next(c)
 			}
 
+			tokenTenantID, _ := claims["tenant_id"].(string)
+			if tokenTenantID != "" {
+				if err := enforceTenantClaim(c, tokenTenantID); err != nil {
+					return next(c)
+				}
+			}
+
 			userID, _ := claims["user_id"].(string)
 			if userID != "" {
 				c.Set(string(UserIDKey), userID)
-			}
-			
-			tokenTenantID, _ := claims["tenant_id"].(string)
-			if tokenTenantID != "" {
-				c.Set(string(TenantIDKey), tokenTenantID)
 			}
 
 			return next(c)
