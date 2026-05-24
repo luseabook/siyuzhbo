@@ -1,9 +1,6 @@
 package router
 
 import (
-	"os"
-	"strings"
-
 	"live-commerce-tenant/internal/config"
 	"live-commerce-tenant/internal/tenant/handler"
 	"live-commerce-tenant/internal/tenant/repository"
@@ -569,8 +566,6 @@ func registerPaymentAndComplaintRoutes(operator *echo.Group, rooms *echo.Group, 
 	}
 
 	shopConfigHandler := handler.NewShopConfigHandler(shopConfigService)
-	miniProgramReleaseProvider := buildMiniProgramReleaseProvider(db, log)
-	miniProgramReleaseHandler := handler.NewMiniProgramReleaseHandler(service.NewMiniProgramReleaseServiceWithProvider(db, log, miniProgramReleaseProvider))
 	agreementConfig := operator.Group("/agreement")
 	agreementConfig.GET("/config", shopConfigHandler.GetAgreementConfig)
 	agreementConfig.PUT("/config", shopConfigHandler.UpdateAgreementConfig)
@@ -578,28 +573,6 @@ func registerPaymentAndComplaintRoutes(operator *echo.Group, rooms *echo.Group, 
 	shopConfig.GET("/config", shopConfigHandler.GetConfig)
 	shopConfig.PUT("/config", shopConfigHandler.UpdateConfig)
 	shopConfig.POST("/miniprogram/test", shopConfigHandler.TestMiniProgramConfig)
-
-	miniProgram := operator.Group("/miniprogram")
-	miniProgram.GET("/app", shopConfigHandler.GetMiniProgramApp)
-	miniProgram.PUT("/app", shopConfigHandler.UpdateMiniProgramApp)
-	miniProgram.GET("/audit-items", shopConfigHandler.GetMiniProgramAuditItems)
-	miniProgram.PUT("/audit-items", shopConfigHandler.UpdateMiniProgramAuditItems)
-	miniProgram.GET("/build-config", shopConfigHandler.GetMiniProgramBuildConfig)
-	miniProgram.POST("/test", shopConfigHandler.TestMiniProgramConfig)
-	miniProgram.GET("/version-history", miniProgramReleaseHandler.ListVersionHistory)
-	miniProgram.GET("/publish-records", miniProgramReleaseHandler.ListPublishRecords)
-	miniProgram.POST("/upload-experience", miniProgramReleaseHandler.UploadExperience)
-	miniProgram.POST("/submit-audit", miniProgramReleaseHandler.SubmitAudit)
-	miniProgram.POST("/release", miniProgramReleaseHandler.Release)
-	miniProgram.GET("/audit-status", miniProgramReleaseHandler.GetAuditStatus)
-}
-
-func buildMiniProgramReleaseProvider(db *database.PostgresPool, log *logger.Logger) service.MiniProgramReleaseProvider {
-	provider := strings.ToLower(strings.TrimSpace(os.Getenv("MINIPROGRAM_RELEASE_PROVIDER")))
-	if provider == "wechat" {
-		return service.NewWechatMiniProgramReleaseProvider(db, log)
-	}
-	return service.NewStubMiniProgramReleaseProvider()
 }
 
 func registerOperatorContentRoutes(operator *echo.Group, db *database.PostgresPool, log *logger.Logger, diyConfigHandler *handler.DIYConfigHandler) {
@@ -762,8 +735,8 @@ func registerUserAppRoutes(
 	userLive.POST("/rooms/:id/rtc/cancel", liveRTCHandler.CancelApply)
 	userLive.GET("/rooms/:id/rtc/token", liveRTCHandler.GetRTCToken)
 	userLive.POST("/rooms/:id/rtc/leave", liveRTCHandler.LeaveRTC)
-	userLive.POST("/rooms/:id/rtc/media", liveRTCHandler.UpdateMedia)
-	userLive.GET("/rooms/:id/rtc/status", liveRTCHandler.UserGetRTCStatus)
+	userLive.GET("/rooms/:id/rtc/status", liveRTCHandler.GetRTCStatus)
+	userLive.GET("/rooms/:id/rtc/members", liveRTCHandler.GetRTCMembers)
 	userLive.GET("/playbacks", playbackHandler.UserList)
 	userLive.GET("/playbacks/:id", playbackHandler.UserGetByID)
 	userLive.GET("/rooms/:id/rewards", watchRewardHandler.UserGetActiveRewards)
@@ -778,20 +751,18 @@ func registerUserAppRoutes(
 	user.GET("/red-packets/records", redPacketHandler.UserGetRecords)
 	user.GET("/red-packets/:id", redPacketHandler.UserGetRedPacketInfo)
 
-	promoter := user.Group("/promoter")
-	promoter.GET("/info", userPromoterHandler.GetInfo)
-	promoter.GET("/user-info", userPromoterHandler.GetUserBasicInfo)
-	promoter.POST("/apply", userPromoterHandler.Apply)
-	promoter.POST("/invite-code", userPromoterHandler.GenerateInviteCode)
-	promoter.GET("/commission", userPromoterHandler.GetCommissionList)
-	promoter.GET("/team", userPromoterHandler.GetTeamList)
-	promoter.POST("/withdraw", userPromoterHandler.ApplyWithdraw)
-	promoter.GET("/withdraws", userPromoterHandler.GetWithdrawRecords)
+	user.GET("/promoter", userPromoterHandler.GetPromoterInfo)
+	user.GET("/promoter/overview", userPromoterHandler.GetOverview)
+	user.GET("/promoter/statistics", userPromoterHandler.GetStatistics)
+	user.GET("/promoter/customers", userPromoterHandler.ListCustomers)
+	user.GET("/promoter/orders", userPromoterHandler.ListPromotionOrders)
+	user.GET("/promoter/commissions", userPromoterHandler.ListCommissions)
+	user.GET("/promoter/withdraws", userPromoterHandler.ListWithdraws)
+	user.POST("/promoter/withdraw", userPromoterHandler.CreateWithdraw)
+	user.GET("/promoter/qrcode", userPromoterHandler.GetPoster)
 
 	userCoupons := user.Group("/coupons")
 	userCoupons.GET("", userCouponHandler.List)
-	userCoupons.GET("/stats", userCouponHandler.GetStats)
-	userCoupons.GET("/center", userCouponHandler.GetCenter)
 	userCoupons.GET("/available", userCouponHandler.GetAvailable)
 	userCoupons.POST("/:id/receive", userCouponHandler.Receive)
 
@@ -806,170 +777,4 @@ func registerUserAppRoutes(
 	userFeedbacks.GET("/:id", userFeedbackHandler.UserGetFeedback)
 
 	registerUserAuthRoutes(api, user, userAuthHandler)
-}
-
-func registerOperatorEngagementRoutes(
-	e *echo.Echo,
-	operator *echo.Group,
-	rooms *echo.Group,
-	db *database.PostgresPool,
-	log *logger.Logger,
-	cfg *config.Config,
-	playbackHandler *handler.PlaybackHandler,
-	commentHandler *handler.CommentHandler,
-	liveScreenHandler *handler.LiveScreenHandler,
-	memberHandler *handler.MemberHandler,
-	userTagHandler *handler.UserTagHandler,
-	userGroupHandler *handler.UserGroupHandler,
-	couponHandler *handler.CouponHandler,
-	watchRewardHandler *handler.WatchRewardHandler,
-	wsHandler *handler.WebSocketHandler,
-) {
-	playbacks := operator.Group("/playbacks")
-	playbacks.GET("", playbackHandler.List)
-	playbacks.GET("/statistics", playbackHandler.GetStatistics)
-	playbacks.POST("", playbackHandler.Create)
-	playbacks.GET("/:id", playbackHandler.GetByID)
-	playbacks.PUT("/:id", playbackHandler.Update)
-	playbacks.DELETE("/:id", playbackHandler.Delete)
-	playbacks.PUT("/:id/status", playbackHandler.UpdateStatus)
-	playbacks.POST("/:id/visibility", playbackHandler.SetVisibility)
-
-	robotHandler := handler.NewRobotHandler(service.NewRobotService(db, log))
-	robots := operator.Group("/robots")
-	robots.GET("", robotHandler.List)
-	robots.POST("", robotHandler.Create)
-	robots.POST("/import", robotHandler.Import)
-	robots.GET("/:id", robotHandler.GetByID)
-	robots.PUT("/:id", robotHandler.Update)
-	robots.DELETE("/:id", robotHandler.Delete)
-	robots.PUT("/:id/content", robotHandler.UpdateContent)
-
-	screen := operator.Group("/screen")
-	screen.GET("/:roomId", liveScreenHandler.GetScreenInfo)
-	screen.GET("/:roomId/realtime", liveScreenHandler.GetRealTimeData)
-	screen.GET("/:roomId/statistics", liveScreenHandler.GetStatistics)
-	screen.GET("/:roomId/users", liveScreenHandler.ListUsers)
-	screen.POST("/:roomId/message", liveScreenHandler.SendMessage)
-	screen.POST("/:roomId/robot", liveScreenHandler.ControlRobot)
-	screen.GET("/:roomId/product-sales", liveScreenHandler.GetProductSalesStats)
-	screen.GET("/:roomId/region-distribution", liveScreenHandler.GetRegionDistribution)
-	screen.GET("/:roomId/device-distribution", liveScreenHandler.GetDeviceDistribution)
-	screen.GET("/:roomId/interaction-stats", liveScreenHandler.GetInteractionStats)
-	screen.GET("/:roomId/products", liveScreenHandler.ListScreenProducts)
-	screen.POST("/:roomId/products", liveScreenHandler.AddScreenProduct)
-	screen.DELETE("/:roomId/products/:productId", liveScreenHandler.RemoveScreenProduct)
-	screen.PUT("/:roomId/products/sort", liveScreenHandler.UpdateScreenProductSort)
-	screen.PUT("/:roomId/products/:productId/price", liveScreenHandler.UpdateScreenProductPrice)
-	screen.PUT("/:roomId/products/:productId/stock", liveScreenHandler.UpdateScreenProductStock)
-	screen.GET("/:roomId/products/:productId", liveScreenHandler.GetScreenProductDetail)
-	screen.POST("/:roomId/products/:productId/explain", liveScreenHandler.SetScreenProductExplaining)
-	screen.GET("/:roomId/danmaku", liveScreenHandler.ListDanmaku)
-	screen.DELETE("/:roomId/danmaku/:danmakuId", liveScreenHandler.DeleteDanmaku)
-	screen.POST("/:roomId/announcement", liveScreenHandler.SendAnnouncement)
-	screen.POST("/:roomId/users/:memberId/mute", liveScreenHandler.MuteUser)
-	screen.POST("/:roomId/users/:memberId/unmute", liveScreenHandler.UnmuteUser)
-	screen.POST("/:roomId/users/:memberId/global-mute", liveScreenHandler.GlobalMuteUser)
-	screen.DELETE("/:roomId/users/:memberId/global-mute", liveScreenHandler.GlobalUnmuteUser)
-	screen.GET("/:roomId/global-muted-users", liveScreenHandler.ListGlobalMutedUsers)
-	screen.POST("/:roomId/users/:memberId/global-ban", liveScreenHandler.GlobalBanUser)
-	screen.DELETE("/:roomId/users/:memberId/global-ban", liveScreenHandler.GlobalUnbanUser)
-	screen.GET("/:roomId/global-banned-users", liveScreenHandler.ListGlobalBannedUsers)
-	screen.GET("/:roomId/online-count", liveScreenHandler.GetOnlineCount)
-	screen.GET("/:roomId/robots", liveScreenHandler.ListScreenRobots)
-	screen.POST("/:roomId/robots", liveScreenHandler.AddScreenRobot)
-	screen.PUT("/:roomId/robots/:robotId", liveScreenHandler.UpdateScreenRobot)
-	screen.DELETE("/:roomId/robots/:robotId", liveScreenHandler.RemoveScreenRobot)
-	screen.GET("/:roomId/stream-status", liveScreenHandler.GetStreamStatus)
-	screen.GET("/:roomId/anchor-status", liveScreenHandler.GetAnchorStatus)
-
-	ws := e.Group("/ws")
-	ws.Use(middleware.TenantMiddlewareWithConfig(db, cfg.TenantID))
-	ws.GET("/danmaku/:roomId", wsHandler.HandleDanmaku)
-	operator.GET("/ws/stats", wsHandler.GetConnectionStats)
-
-	members := operator.Group("/members")
-	members.GET("", memberHandler.List)
-	members.GET("/statistics", memberHandler.GetStatistics)
-	members.GET("/search", memberHandler.Search)
-	members.GET("/export", memberHandler.Export)
-	members.POST("", memberHandler.Create)
-	members.POST("/import", memberHandler.Import)
-	members.POST("/import/preview", memberHandler.ImportPreview)
-	members.POST("/import/confirm", memberHandler.ImportConfirm)
-	members.POST("/recalculate-levels", memberHandler.RecalculateAllLevels)
-	members.GET("/:id", memberHandler.GetByID)
-	members.PUT("/:id", memberHandler.Update)
-	members.DELETE("/:id", memberHandler.Remove)
-	members.POST("/:id/calculate-level", memberHandler.CalculateLevel)
-	members.POST("/:id/adjust-level", memberHandler.AdjustLevel)
-	members.POST("/:id/adjust-points", memberHandler.AdjustPoints)
-	members.GET("/:id/tags", userTagHandler.GetMemberTags)
-
-	userTags := operator.Group("/user-tags")
-	userTags.GET("", userTagHandler.List)
-	userTags.GET("/all", userTagHandler.ListAll)
-	userTags.GET("/statistics", userTagHandler.GetStatistics)
-	userTags.POST("", userTagHandler.Create)
-	userTags.GET("/:id", userTagHandler.GetByID)
-	userTags.PUT("/:id", userTagHandler.Update)
-	userTags.DELETE("/:id", userTagHandler.Delete)
-	userTags.GET("/:id/members", userTagHandler.ListMembersByTag)
-	userTags.POST("/member", userTagHandler.AddMemberTags)
-	userTags.POST("/members/batch", userTagHandler.BatchAddMemberTags)
-	userTags.DELETE("/member", userTagHandler.RemoveMemberTag)
-
-	autoTagRules := operator.Group("/auto-tag-rules")
-	autoTagRules.GET("", userTagHandler.ListAutoTagRules)
-	autoTagRules.POST("", userTagHandler.CreateAutoTagRule)
-	autoTagRules.POST("/execute-all", userTagHandler.ExecuteAllAutoTagRules)
-	autoTagRules.GET("/:id", userTagHandler.GetAutoTagRuleByID)
-	autoTagRules.PUT("/:id", userTagHandler.UpdateAutoTagRule)
-	autoTagRules.DELETE("/:id", userTagHandler.DeleteAutoTagRule)
-	autoTagRules.POST("/:id/execute", userTagHandler.ExecuteAutoTagRule)
-
-	userGroups := operator.Group("/user-groups")
-	userGroups.GET("", userGroupHandler.ListGroups)
-	userGroups.GET("/all", userGroupHandler.ListAllGroups)
-	userGroups.GET("/statistics", userGroupHandler.GetStatistics)
-	userGroups.POST("", userGroupHandler.CreateGroup)
-	userGroups.POST("/sync-all", userGroupHandler.SyncAllDynamicGroups)
-	userGroups.GET("/:id", userGroupHandler.GetGroup)
-	userGroups.PUT("/:id", userGroupHandler.UpdateGroup)
-	userGroups.DELETE("/:id", userGroupHandler.DeleteGroup)
-	userGroups.POST("/:id/sync", userGroupHandler.SyncDynamicGroup)
-	userGroups.GET("/:id/members", userGroupHandler.ListGroupMembers)
-	userGroups.POST("/:id/members", userGroupHandler.AddMember)
-	userGroups.POST("/:id/members/batch", userGroupHandler.BatchAddMembers)
-	userGroups.DELETE("/:id/members/:member_id", userGroupHandler.RemoveMember)
-	userGroups.GET("/:id/activities", userGroupHandler.GetGroupActivities)
-	userGroups.POST("/:id/activities", userGroupHandler.CreateGroupActivity)
-	userGroups.POST("/:id/messages", userGroupHandler.SendGroupMessage)
-	userGroups.DELETE("/activities/:activity_id", userGroupHandler.DeleteGroupActivity)
-	members.GET("/:id/groups", userGroupHandler.GetMemberGroups)
-
-	coupons := operator.Group("/coupons")
-	coupons.GET("", couponHandler.List)
-	coupons.GET("/statistics", couponHandler.GetStatistics)
-	coupons.POST("", couponHandler.Create)
-	coupons.POST("/distribute", couponHandler.Distribute)
-	coupons.GET("/:id", couponHandler.GetByID)
-	coupons.PUT("/:id", couponHandler.Update)
-	coupons.DELETE("/:id", couponHandler.Delete)
-	coupons.PUT("/:id/status", couponHandler.UpdateStatus)
-	coupons.GET("/:id/records", couponHandler.GetRecords)
-
-	watchRewards := operator.Group("/watch-rewards")
-	watchRewards.GET("", watchRewardHandler.List)
-	watchRewards.POST("", watchRewardHandler.Create)
-	watchRewards.GET("/:id", watchRewardHandler.GetByID)
-	watchRewards.PUT("/:id", watchRewardHandler.Update)
-	watchRewards.DELETE("/:id", watchRewardHandler.Delete)
-	watchRewards.POST("/:id/activate", watchRewardHandler.Activate)
-	watchRewards.POST("/:id/pause", watchRewardHandler.Pause)
-	watchRewards.POST("/:id/end", watchRewardHandler.End)
-	watchRewards.GET("/:id/statistics", watchRewardHandler.GetStatistics)
-	watchRewards.GET("/:id/records", watchRewardHandler.ListRecords)
-	watchRewards.GET("/:id/participants", watchRewardHandler.ListParticipants)
-	watchRewards.GET("/:id/claimed", watchRewardHandler.ListClaimed)
 }

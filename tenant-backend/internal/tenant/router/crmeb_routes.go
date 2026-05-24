@@ -74,12 +74,12 @@ func SetupCRMEBRoutes(e *echo.Echo, db *database.PostgresPool, log *logger.Logge
 		"list":   []interface{}{},
 	}))
 	api.GET("/reply/config/:id", crmebSuccessHandler(map[string]interface{}{
-		"sum_count":     0,
-		"good_count":    0,
-		"in_count":      0,
-		"poor_count":    0,
-		"reply_chance":  "100",
-		"reply_star":    "5.0",
+		"sum_count":    0,
+		"good_count":   0,
+		"in_count":     0,
+		"poor_count":   0,
+		"reply_chance": "100",
+		"reply_star":   "5.0",
 	}))
 	api.GET("/v2/reply/list/:id", crmebSuccessHandler([]interface{}{}))
 	api.GET("/search/recommend/:type", crmebSuccessHandler([]interface{}{}))
@@ -109,17 +109,17 @@ func SetupCRMEBRoutes(e *echo.Echo, db *database.PostgresPool, log *logger.Logge
 
 	// Config endpoints
 	api.GET("/wechat/get_logo", crmebSuccessHandler(map[string]interface{}{
-		"logo_url":        "/static/images/logo.png",
-		"routine_logo":    "/static/images/logo.png",
-		"site_name":       "直播商城",
-		"login_logo":      "/static/images/logo.png",
-		"record_No":       "",
-		"site_url":        "http://127.0.0.1:8081",
-		"wechat_qrcode":   "",
-		"routine_qrcode":  "",
-		"app_logo":        "/static/images/logo.png",
-		"pc_logo":         "/static/images/logo.png",
-		"pc_favicon":      "/static/images/favicon.ico",
+		"logo_url":       "/static/images/logo.png",
+		"routine_logo":   "/static/images/logo.png",
+		"site_name":      "直播商城",
+		"login_logo":     "/static/images/logo.png",
+		"record_No":      "",
+		"site_url":       "http://127.0.0.1:8081",
+		"wechat_qrcode":  "",
+		"routine_qrcode": "",
+		"app_logo":       "/static/images/logo.png",
+		"pc_logo":        "/static/images/logo.png",
+		"pc_favicon":     "/static/images/favicon.ico",
 	}))
 
 	api.GET("/get_copyright", crmebSuccessHandler(map[string]interface{}{
@@ -208,51 +208,51 @@ func SetupCRMEBRoutes(e *echo.Echo, db *database.PostgresPool, log *logger.Logge
 
 	// System config
 	api.GET("/system/config", crmebSuccessHandler(map[string]interface{}{
-		"site_name":                      "直播商城",
-		"site_logo":                      "/static/images/logo.png",
-		"site_url":                       "http://127.0.0.1:8081",
-		"customer_type":                  1,
-		"store_self_mention":             0,
-		"store_func_status":              1,
-		"product_video_status":           true,
-		"brokerage_func_status":          0,
-		"store_brokerage_statu":          1,
-		"store_brokerage_price":          "0",
-		"system_channel_style":           1,
-		"division_apply_phone_verify":    0,
-		"brokerage_apply_phone_verify":   0,
-		"channel_apply_phone_verify":     0,
-		"supplier_apply_phone_verify":    0,
-		"brokerage_apply_explain":        "",
-		"division_apply_explain":         "",
-		"channel_apply_explain":          "",
-		"supplier_apply_explain":         "",
-		"channel_func_status":            0,
+		"site_name":                    "直播商城",
+		"site_logo":                    "/static/images/logo.png",
+		"site_url":                     "http://127.0.0.1:8081",
+		"customer_type":                1,
+		"store_self_mention":           0,
+		"store_func_status":            1,
+		"product_video_status":         true,
+		"brokerage_func_status":        0,
+		"store_brokerage_statu":        1,
+		"store_brokerage_price":        "0",
+		"system_channel_style":         1,
+		"division_apply_phone_verify":  0,
+		"brokerage_apply_phone_verify": 0,
+		"channel_apply_phone_verify":   0,
+		"supplier_apply_phone_verify":  0,
+		"brokerage_apply_explain":      "",
+		"division_apply_explain":       "",
+		"channel_apply_explain":        "",
+		"supplier_apply_explain":       "",
+		"channel_func_status":          0,
 		"product_detail": map[string]interface{}{
-			"navList":              []int{0, 1, 2, 3, 4},
-			"openShare":            1,
-			"pictureConfig":        0,
-			"swiperDot":            1,
-			"showPrice":            []int{0, 1},
-			"isOpen":               []int{0, 1, 2},
-			"showSvip":             1,
-			"showRank":             1,
-			"showService":          []int{0, 1, 2, 3},
-			"showReply":            1,
-			"replyNum":             3,
-			"showMatch":            1,
-			"matchNum":             3,
-			"showRecommend":        1,
-			"recommendNum":         12,
-			"menuList":             []int{0, 1, 2},
-			"showCart":             1,
-			"showCommunity":        0,
-			"communityNum":         3,
-			"showPromoter":         1,
-			"showPromoterType":     0,
-			"menuStatus":           0,
+			"navList":               []int{0, 1, 2, 3, 4},
+			"openShare":             1,
+			"pictureConfig":         0,
+			"swiperDot":             1,
+			"showPrice":             []int{0, 1},
+			"isOpen":                []int{0, 1, 2},
+			"showSvip":              1,
+			"showRank":              1,
+			"showService":           []int{0, 1, 2, 3},
+			"showReply":             1,
+			"replyNum":              3,
+			"showMatch":             1,
+			"matchNum":              3,
+			"showRecommend":         1,
+			"recommendNum":          12,
+			"menuList":              []int{0, 1, 2},
+			"showCart":              1,
+			"showCommunity":         0,
+			"communityNum":          3,
+			"showPromoter":          1,
+			"showPromoterType":      0,
+			"menuStatus":            0,
 			"showMenuPromoterShare": 0,
-			"system_channel_style": 1,
+			"system_channel_style":  1,
 		},
 		"product_category": map[string]interface{}{
 			"level": 2,
@@ -366,7 +366,7 @@ func SetupCRMEBRoutes(e *echo.Echo, db *database.PostgresPool, log *logger.Logge
 	// ========== Authenticated routes ==========
 	// Initialize JWT config service for SaaS multi-tenant support
 	jwtConfigService := service.NewJWTConfigService(db, log, cfg.JWT.Secret)
-	
+
 	// For backward compatibility, also load global config
 	userJWTSecret := cfg.JWT.Secret
 	sysConfigService := service.NewSystemConfigService(db, log)
@@ -377,7 +377,7 @@ func SetupCRMEBRoutes(e *echo.Echo, db *database.PostgresPool, log *logger.Logge
 			userJWTSecret = jwtConfig.OperatorSecret
 		}
 	}
-	
+
 	auth := api.Group("")
 	auth.Use(crmebDynamicAuthMiddleware(jwtConfigService, userJWTSecret))
 
@@ -739,36 +739,18 @@ func crmebDynamicAuthMiddleware(jwtConfigService *service.JWTConfigService, defa
 				})
 			}
 
-			// Set user info in context
+			tokenTenantID, _ := claims["tenant_id"].(string)
+			requestTenantID := middleware.GetTenantID(c)
+			if tokenTenantID != "" && requestTenantID != "" && tokenTenantID != requestTenantID {
+				return c.JSON(200, map[string]interface{}{
+					"status": 410001,
+					"msg":    "登录已过期，请重新登录",
+				})
+			}
+
+			// Set user info in context after tenant consistency check.
 			c.Set("member_id", userID)
 			c.Set(string(middleware.UserIDKey), userID)
-
-			// Extract tenant_id and schema from claims
-			tokenTenantID, _ := claims["tenant_id"].(string)
-			schemaName, _ := claims["schema"].(string)
-
-			if schemaName == "" && tokenTenantID != "" {
-				schemaName = database.GetSchemaName(tokenTenantID)
-			}
-
-			// SECURITY: validate claims before they flow into dynamic SQL.
-			if tokenTenantID != "" {
-				if err := database.ValidateTenantID(tokenTenantID); err != nil {
-					return c.JSON(200, map[string]interface{}{"status": 410001, "msg": "登录已过期，请重新登录"})
-				}
-			}
-			if schemaName != "" {
-				if err := database.ValidateSchemaName(schemaName); err != nil {
-					return c.JSON(200, map[string]interface{}{"status": 410001, "msg": "登录已过期，请重新登录"})
-				}
-			}
-
-			if tokenTenantID != "" {
-				c.Set(string(middleware.TenantIDKey), tokenTenantID)
-			}
-			if schemaName != "" {
-				c.Set(string(middleware.SchemaKey), schemaName)
-			}
 
 			return next(c)
 		}
@@ -803,10 +785,12 @@ func crmebUploadImageHandler(ossClient *oss.Client) echo.HandlerFunc {
 			})
 		}
 
-		// Get category from form data
-		category := c.FormValue("type")
-		if category == "" {
-			category = "avatar"
+		category, err := handler.NormalizeUploadCategory(c.FormValue("type"), "avatar")
+		if err != nil {
+			return c.JSON(200, map[string]interface{}{
+				"status": 400,
+				"msg":    "非法分类参数",
+			})
 		}
 
 		src, err := file.Open()
@@ -855,14 +839,21 @@ func crmebUploadImageHandler(ossClient *oss.Client) echo.HandlerFunc {
 // saveImageToLocal saves image to local storage
 func saveImageToLocal(src io.Reader, filename string, category string) (string, error) {
 	dateDir := time.Now().Format("2006/01/02")
-	dir := filepath.Join("storage", "uploads", "images", category, dateDir)
+	relativeDir := filepath.Join(handler.BuildImageCategoryPath(category), dateDir)
+	dir, err := handler.ResolveUploadStoragePath(relativeDir)
+	if err != nil {
+		return "", fmt.Errorf("解析目录失败: %w", err)
+	}
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return "", fmt.Errorf("创建目录失败: %w", err)
 	}
 
 	ext := filepath.Ext(filename)
 	newFilename := uuid.New().String() + ext
-	filePath := filepath.Join(dir, newFilename)
+	filePath, err := handler.ResolveUploadStoragePath(filepath.Join(relativeDir, newFilename))
+	if err != nil {
+		return "", fmt.Errorf("解析文件路径失败: %w", err)
+	}
 
 	dst, err := os.Create(filePath)
 	if err != nil {
@@ -874,5 +865,9 @@ func saveImageToLocal(src io.Reader, filename string, category string) (string, 
 		return "", fmt.Errorf("写入文件失败: %w", err)
 	}
 
-	return "/uploads/images/" + category + "/" + dateDir + "/" + newFilename, nil
+	url, err := handler.UploadURLFromStoragePath(filePath)
+	if err != nil {
+		return "", fmt.Errorf("生成文件地址失败: %w", err)
+	}
+	return url, nil
 }
