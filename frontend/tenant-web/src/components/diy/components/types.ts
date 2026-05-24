@@ -96,6 +96,8 @@ export interface BaseComponentProps {
   backgroundColor?: string
   /** 背景图片 */
   backgroundImage?: string
+  /** 扩展属性槽 */
+  [key: string]: unknown
 }
 
 // ============ DIY 组件接口 ============

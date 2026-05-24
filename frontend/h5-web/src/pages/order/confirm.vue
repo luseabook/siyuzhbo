@@ -48,7 +48,7 @@
         <view class="section-row">
           <text class="row-label">优惠券</text>
           <view class="row-value">
-            <text v-if="selectedCoupon" class="coupon-selected">-¥{{ formatPrice(selectedCoupon.value || selectedCoupon.amount) }}</text>
+            <text v-if="selectedCoupon" class="coupon-selected">-¥{{ formatPrice(selectedCoupon.value ?? selectedCoupon.amount ?? 0) }}</text>
             <text v-else-if="availableCoupons.length > 0" class="coupon-available">{{ availableCoupons.length }}张可用</text>
             <text v-else class="coupon-none">暂无可用</text>
             <text class="arrow">›</text>
@@ -154,7 +154,7 @@ interface Address {
   city: string
   district: string
   detail: string
-  isDefault?: boolean
+  isDefault: boolean
 }
 
 interface OrderItem {
@@ -336,7 +336,9 @@ const loadAddress = async () => {
   try {
     const res = await getAddressList()
     const list = res?.data || res?.list || res || []
-    addressList.value = Array.isArray(list) ? list : []
+    addressList.value = Array.isArray(list)
+      ? list.map((addr) => ({ ...addr, isDefault: !!addr.isDefault }))
+      : []
     // Select default address or first address
     selectedAddress.value = addressList.value.find((a: Address) => a.isDefault) || addressList.value[0] || null
   } catch (e) {

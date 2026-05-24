@@ -2,10 +2,8 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import path from 'path'
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig({
   plugins: [vue()],
-  // Strip console/debugger in production builds; keep them in dev.
-  esbuild: mode === 'production' ? { drop: ['console', 'debugger'] } : {},
   resolve: {
     alias: {
       '@': path.resolve(__dirname, 'src'),
@@ -37,4 +35,4 @@ export default defineConfig(({ mode }) => ({
       },
     },
   },
-}))
+})

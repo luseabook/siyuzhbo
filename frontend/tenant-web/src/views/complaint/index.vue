@@ -176,7 +176,7 @@ import { ref, reactive, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useComplaintStore } from '@/store/complaint'
-import type { Complaint, ComplaintFilter, ComplaintStatistics } from '@/api/complaint'
+import type { Complaint, ComplaintFilter, ComplaintState, ComplaintStatistics } from '@/api/complaint'
 
 const router = useRouter()
 const complaintStore = useComplaintStore()
@@ -238,6 +238,7 @@ const getStatusText = (status: string) => {
 
 const getUrgencyClass = (row: Complaint) => {
   if (row.sla_breached) return 'urgency-breached'
+  if (!row.sla_deadline) return 'urgency-normal'
   const deadline = new Date(row.sla_deadline).getTime()
   const now = Date.now()
   const hoursLeft = (deadline - now) / (1000 * 60 * 60)
@@ -247,6 +248,7 @@ const getUrgencyClass = (row: Complaint) => {
 
 const getUrgencyText = (row: Complaint) => {
   if (row.sla_breached) return '❌ 已超时'
+  if (!row.sla_deadline) return '-'
   const deadline = new Date(row.sla_deadline).getTime()
   const now = Date.now()
   const hoursLeft = (deadline - now) / (1000 * 60 * 60)
@@ -266,7 +268,7 @@ const handleDateChange = (val: [string, string] | null) => {
   handleSearch()
 }
 
-const filterByStatus = (status: string) => {
+const filterByStatus = (status: ComplaintState | '') => {
   filter.status = status || undefined
   handleSearch()
 }

@@ -245,11 +245,8 @@
 import { ref, computed, watch } from 'vue'
 import { ElMessage, type UploadInstance, type UploadFile, type UploadRawFile } from 'element-plus'
 import { Download, UploadFilled, Plus, Edit } from '@element-plus/icons-vue'
+import * as XLSX from 'xlsx'
 import { importMembers, importMembersPreview, importMembersConfirm, getLevelLabel, type MemberImportItem, type MemberImportUpdateItem, type MemberLevel } from '@/api/member'
-
-async function getXLSX() {
-  return import('xlsx')
-}
 
 // Props
 const props = defineProps<{
@@ -367,8 +364,7 @@ const resultSubTitle = computed(() => {
 })
 
 // Download template
-async function downloadTemplate() {
-  const XLSX = await getXLSX()
+function downloadTemplate() {
   const wb = XLSX.utils.book_new()
   
   if (importMode.value === 'create') {
@@ -593,9 +589,7 @@ async function parseFile() {
 }
 
 // Read Excel file
-async function readExcelFile(file: File): Promise<any[]> {
-  const XLSX = await getXLSX()
-
+function readExcelFile(file: File): Promise<any[]> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     
@@ -710,10 +704,9 @@ async function submitImport() {
 }
 
 // Download failed list
-async function downloadFailedList() {
+function downloadFailedList() {
   if (failedItems.value.length === 0) return
 
-  const XLSX = await getXLSX()
   const wb = XLSX.utils.book_new()
   
   if (importMode.value === 'create') {

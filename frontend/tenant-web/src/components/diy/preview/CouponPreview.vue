@@ -94,21 +94,21 @@ import { computed } from 'vue'
 import { Ticket } from '@element-plus/icons-vue'
 import type { CouponProps } from '../components/types'
 
-const props = defineProps<{ props: CouponProps }>()
+const { props } = defineProps<{ props: CouponProps }>()
 
 // 容器样式
 const containerStyle = computed(() => ({
-  marginTop: `${props.props.marginTop || 0}px`,
-  marginBottom: `${props.props.marginBottom || 0}px`,
-  marginLeft: `${props.props.marginLeft || 0}px`,
-  marginRight: `${props.props.marginRight || 0}px`,
-  backgroundColor: props.props.backgroundColor || '#fff',
-  backgroundImage: props.props.backgroundImage ? `url(${props.props.backgroundImage})` : 'none'
+  marginTop: `${props.marginTop || 0}px`,
+  marginBottom: `${props.marginBottom || 0}px`,
+  marginLeft: `${props.marginLeft || 0}px`,
+  marginRight: `${props.marginRight || 0}px`,
+  backgroundColor: props.backgroundColor || '#fff',
+  backgroundImage: props.backgroundImage ? `url(${props.backgroundImage})` : 'none'
 }))
 
 // 模拟优惠券数据
 const coupons = computed(() => {
-  const limit = props.props.limit || 5
+  const limit = props.limit || 5
   // 预览模式下显示模拟数据
   return Array.from({ length: Math.min(limit, 3) }, (_, i) => ({
     id: i + 1,

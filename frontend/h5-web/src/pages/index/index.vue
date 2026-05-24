@@ -36,12 +36,12 @@
       <!-- 装修组件动态渲染 -->
       <template v-if="diyConfig && diyConfig.components.length > 0">
         <view v-for="comp in diyConfig.components" :key="comp.id" class="diy-component-wrapper">
-          <diy-banner v-if="comp.type === 'banner'" :props="comp.props" />
-          <diy-product-list v-else-if="comp.type === 'product-list'" :props="comp.props" />
-          <diy-category-nav v-else-if="comp.type === 'category-nav'" :props="comp.props" />
-          <diy-image-ad v-else-if="comp.type === 'image-ad'" :props="comp.props" />
-          <diy-notice v-else-if="comp.type === 'notice'" :props="comp.props" />
-          <diy-rich-text v-else-if="comp.type === 'rich-text'" :props="comp.props" />
+          <diy-banner v-if="comp.type === 'banner'" :props="asBannerProps(comp.props)" />
+          <diy-product-list v-else-if="comp.type === 'product-list'" :props="asProductListProps(comp.props)" />
+          <diy-category-nav v-else-if="comp.type === 'category-nav'" :props="asCategoryNavProps(comp.props)" />
+          <diy-image-ad v-else-if="comp.type === 'image-ad'" :props="asImageAdProps(comp.props)" />
+          <diy-notice v-else-if="comp.type === 'notice'" :props="asNoticeProps(comp.props)" />
+          <diy-rich-text v-else-if="comp.type === 'rich-text'" :props="asRichTextProps(comp.props)" />
         </view>
       </template>
 
@@ -156,7 +156,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { getProductList, getLiveRoomList } from '@/api'
-import { getHomePage, type DiyConfig } from '@/api/diy'
+import { getHomePage, type DiyConfig, type BannerProps, type ProductListProps, type CategoryNavProps, type ImageAdProps, type NoticeProps, type RichTextProps } from '@/api/diy'
 import { useFeatureSwitchStore } from '@/store/featureSwitch'
 import { useShopStore } from '@/store/shop'
 import DiyBanner from '@/components/diy/DiyBanner.vue'
@@ -177,6 +177,13 @@ const banners = computed(() => shopStore.banners)
 
 // 从店铺配置获取公告
 const notices = computed(() => shopStore.shopNotices)
+
+const asBannerProps = (props: Record<string, any>) => props as BannerProps
+const asProductListProps = (props: Record<string, any>) => props as ProductListProps
+const asCategoryNavProps = (props: Record<string, any>) => props as CategoryNavProps
+const asImageAdProps = (props: Record<string, any>) => props as ImageAdProps
+const asNoticeProps = (props: Record<string, any>) => props as NoticeProps
+const asRichTextProps = (props: Record<string, any>) => props as RichTextProps
 
 const statusBarHeight = ref(20)
 const navHeight = ref(88)

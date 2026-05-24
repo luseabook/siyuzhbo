@@ -13,15 +13,15 @@
           class="menu-icon" 
           :style="iconStyle(item)"
         >
-          <el-icon v-if="item.icon" :size="props.props.iconSize || 40">
+          <el-icon v-if="item.icon" :size="props.iconSize || 40">
             <component :is="getIconComponent(item.icon)" />
           </el-icon>
-          <el-icon v-else :size="props.props.iconSize || 40">
+          <el-icon v-else :size="props.iconSize || 40">
             <Grid />
           </el-icon>
         </div>
         <span 
-          v-if="props.props.showText" 
+          v-if="props.showText" 
           class="menu-text"
           :style="textStyle"
         >
@@ -62,7 +62,7 @@ import {
 } from '@element-plus/icons-vue'
 import type { NavMenuProps, NavMenuItem } from '../components/types'
 
-const props = defineProps<{ props: NavMenuProps }>()
+const { props } = defineProps<{ props: NavMenuProps }>()
 
 // 图标映射
 const iconMap: Record<string, any> = {
@@ -99,18 +99,18 @@ const getIconComponent = (iconName: string) => {
 
 // 容器样式
 const containerStyle = computed(() => ({
-  marginTop: `${props.props.marginTop || 0}px`,
-  marginBottom: `${props.props.marginBottom || 0}px`,
-  marginLeft: `${props.props.marginLeft || 0}px`,
-  marginRight: `${props.props.marginRight || 0}px`,
-  backgroundColor: props.props.backgroundColor || '#ffffff',
-  backgroundImage: props.props.backgroundImage ? `url(${props.props.backgroundImage})` : 'none'
+  marginTop: `${props.marginTop || 0}px`,
+  marginBottom: `${props.marginBottom || 0}px`,
+  marginLeft: `${props.marginLeft || 0}px`,
+  marginRight: `${props.marginRight || 0}px`,
+  backgroundColor: props.backgroundColor || '#ffffff',
+  backgroundImage: props.backgroundImage ? `url(${props.backgroundImage})` : 'none'
 }))
 
 // 网格样式
 const gridStyle = computed(() => ({
-  gridTemplateColumns: `repeat(${props.props.columns || 4}, 1fr)`,
-  gap: `${props.props.gap || 10}px`
+  gridTemplateColumns: `repeat(${props.columns || 4}, 1fr)`,
+  gap: `${props.gap || 10}px`
 }))
 
 // 图标样式
@@ -120,14 +120,14 @@ const iconStyle = (item: NavMenuItem) => ({
 
 // 文字样式
 const textStyle = computed(() => ({
-  fontSize: `${props.props.textSize || 12}px`,
-  color: props.props.textColor || '#333333'
+  fontSize: `${props.textSize || 12}px`,
+  color: props.textColor || '#333333'
 }))
 
 // 显示的菜单项
 const displayItems = computed(() => {
-  const items = props.props.items || []
-  const totalCount = (props.props.columns || 4) * (props.props.rows || 1)
+  const items = props.items || []
+  const totalCount = (props.columns || 4) * (props.rows || 1)
   
   // 如果没有配置项，显示占位
   if (items.length === 0) {

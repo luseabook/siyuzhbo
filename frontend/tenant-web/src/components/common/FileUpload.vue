@@ -337,7 +337,7 @@ function downloadFile(file: FileInfo | null) {
 // Expose methods
 defineExpose({
   clearFiles: () => uploadRef.value?.clearFiles(),
-  abort: () => uploadRef.value?.abort()
+  abort: (file: UploadFile) => uploadRef.value?.abort(file)
 })
 </script>
 

@@ -22,24 +22,24 @@ import { computed } from 'vue'
 import { Picture } from '@element-plus/icons-vue'
 import type { MagicCubeProps, MagicCubeItem } from '../components/types'
 
-const props = defineProps<{ props: MagicCubeProps }>()
+const { props } = defineProps<{ props: MagicCubeProps }>()
 
 // 容器样式
 const containerStyle = computed(() => ({
-  marginTop: `${props.props.marginTop || 0}px`,
-  marginBottom: `${props.props.marginBottom || 0}px`,
-  marginLeft: `${props.props.marginLeft || 0}px`,
-  marginRight: `${props.props.marginRight || 0}px`,
-  backgroundColor: props.props.backgroundColor || 'transparent',
-  backgroundImage: props.props.backgroundImage ? `url(${props.props.backgroundImage})` : 'none'
+  marginTop: `${props.marginTop || 0}px`,
+  marginBottom: `${props.marginBottom || 0}px`,
+  marginLeft: `${props.marginLeft || 0}px`,
+  marginRight: `${props.marginRight || 0}px`,
+  backgroundColor: props.backgroundColor || 'transparent',
+  backgroundImage: props.backgroundImage ? `url(${props.backgroundImage})` : 'none'
 }))
 
 // 布局类名
-const layoutClass = computed(() => `layout-${props.props.layout}`)
+const layoutClass = computed(() => `layout-${props.layout}`)
 
 // 网格样式
 const gridStyle = computed(() => ({
-  gap: `${props.props.gap || 4}px`
+  gap: `${props.gap || 4}px`
 }))
 
 // 获取布局所需的格子数量
@@ -51,15 +51,15 @@ const getLayoutItemCount = (layout: string): number => {
     'left1right2': 3,
     'top1bottom2': 3,
     'left2right1': 3,
-    'custom': (props.props.customRows || 2) * (props.props.customCols || 2)
+    'custom': (props.customRows || 2) * (props.customCols || 2)
   }
   return counts[layout] || 4
 }
 
 // 显示的格子项
 const displayItems = computed(() => {
-  const items = [...(props.props.items || [])]
-  const count = getLayoutItemCount(props.props.layout)
+  const items = [...(props.items || [])]
+  const count = getLayoutItemCount(props.layout)
   
   // 填充空项
   while (items.length < count) {
@@ -70,16 +70,16 @@ const displayItems = computed(() => {
 })
 
 // 获取单个格子的样式
-const getItemStyle = (item: MagicCubeItem) => {
+const getItemStyle = (item: MagicCubeItem, _index?: number) => {
   const style: Record<string, string> = {
-    borderRadius: `${props.props.borderRadius || 0}px`
+    borderRadius: `${props.borderRadius || 0}px`
   }
   
   // 自定义布局时处理跨行跨列
-  if (props.props.layout === 'custom' && item.colspan) {
+  if (props.layout === 'custom' && item.colspan) {
     style.gridColumn = `span ${item.colspan}`
   }
-  if (props.props.layout === 'custom' && item.rowspan) {
+  if (props.layout === 'custom' && item.rowspan) {
     style.gridRow = `span ${item.rowspan}`
   }
   
@@ -169,7 +169,7 @@ const getItemStyle = (item: MagicCubeItem) => {
   
   // 自定义布局
   &.layout-custom {
-    grid-template-columns: repeat(v-bind('props.props.customCols || 2'), 1fr);
+    grid-template-columns: repeat(v-bind('props.customCols || 2'), 1fr);
     
     .cube-item {
       aspect-ratio: 1;

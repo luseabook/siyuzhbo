@@ -31,13 +31,8 @@
  */
 
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
-import { LineChart } from 'echarts/charts'
-import { GridComponent, TooltipComponent } from 'echarts/components'
-import { type ECharts, type EChartsOption, graphic, init, use } from 'echarts/core'
-import { CanvasRenderer } from 'echarts/renderers'
+import * as echarts from 'echarts'
 import type { TrendDataPoint } from '@/api/complaint'
-
-use([LineChart, GridComponent, TooltipComponent, CanvasRenderer])
 
 interface Props {
   /** 图表标题 */
@@ -66,7 +61,7 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const chartRef = ref<HTMLElement | null>(null)
-let chartInstance: ECharts | null = null
+let chartInstance: echarts.ECharts | null = null
 
 // 是否有数据
 const hasData = computed(() => {
@@ -82,7 +77,7 @@ const initChart = () => {
     chartInstance.dispose()
   }
   
-  chartInstance = init(chartRef.value)
+  chartInstance = echarts.init(chartRef.value)
   updateChart()
 }
 
@@ -93,7 +88,7 @@ const updateChart = () => {
   const dates = props.data.map(d => formatDate(d.date))
   const values = props.data.map(d => d.count)
   
-  const option: EChartsOption = {
+  const option: echarts.EChartsOption = {
     tooltip: {
       trigger: 'axis',
       axisPointer: {
@@ -165,7 +160,7 @@ const updateChart = () => {
         borderWidth: 2
       },
       areaStyle: {
-        color: new graphic.LinearGradient(0, 0, 0, 1, [
+        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
           { offset: 0, color: props.areaColor },
           { offset: 1, color: 'rgba(255, 255, 255, 0.1)' }
         ])

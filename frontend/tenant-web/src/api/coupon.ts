@@ -69,7 +69,7 @@ export interface CouponFilter {
 export interface UserCouponFilter {
   coupon_id?: string
   user_id?: string
-  status?: UserCouponStatus
+  status?: UserCouponStatus | ''
   page?: number
   page_size?: number
 }

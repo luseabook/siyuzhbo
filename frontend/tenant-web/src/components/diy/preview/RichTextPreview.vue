@@ -5,7 +5,7 @@
 </template>
 
 <script setup lang="ts">
-defineProps<{ props: { content: string; padding: number } }>()
+const { props } = defineProps<{ props: { content: string; padding: number } }>()
 </script>
 
 <style scoped lang="scss">

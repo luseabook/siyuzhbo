@@ -77,15 +77,10 @@ export interface ProductUpdateData {
   product?: {
     id: string
     room_id: string
-    product_id?: string
-    product_type?: 'internal' | 'external'
+    product_id: string
     product_name: string
     product_image: string
     product_price: number
-    external_url?: string
-    external_title?: string
-    external_image?: string
-    external_price?: string
     sort: number
     is_online: boolean
     is_explaining: boolean

@@ -119,6 +119,7 @@ import { HistoryManager, type HistoryState } from './HistoryManager'
 import type { DIYComponent, PageSettings, FooterConfig, ComponentConfig, DiyPageConfig } from './components/types'
 import { defaultPageSettings, defaultFooterConfig, createComponent } from './components/defaults'
 import { serializeConfig, deserializeConfig } from './serialization'
+import type { PageConfig as ApiPageConfig, DiyComponent as ApiDiyComponent } from '@/api/diy'
 
 // Template type from TemplateLibrary
 interface DiyTemplate {
@@ -264,8 +265,8 @@ function handleChange() {
 }
 
 // 更新页面配置
-function handlePageConfigUpdate(config: PageSettings) {
-  pageConfig.value = config
+function handlePageConfigUpdate(config: PageSettings | ApiPageConfig) {
+  pageConfig.value = { ...pageConfig.value, ...config }
   recordHistory()
 }
 
@@ -276,9 +277,9 @@ function handleFooterConfigUpdate(config: FooterConfig) {
 }
 
 // 更新组件
-function handleComponentUpdate(component: DIYComponent) {
+function handleComponentUpdate(component: DIYComponent | ApiDiyComponent) {
   if (selectedIndex.value >= 0 && selectedIndex.value < components.value.length) {
-    components.value[selectedIndex.value] = component
+    components.value[selectedIndex.value] = component as DIYComponent
     recordHistory()
   }
 }

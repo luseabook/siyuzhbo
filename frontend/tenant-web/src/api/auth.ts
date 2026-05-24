@@ -17,6 +17,7 @@ export interface OperatorInfo {
 export interface LoginResponse {
   token: string
   operator: OperatorInfo
+  tenant_id?: string
 }
 
 export interface ChangePasswordRequest {

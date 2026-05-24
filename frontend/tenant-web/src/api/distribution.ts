@@ -403,6 +403,7 @@ export interface PromotionOrderListRequest {
 }
 
 export interface PromotionOrderListResponse {
+  list?: PromotionOrder[]
   items: PromotionOrder[]
   total: number
   page: number

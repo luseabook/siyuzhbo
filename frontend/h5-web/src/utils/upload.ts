@@ -9,7 +9,8 @@ function getBaseUrl(): string {
   return (import.meta as any).env?.VITE_API_BASE_URL || '/api/v1/user'
   // #endif
   // #ifndef H5
-  return (import.meta as any).env?.VITE_API_BASE_URL || '/api/v1/user'
+  // 小程序环境使用固定地址
+  return 'https://zsh5.hezechenxiu.cn/api/v1/user'
   // #endif
 }
 

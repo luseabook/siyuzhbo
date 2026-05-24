@@ -9,17 +9,17 @@
       <el-table-column prop="type" label="类型" width="100">
         <template #default="{ row }">
           <el-tag :type="row.type === 'system' ? 'primary' : row.type === 'promotion' ? 'success' : 'warning'">
-            {{ { system: '系统', promotion: '营销', order: '订单' }[row.type] }}
+            {{ getTypeLabel(row.type) }}
           </el-tag>
         </template>
       </el-table-column>
       <el-table-column prop="target_type" label="发送对象" width="100">
-        <template #default="{ row }">{{ { all: '全部用户', group: '指定分组', user: '指定用户' }[row.target_type] }}</template>
+        <template #default="{ row }">{{ getTargetLabel(row.target_type) }}</template>
       </el-table-column>
       <el-table-column prop="status" label="状态" width="100">
         <template #default="{ row }">
           <el-tag :type="row.status === 'sent' ? 'success' : row.status === 'scheduled' ? 'warning' : 'info'">
-            {{ { draft: '草稿', scheduled: '定时', sent: '已发送' }[row.status] }}
+            {{ getStatusLabel(row.status) }}
           </el-tag>
         </template>
       </el-table-column>
@@ -55,6 +55,24 @@ import { Plus } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@/api/request'
 
+const TYPE_LABELS = {
+  system: '系统',
+  promotion: '营销',
+  order: '订单',
+} as const
+
+const TARGET_LABELS = {
+  all: '全部用户',
+  group: '指定分组',
+  user: '指定用户',
+} as const
+
+const STATUS_LABELS = {
+  draft: '草稿',
+  scheduled: '定时',
+  sent: '已发送',
+} as const
+
 const loading = ref(false)
 const messageList = ref<any[]>([])
 const page = ref(1)
@@ -68,12 +86,21 @@ const fetchList = async () => {
   loading.value = true
   try {
     const res = await request.get('/site-messages', { params: { page: page.value, page_size: pageSize.value } })
-    messageList.value = res.data?.list || []
-    total.value = res.data?.total || 0
+    messageList.value = res.list || []
+    total.value = res.total || 0
   } finally { loading.value = false }
 }
 
-const fetchGroups = async () => { const res = await request.get('/user-groups'); groups.value = res.data?.list || [] }
+const fetchGroups = async () => { const res = await request.get('/user-groups'); groups.value = res.list || [] }
+
+const getTypeLabel = (type: keyof typeof TYPE_LABELS | string) =>
+  TYPE_LABELS[type as keyof typeof TYPE_LABELS] || type
+
+const getTargetLabel = (type: keyof typeof TARGET_LABELS | string) =>
+  TARGET_LABELS[type as keyof typeof TARGET_LABELS] || type
+
+const getStatusLabel = (status: keyof typeof STATUS_LABELS | string) =>
+  STATUS_LABELS[status as keyof typeof STATUS_LABELS] || status
 
 const handleAdd = () => { form.value = { title: '', type: 'system', content: '', target_type: 'all', target_ids: [], send_type: 'now', send_time: null }; fetchGroups(); dialogVisible.value = true }
 const handleView = (row: any) => { ElMessageBox.alert(row.content, row.title) }

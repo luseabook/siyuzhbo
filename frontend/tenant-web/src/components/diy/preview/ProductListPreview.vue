@@ -23,8 +23,8 @@
 import { computed } from 'vue'
 import type { ProductListProps } from '../components/types'
 
-const props = defineProps<{ props: ProductListProps }>()
-const previewProps = computed(() => props.props)
+const { props } = defineProps<{ props: ProductListProps }>()
+const previewProps = computed(() => props)
 
 const displayCount = computed(() => {
   const layout = previewProps.value.layout

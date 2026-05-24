@@ -1,17 +1,75 @@
 /**
  * H5/小程序端 - TypeScript类型定义
- * 
- * 本文件导出所有类型定义，方便统一引用
+ *
+ * 使用显式导出避免 barrel export 的同名冲突。
  */
 
-// API通用类型
-export * from './api'
+export type {
+  PaginationParams,
+  PaginatedResponse,
+  ApiResponse,
+  MessageResponse,
+  PhoneLoginRequest,
+  WechatLoginRequest,
+  LoginResponse,
+  SendCodeRequest,
+  SendCodeResponse,
+  UploadResponse,
+  ApiError,
+} from './api'
 
-// 数据模型类型
-export * from './models'
+export type {
+  Product,
+  ProductSKU,
+  ProductSpec,
+  SpecValue,
+  Category,
+  CartItem,
+  OrderStatus,
+  Order,
+  OrderItem,
+  OrderConfirmData,
+  OrderConfirmItem,
+  PromotionInfo,
+  Address,
+  Coupon,
+  UserCoupon,
+  AvailableCoupon,
+  LiveRoom,
+  LiveProduct,
+  DanmakuMessage,
+  RedPacket,
+  RedPacketClaimResult,
+  FeatureSwitchConfig,
+} from './models'
 
-// Store状态类型
-export * from './store'
+export type {
+  UserStoreState,
+  UserStoreActions,
+  CartStoreState,
+  CartStoreGetters,
+  CartStoreActions,
+  FeatureSwitchStoreState,
+  FeatureSwitchStoreActions,
+  AddressStoreState,
+  AddressStoreActions,
+  CouponInfo,
+  OrderStoreState,
+  LiveRoomRealtimeData,
+  LiveStoreState,
+  DanmakuItem,
+  DistributionCenterData,
+  DistributionStoreState,
+  SearchHistory,
+  SearchStoreState,
+  SearchStoreActions,
+  UserInfo as StoreUserInfo,
+  CartItem as StoreCartItem,
+  FeatureSwitchConfig as StoreFeatureSwitchConfig,
+  Address as StoreAddress,
+  OrderConfirmData as StoreOrderConfirmData,
+  OrderConfirmItem as StoreOrderConfirmItem,
+  LiveProductItem as StoreLiveProductItem,
+} from './store'
 
-// 组件Props类型
 export * from './components'

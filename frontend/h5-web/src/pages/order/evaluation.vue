@@ -52,7 +52,7 @@
         <view class="reply-section" v-if="item.reply">
           <view class="reply-header">
             <text class="reply-label">商家回复</text>
-            <text class="reply-time">{{ formatTime(item.reply_at) }}</text>
+          <text class="reply-time">{{ formatTime(item.reply_at || '') }}</text>
           </view>
           <text class="reply-content">{{ item.reply }}</text>
         </view>

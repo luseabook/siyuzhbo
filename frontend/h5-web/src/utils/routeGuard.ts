@@ -118,7 +118,7 @@ export function setupRouteGuards(): void {
 
   // Override navigateTo
   uni.navigateTo = function(options: UniApp.NavigateToOptions) {
-    if (!checkPageAccess(options.url)) {
+    if (!checkPageAccess(options.url as string)) {
       uni.showToast({
         title: '该功能暂未开放',
         icon: 'none',
@@ -129,12 +129,12 @@ export function setupRouteGuards(): void {
       }
       return
     }
-    return originalNavigateTo.call(uni, options)
+    return originalNavigateTo(options as any)
   }
 
   // Override redirectTo
   uni.redirectTo = function(options: UniApp.RedirectToOptions) {
-    if (!checkPageAccess(options.url)) {
+    if (!checkPageAccess(options.url as string)) {
       uni.showToast({
         title: '该功能暂未开放',
         icon: 'none',
@@ -145,12 +145,12 @@ export function setupRouteGuards(): void {
       }
       return
     }
-    return originalRedirectTo.call(uni, options)
+    return originalRedirectTo(options as any)
   }
 
   // Override reLaunch
   uni.reLaunch = function(options: UniApp.ReLaunchOptions) {
-    if (!checkPageAccess(options.url)) {
+    if (!checkPageAccess(options.url as string)) {
       uni.showToast({
         title: '该功能暂未开放',
         icon: 'none',
@@ -161,7 +161,7 @@ export function setupRouteGuards(): void {
       }
       return
     }
-    return originalReLaunch.call(uni, options)
+    return originalReLaunch(options as any)
   }
 
   // Note: switchTab is not intercepted as tab pages should always be accessible

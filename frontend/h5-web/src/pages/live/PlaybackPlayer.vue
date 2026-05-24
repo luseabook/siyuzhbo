@@ -95,7 +95,7 @@
         <view class="product-item" v-for="product in productList.slice(0, 6)" :key="product.id" @click="goProductDetail(product)">
           <image :src="product.product_image" class="product-image" mode="aspectFill" />
           <text class="product-name">{{ product.product_name }}</text>
-          <text class="product-price">{{ getLiveRoomProductPriceLabel(product) }}</text>
+          <text class="product-price">¥{{ product.product_price }}</text>
         </view>
       </scroll-view>
     </view>
@@ -147,7 +147,7 @@
             <image :src="product.product_image" class="modal-product-image" mode="aspectFill" />
             <view class="modal-product-info">
               <text class="modal-product-name">{{ product.product_name }}</text>
-              <text class="modal-product-price">{{ getLiveRoomProductPriceLabel(product) }}</text>
+              <text class="modal-product-price">¥{{ product.product_price }}</text>
             </view>
             <view class="modal-buy-btn">购买</view>
           </view>
@@ -161,8 +161,6 @@
 import { ref, computed, onMounted } from 'vue'
 import { onLoad, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app'
 import { getPlaybackDetail, getPlaybackList, getLiveRoomProducts } from '../../api'
-import { buildExternalLinkWebViewRoute } from '../../utils/externalLink'
-import { getLiveRoomProductPriceLabel, resolveLiveRoomProductNavigation } from '../../utils/liveRoomProduct'
 import { getShareParams } from '../../utils/promoter'
 
 interface PlaybackInfo { 
@@ -181,13 +179,10 @@ interface PlaybackInfo {
 
 interface RoomProduct { 
   id: string
-  product_id?: string
-  product_type?: 'internal' | 'external'
+  product_id: string
   product_name: string
   product_image: string
   product_price: number 
-  external_url?: string
-  external_price?: string
 }
 
 interface RelatedPlayback {
@@ -307,25 +302,7 @@ const onVideoEnded = () => {
 
 const goProductDetail = (product: RoomProduct) => { 
   showAllProducts.value = false
-  const target = resolveLiveRoomProductNavigation(product)
-  if (!target) {
-    uni.showToast({ title: '商品链接无效', icon: 'none' })
-    return
-  }
-  if (target.kind === 'internal') {
-    uni.navigateTo({ url: target.url })
-    return
-  }
-  openExternalProduct(target.url)
-}
-
-const openExternalProduct = (targetUrl: string) => {
-  // #ifdef H5
-  window.location.href = targetUrl
-  // #endif
-  // #ifdef MP-WEIXIN
-  uni.navigateTo({ url: buildExternalLinkWebViewRoute(targetUrl) })
-  // #endif
+  uni.navigateTo({ url: `/pages/goods/detail?id=${product.product_id}` }) 
 }
 
 const goRelatedPlayback = (item: RelatedPlayback) => {

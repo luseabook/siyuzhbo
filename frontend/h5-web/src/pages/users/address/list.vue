@@ -123,7 +123,7 @@ const formatFullAddress = (addr: Address) => {
 const selectAddress = (item: Address) => {
   if (selectMode.value) {
     // Use event channel for communication
-    const eventChannel = uni.getOpenerEventChannel?.()
+    const eventChannel = (uni as any).getOpenerEventChannel?.()
     if (eventChannel) {
       eventChannel.emit('selectAddress', item)
     }

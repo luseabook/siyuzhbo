@@ -377,7 +377,6 @@ export function useWebSocket(options: WebSocketOptions) {
       const wsError = new WebSocketError(
         ErrorCode.WS_MESSAGE_ERROR,
         '消息解析失败',
-        roomId,
         err
       )
       logError(wsError, 'error', { roomId })
@@ -414,7 +413,6 @@ export function useWebSocket(options: WebSocketOptions) {
     const wsError = new WebSocketError(
       ErrorCode.WS_CONNECTION_FAILED,
       err.errMsg || '连接错误',
-      roomId,
       err
     )
     error.value = wsError.message
@@ -429,7 +427,6 @@ export function useWebSocket(options: WebSocketOptions) {
     const wsError = new WebSocketError(
       ErrorCode.WS_CONNECTION_FAILED,
       '连接失败',
-      roomId,
       err
     )
     error.value = wsError.message
@@ -509,7 +506,7 @@ export function useWebSocket(options: WebSocketOptions) {
         success: () => {},
         fail: (err) => {
           logError(
-            new WebSocketError(ErrorCode.WS_MESSAGE_ERROR, '发送失败', roomId, err),
+            new WebSocketError(ErrorCode.WS_MESSAGE_ERROR, '发送失败', err),
             'error'
           )
         },
@@ -517,7 +514,7 @@ export function useWebSocket(options: WebSocketOptions) {
       return true
     } catch (err) {
       logError(
-        new WebSocketError(ErrorCode.WS_MESSAGE_ERROR, '发送失败', roomId, err),
+        new WebSocketError(ErrorCode.WS_MESSAGE_ERROR, '发送失败', err),
         'error'
       )
       return false

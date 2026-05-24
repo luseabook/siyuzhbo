@@ -162,7 +162,7 @@ function chooseImage() {
     success: (res) => {
       // In a real app, you would upload these images to your server
       // For now, we'll use the local paths as placeholders
-      uploadImages(res.tempFilePaths)
+      uploadImages(Array.isArray(res.tempFilePaths) ? res.tempFilePaths : [res.tempFilePaths])
     }
   })
 }
@@ -177,7 +177,7 @@ async function uploadImages(tempFilePaths: string[]) {
       // For demo purposes, we'll simulate the upload
       const uploadedUrl = await uploadSingleImage(filePath)
       if (uploadedUrl) {
-        form.value.images.push(uploadedUrl)
+        form.value.images.push(...(Array.isArray(uploadedUrl) ? uploadedUrl : [uploadedUrl]))
       }
     }
   } catch (error) {

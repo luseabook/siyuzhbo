@@ -43,7 +43,7 @@
 import { ref, watch } from 'vue'
 
 interface Address {
-  id: number
+  id: number | string
   name: string
   phone: string
   province: string
@@ -56,7 +56,7 @@ interface Address {
 const props = defineProps<{
   show: boolean
   addresses: Address[]
-  selected?: number
+  selected?: number | string
 }>()
 
 const emit = defineEmits<{
@@ -65,7 +65,7 @@ const emit = defineEmits<{
   (e: 'add'): void
 }>()
 
-const selectedId = ref<number | null>(null)
+const selectedId = ref<number | string | null>(null)
 
 watch(() => props.show, (val) => {
   if (val) {

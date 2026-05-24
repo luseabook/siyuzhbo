@@ -7,7 +7,14 @@ export * from './error'
 export * from './promoter'
 export * from './request'
 export * from './routeGuard'
-export * from './upload'
+export {
+  uploadImage,
+  uploadVideo,
+  uploadAnyFile,
+  chooseAndUploadImage,
+  chooseAndUploadVideo,
+  formatFileSize as formatUploadFileSize,
+} from './upload'
 export * from './util'
 export * from './validate'
 

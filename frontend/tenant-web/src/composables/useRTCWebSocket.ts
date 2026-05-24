@@ -22,6 +22,14 @@ import {
   type RTCRequestExpiredData,
 } from './useLiveWebSocket'
 
+export type {
+  RTCNewRequestData,
+  RTCUserJoinedData,
+  RTCUserLeftData,
+  RTCStatusChangeData,
+  RTCRequestExpiredData,
+} from './useLiveWebSocket'
+
 // ============ 类型定义 ============
 
 export interface RTCWebSocketOptions {

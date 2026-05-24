@@ -55,19 +55,19 @@ import { computed, ref } from 'vue'
 import { VideoPlay, Mute } from '@element-plus/icons-vue'
 import type { VideoProps } from '../components/types'
 
-const props = defineProps<{ props: VideoProps }>()
+const { props } = defineProps<{ props: VideoProps }>()
 
 const videoRef = ref<HTMLVideoElement | null>(null)
 const isPlaying = ref(false)
 
 // 容器样式
 const containerStyle = computed(() => ({
-  marginTop: `${props.props.marginTop || 0}px`,
-  marginBottom: `${props.props.marginBottom || 0}px`,
-  marginLeft: `${props.props.marginLeft || 0}px`,
-  marginRight: `${props.props.marginRight || 0}px`,
-  backgroundColor: props.props.backgroundColor || 'transparent',
-  backgroundImage: props.props.backgroundImage ? `url(${props.props.backgroundImage})` : 'none'
+  marginTop: `${props.marginTop || 0}px`,
+  marginBottom: `${props.marginBottom || 0}px`,
+  marginLeft: `${props.marginLeft || 0}px`,
+  marginRight: `${props.marginRight || 0}px`,
+  backgroundColor: props.backgroundColor || 'transparent',
+  backgroundImage: props.backgroundImage ? `url(${props.backgroundImage})` : 'none'
 }))
 
 // 视频容器样式
@@ -80,13 +80,13 @@ const videoContainerStyle = computed(() => {
   }
   
   return {
-    paddingBottom: aspectRatioMap[props.props.aspectRatio] || '56.25%',
-    borderRadius: `${props.props.borderRadius || 0}px`
+    paddingBottom: aspectRatioMap[props.aspectRatio] || '56.25%',
+    borderRadius: `${props.borderRadius || 0}px`
   }
 })
 
 function togglePlay() {
-  if (!videoRef.value || props.props.showControls) return
+  if (!videoRef.value || props.showControls) return
   
   if (isPlaying.value) {
     videoRef.value.pause()

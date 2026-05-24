@@ -23,7 +23,7 @@
 <script setup lang="ts">
 import type { BannerProps, BannerImage } from '@/api/diy'
 
-const props = defineProps<{
+const { props } = defineProps<{
   props: BannerProps
 }>()
 

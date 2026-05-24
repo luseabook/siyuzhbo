@@ -231,7 +231,8 @@ const chooseImage = () => {
     sourceType: ['album', 'camera'],
     success: (res) => {
       // 上传图片
-      res.tempFilePaths.forEach(path => {
+      const paths = Array.isArray(res.tempFilePaths) ? res.tempFilePaths : [res.tempFilePaths]
+      paths.forEach((path: string) => {
         uploadSingleImage(path)
       })
     }

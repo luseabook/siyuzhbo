@@ -5,15 +5,15 @@
       <el-upload
         ref="uploadRef"
         class="image-uploader"
-        :class="{ 'has-image': modelValue }"
+        :class="{ 'has-image': singleImageUrl }"
         :show-file-list="false"
         :http-request="handleUpload"
         :accept="accept"
         :disabled="disabled || uploading"
         :before-upload="beforeUpload"
       >
-        <div v-if="modelValue" class="image-preview">
-          <img :src="modelValue" class="preview-image" />
+        <div v-if="singleImageUrl" class="image-preview">
+          <img :src="singleImageUrl" class="preview-image" />
           <div class="image-actions">
             <el-icon class="action-icon" @click.stop="handlePreview"><ZoomIn /></el-icon>
             <el-icon v-if="crop && !disabled" class="action-icon" @click.stop="handleCrop"><Crop /></el-icon>
@@ -212,6 +212,10 @@ const fileList = computed(() => {
   })) as UploadFile[]
 })
 
+const singleImageUrl = computed(() => (
+  typeof props.modelValue === 'string' ? props.modelValue : ''
+))
+
 const uploadStyle = computed(() => ({
   width: typeof props.width === 'number' ? `${props.width}px` : props.width,
   height: typeof props.height === 'number' ? `${props.height}px` : props.height
@@ -336,8 +340,8 @@ function handleMultiRemove(file: UploadFile) {
 function handlePreview(file?: UploadFile) {
   if (file?.url) {
     previewUrl.value = file.url
-  } else if (typeof props.modelValue === 'string') {
-    previewUrl.value = props.modelValue
+  } else if (singleImageUrl.value) {
+    previewUrl.value = singleImageUrl.value
   }
   previewVisible.value = true
 }
@@ -349,8 +353,8 @@ function handleExceed() {
 
 // Handle crop button click
 function handleCrop() {
-  if (typeof props.modelValue === 'string' && props.modelValue) {
-    cropImageSrc.value = props.modelValue
+  if (singleImageUrl.value) {
+    cropImageSrc.value = singleImageUrl.value
     cropAreaReady.value = false
     cropVisible.value = true
   }
@@ -584,7 +588,7 @@ onUnmounted(() => {
 // Expose methods
 defineExpose({
   clearFiles: () => uploadRef.value?.clearFiles(),
-  abort: () => uploadRef.value?.abort()
+  abort: (file: UploadFile) => uploadRef.value?.abort(file)
 })
 </script>
 

@@ -31,20 +31,15 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
-import { BarChart, LineChart } from 'echarts/charts'
-import { TooltipComponent } from 'echarts/components'
-import { type ECharts, init, use } from 'echarts/core'
-import { CanvasRenderer } from 'echarts/renderers'
+import * as echarts from 'echarts'
 import request from '@/api/request'
-
-use([BarChart, LineChart, TooltipComponent, CanvasRenderer])
 
 const dateRange = ref<[Date, Date] | null>(null)
 const stats = ref({ total_rooms: 0, total_duration: 0, total_views: 0, max_online: 0, total_sales: '0.00', total_orders: 0 })
 const roomRank = ref<any[]>([])
 const roomChart = ref<HTMLElement>()
 const viewChart = ref<HTMLElement>()
-let charts: ECharts[] = []
+let charts: echarts.ECharts[] = []
 
 const fetchData = async () => {
   const params: Record<string, any> = {}
@@ -64,12 +59,12 @@ const renderCharts = (data: any) => {
   charts.forEach(c => c.dispose())
   charts = []
   if (roomChart.value) {
-    const c = init(roomChart.value)
+    const c = echarts.init(roomChart.value)
     c.setOption({ xAxis: { type: 'category', data: data.rooms?.dates || [] }, yAxis: { type: 'value' }, series: [{ data: data.rooms?.values || [], type: 'bar' }], tooltip: { trigger: 'axis' } })
     charts.push(c)
   }
   if (viewChart.value) {
-    const c = init(viewChart.value)
+    const c = echarts.init(viewChart.value)
     c.setOption({ xAxis: { type: 'category', data: data.views?.dates || [] }, yAxis: { type: 'value' }, series: [{ data: data.views?.values || [], type: 'line', smooth: true, areaStyle: {} }], tooltip: { trigger: 'axis' } })
     charts.push(c)
   }

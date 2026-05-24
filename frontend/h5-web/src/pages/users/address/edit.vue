@@ -56,7 +56,7 @@
           <text class="switch-label">设为默认地址</text>
           <switch 
             :checked="form.isDefault" 
-            @change="form.isDefault = $event.detail.value" 
+            @change="handleDefaultChange" 
             color="#FF6B35"
           />
         </view>
@@ -355,6 +355,10 @@ const saveAddress = async () => {
   } finally {
     saving.value = false
   }
+}
+
+const handleDefaultChange = (event: any) => {
+  form.value.isDefault = !!event?.detail?.value
 }
 
 // Confirm delete

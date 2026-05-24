@@ -551,7 +551,7 @@ async function handleEnd(combination: Combination) {
       {
         confirmButtonText: '确定',
         cancelButtonText: '取消',
-        type: 'danger'
+        type: 'warning'
       }
     )
 
@@ -574,7 +574,7 @@ async function handleDelete(combination: Combination) {
       {
         confirmButtonText: '确定',
         cancelButtonText: '取消',
-        type: 'danger'
+        type: 'warning'
       }
     )
 

@@ -42,7 +42,7 @@
         :component="selectedComponent"
         v-model:page-config="pageConfig"
         v-model:footer-config="footerConfig"
-        @update:component="handleUpdateComponent"
+        @update:component="handleUpdateComponentFromApi"
       />
     </div>
 
@@ -155,8 +155,9 @@ import PropertyPanel from '@/components/diy/PropertyPanel.vue'
 import TemplatePicker from '@/components/diy/TemplatePicker.vue'
 import { defaultFooterConfig } from '@/components/diy/components/defaults'
 import { getDiyPage, updateDiyPage, publishDiyPage, createDiyPage } from '@/api/diy'
-import type { PageConfig } from '@/api/diy'
+import type { PageConfig, DiyComponent as ApiDiyComponent } from '@/api/diy'
 import type { FooterConfig, DIYComponent } from '@/components/diy/components/types'
+import QRCode from 'qrcode'
 
 import { createEditorSnapshot, restoreEditorSnapshot, type EditorStateSnapshot } from './editorHistory'
 
@@ -204,6 +205,10 @@ const createDefaultPageConfig = (): PageConfig => ({
 
 const createDefaultFooterConfig = (): FooterConfig => JSON.parse(JSON.stringify(defaultFooterConfig)) as FooterConfig
 
+function normalizeEditorComponents(items: ApiDiyComponent[] | DIYComponent[]): DIYComponent[] {
+  return (items || []) as unknown as DIYComponent[]
+}
+
 const pageConfig = ref<PageConfig>(createDefaultPageConfig())
 const footerConfig = ref<FooterConfig>(createDefaultFooterConfig())
 const isPublished = ref(false)
@@ -215,10 +220,6 @@ const previewTab = ref('qrcode')
 const previewUrl = ref('')
 const generatingQR = ref(false)
 const qrcodeCanvas = ref<HTMLCanvasElement | null>(null)
-
-async function getQRCode() {
-  return import('qrcode')
-}
 
 const selectedComponent = computed(() => {
   if (selectedIndex.value >= 0 && selectedIndex.value < components.value.length) {
@@ -252,6 +253,10 @@ function handleUpdateComponent(updatedComponent: DIYComponent) {
   }
 }
 
+function handleUpdateComponentFromApi(updatedComponent: ApiDiyComponent) {
+  handleUpdateComponent(updatedComponent as unknown as DIYComponent)
+}
+
 function goBack() {
   // 检查是否有未保存的更改
   ElMessageBox.confirm('确定要离开吗？未保存的更改将会丢失。', '提示', {
@@ -269,13 +274,12 @@ async function loadPage() {
   if (pageId.value && pageId.value !== '0') {
     try {
       const res = await getDiyPage(pageId.value)
-      // Handle both direct response and wrapped response
-      const pageData = res.data || res
+      const pageData = res
       pageName.value = pageData.name
       isPublished.value = pageData.is_published || false
       if (pageData.config) {
         pageConfig.value = pageData.config.page || pageConfig.value
-        components.value = pageData.config.components || []
+        components.value = normalizeEditorComponents(pageData.config.components || [])
         // 加载底部导航配置
         if (pageData.config.footer) {
           footerConfig.value = { ...footerConfig.value, ...pageData.config.footer }
@@ -310,7 +314,7 @@ async function handleSave(): Promise<boolean> {
   try {
     if (pageId.value && pageId.value !== '0') {
       const res = await updateDiyPage(pageId.value, data)
-      const pageData = res.data || res
+      const pageData = res
       // Save should NOT change is_published status - it stays as is
       // Only update if the response explicitly contains is_published
       if (pageData && typeof pageData.is_published === 'boolean') {
@@ -320,8 +324,7 @@ async function handleSave(): Promise<boolean> {
       return true
     } else {
       const res = await createDiyPage({ ...data, type: 'custom', is_published: false })
-      // Handle both direct response and wrapped response
-      const pageData = res.data || res
+      const pageData = res
       router.replace(`/diy/editor/${pageData.id}`)
       ElMessage.success('创建成功')
       return true
@@ -386,7 +389,6 @@ async function generateQRCode() {
   try {
     previewUrl.value = generatePreviewUrlValue()
     
-    const QRCode = await getQRCode()
     await QRCode.toCanvas(qrcodeCanvas.value, previewUrl.value, {
       width: 200,
       margin: 2,
@@ -526,7 +528,7 @@ async function handleReset() {
 }
 
 // 应用模版
-async function handleApplyTemplate(data: { pageConfig: PageConfig; components: DIYComponent[] }) {
+async function handleApplyTemplate(data: { pageConfig: PageConfig; components: ApiDiyComponent[] }) {
   if (components.value.length > 0) {
     try {
       await ElMessageBox.confirm(
@@ -539,7 +541,7 @@ async function handleApplyTemplate(data: { pageConfig: PageConfig; components: D
     }
   }
   applyEditorState({
-    components: data.components,
+    components: normalizeEditorComponents(data.components),
     pageConfig: data.pageConfig,
     footerConfig: createDefaultFooterConfig()
   })

@@ -14,6 +14,15 @@ export interface UserInfo {
 }
 
 export const useUserStore = defineStore('user', () => {
+  const getWechatAuthBaseUrl = () => {
+    // #ifdef H5
+    return (import.meta as any).env?.VITE_STATIC_URL || ''
+    // #endif
+    // #ifndef H5
+    return 'https://zsh5.hezechenxiu.cn'
+    // #endif
+  }
+
   // 状态
   const token = ref<string>(uni.getStorageSync('token') || '')
   const userInfo = ref<UserInfo | null>(uni.getStorageSync('userInfo') || null)
@@ -69,13 +78,7 @@ export const useUserStore = defineStore('user', () => {
   // 微信登录（通用）- 直接调用auth接口
   const wxLogin = async (data: { code: string; phone_code?: string; source?: string }) => {
     // auth接口在 /api/v1/auth 下，不是 /api/v1/user 或 /api/v1/public
-    // #ifdef H5
-    const baseUrl = (import.meta as any).env?.VITE_STATIC_URL || ''
-    // #endif
-    // #ifndef H5
-    const baseUrl = (import.meta as any).env?.VITE_STATIC_URL || ''
-    // #endif
-    const url = `${baseUrl}/api/v1/auth/wx-login`
+    const url = `${getWechatAuthBaseUrl()}/api/v1/auth/wx-login`
     
     return new Promise<{ token: string; user: UserInfo }>((resolve, reject) => {
       uni.request({

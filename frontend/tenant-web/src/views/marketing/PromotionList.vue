@@ -466,7 +466,7 @@ async function handleFinish(promotion: Promotion) {
       {
         confirmButtonText: '确定',
         cancelButtonText: '取消',
-        type: 'danger'
+        type: 'warning'
       }
     )
 
@@ -489,7 +489,7 @@ async function handleDelete(promotion: Promotion) {
       {
         confirmButtonText: '确定',
         cancelButtonText: '取消',
-        type: 'danger'
+        type: 'warning'
       }
     )
 

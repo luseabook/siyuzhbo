@@ -104,7 +104,7 @@ const handlePay = async () => {
     
     if (paymentMethod.value === 'wechat' && res?.payment_params) {
       // Call WeChat payment
-      // @ts-ignore
+      // @ts-expect-error wx.requestPayment is injected by the mini-program runtime
       wx.requestPayment({
         ...res.payment_params,
         success: () => {

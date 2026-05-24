@@ -266,8 +266,6 @@ function previewFile(file: FileInfo) {
   }
 }
 
-// Re-export formatFileSize for template use
-export { formatFileSize }
 </script>
 
 <style scoped>
