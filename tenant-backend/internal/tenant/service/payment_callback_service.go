@@ -45,6 +45,7 @@ var (
 	ErrCallbackVerifyFailed     = errors.New("callback signature verification failed")
 	ErrCallbackMerchantNotFound = errors.New("merchant account not found for callback")
 	ErrCallbackInvalidMchID     = errors.New("invalid mch_id in callback")
+	ErrCallbackConfigMissing    = errors.New("callback verification config missing")
 )
 
 // NewPaymentCallbackService creates a new PaymentCallbackService
@@ -338,21 +339,20 @@ func (s *PaymentCallbackService) HandleMultiMerchantNotifyV3(ctx context.Context
 
 	var decryptedData *models.WechatPaymentV3DecryptedResource
 	var usedMerchant *tenantModels.WechatMerchantAccount
+	verifiedMerchantCount := 0
 
 	// 2. Try to verify signature and decrypt with each merchant's credentials
 	for _, m := range merchants {
-		// SECURITY: Verify signature BEFORE decryption to prevent callback forgery
-		// Note: Platform public key verification is currently disabled as the field is not in the model
-		// TODO: Add PlatformPublicKey field to WechatMerchantAccount model if signature verification is needed
-		// if m.PlatformPublicKey != "" {
-		// 	if err := s.verifyWechatV3Signature(headers, rawBody, m.PlatformPublicKey); err != nil {
-		// 		s.log.Debug("Signature verification failed for merchant", "merchant_id", m.ID, "error", err)
-		// 		continue // Try next merchant
-		// 	}
-		// 	s.log.Info("Signature verified for merchant", "merchant_id", m.ID, "mch_id", m.MchID)
-		// } else {
-		// 	s.log.Warn("No platform public key configured for merchant, skipping signature verification", "merchant_id", m.ID)
-		// }
+		// SECURITY: Verify signature BEFORE decryption.
+		if err := s.verifyWechatV3SignatureForMerchant(headers, rawBody, m); err != nil {
+			s.log.Warn("V3 callback signature verification failed for merchant",
+				"merchant_id", m.ID,
+				"mch_id", m.MchID,
+				"error", err,
+			)
+			continue
+		}
+		verifiedMerchantCount++
 
 		// Use APIKeyV3 if available, otherwise fallback to APIKey (in case user put v3 key in v2 field)
 		key := m.APIKeyV3
@@ -380,7 +380,11 @@ func (s *PaymentCallbackService) HandleMultiMerchantNotifyV3(ctx context.Context
 	}
 
 	if usedMerchant == nil || decryptedData == nil {
-		s.log.Error("Failed to decrypt V3 callback with any merchant key", "merchant_count", len(merchants))
+		if verifiedMerchantCount == 0 {
+			s.log.Error("No merchant passed V3 callback signature verification", "merchant_count", len(merchants))
+			return ErrCallbackVerifyFailed
+		}
+		s.log.Error("Failed to decrypt V3 callback with any verified merchant key", "verified_merchant_count", verifiedMerchantCount)
 		return ErrCallbackMerchantNotFound
 	}
 
@@ -553,7 +557,7 @@ func (s *PaymentCallbackService) verifyWechatV3Signature(headers map[string]stri
 	signature := headers["Wechatpay-Signature"]
 	serial := headers["Wechatpay-Serial"]
 
-	if timestamp == "" || nonce == "" || signature == "" {
+	if timestamp == "" || nonce == "" || signature == "" || serial == "" {
 		return fmt.Errorf("missing required signature headers")
 	}
 
@@ -576,20 +580,29 @@ func (s *PaymentCallbackService) verifyWechatV3Signature(headers map[string]stri
 		return fmt.Errorf("failed to decode signature: %w", err)
 	}
 
-	// Parse platform public key
+	// Parse platform certificate/public key
 	block, _ := pem.Decode([]byte(platformPublicKey))
 	if block == nil {
 		return fmt.Errorf("failed to parse PEM block")
 	}
 
-	pub, err := x509.ParseCertificate(block.Bytes)
-	if err != nil {
-		return fmt.Errorf("failed to parse certificate: %w", err)
-	}
-
-	rsaPublicKey, ok := pub.PublicKey.(*rsa.PublicKey)
-	if !ok {
-		return fmt.Errorf("not an RSA public key")
+	var rsaPublicKey *rsa.PublicKey
+	if cert, err := x509.ParseCertificate(block.Bytes); err == nil {
+		key, ok := cert.PublicKey.(*rsa.PublicKey)
+		if !ok {
+			return fmt.Errorf("certificate does not contain an RSA public key")
+		}
+		rsaPublicKey = key
+	} else {
+		pub, err := x509.ParsePKIXPublicKey(block.Bytes)
+		if err != nil {
+			return fmt.Errorf("failed to parse platform key: %w", err)
+		}
+		key, ok := pub.(*rsa.PublicKey)
+		if !ok {
+			return fmt.Errorf("not an RSA public key")
+		}
+		rsaPublicKey = key
 	}
 
 	// Verify signature using RSA-SHA256
@@ -599,6 +612,22 @@ func (s *PaymentCallbackService) verifyWechatV3Signature(headers map[string]stri
 		return fmt.Errorf("signature verification failed: %w", err)
 	}
 
-	s.log.Info("WeChat V3 signature verified successfully", "serial", serial)
+	if s.log != nil {
+		s.log.Info("WeChat V3 signature verified successfully", "serial", serial)
+	}
 	return nil
+}
+
+func (s *PaymentCallbackService) verifyWechatV3SignatureForMerchant(headers map[string]string, body string, merchant *tenantModels.WechatMerchantAccount) error {
+	if merchant == nil {
+		return ErrCallbackConfigMissing
+	}
+	if strings.TrimSpace(merchant.PlatformPublicKey) == "" {
+		return fmt.Errorf("%w: platform public key is empty", ErrCallbackConfigMissing)
+	}
+	headerSerial := headers["Wechatpay-Serial"]
+	if strings.TrimSpace(merchant.PlatformSerialNo) != "" && strings.TrimSpace(headerSerial) != strings.TrimSpace(merchant.PlatformSerialNo) {
+		return fmt.Errorf("serial mismatch: expected %s, got %s", merchant.PlatformSerialNo, headerSerial)
+	}
+	return s.verifyWechatV3Signature(headers, body, merchant.PlatformPublicKey)
 }

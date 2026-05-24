@@ -65,6 +65,12 @@ func (r *MerchantAccountRepository) encryptSensitiveFields(account *models.Wecha
 			return fmt.Errorf("failed to encrypt certificate: %w", err)
 		}
 	}
+	if account.PlatformPublicKey != "" {
+		account.PlatformPublicKey, err = r.encryptor.Encrypt(account.PlatformPublicKey)
+		if err != nil {
+			return fmt.Errorf("failed to encrypt platform_public_key: %w", err)
+		}
+	}
 	return nil
 }
 
@@ -95,6 +101,12 @@ func (r *MerchantAccountRepository) decryptSensitiveFields(account *models.Wecha
 			return fmt.Errorf("failed to decrypt certificate: %w", err)
 		}
 	}
+	if account.PlatformPublicKey != "" {
+		account.PlatformPublicKey, err = r.encryptor.Decrypt(account.PlatformPublicKey)
+		if err != nil {
+			return fmt.Errorf("failed to decrypt platform_public_key: %w", err)
+		}
+	}
 	return nil
 }
 
@@ -118,17 +130,18 @@ func (r *MerchantAccountRepository) Create(ctx context.Context, tenantID string,
 	query := fmt.Sprintf(`
 		INSERT INTO %s.wechat_merchant_accounts (
 			id, name, app_id, mch_id, api_key, api_key_v3, serial_no,
-			private_key, certificate, notify_url, weight, enabled, is_deleted,
-			created_at, updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+			private_key, certificate, platform_public_key, platform_serial_no,
+			notify_url, weight, enabled, is_deleted, created_at, updated_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
 	`, schemaName)
 
 	_, err := r.db.Pool().Exec(ctx, query,
 		encryptedAccount.ID, encryptedAccount.Name, encryptedAccount.AppID, encryptedAccount.MchID,
 		encryptedAccount.APIKey, encryptedAccount.APIKeyV3, encryptedAccount.SerialNo,
-		encryptedAccount.PrivateKey, encryptedAccount.Certificate, encryptedAccount.NotifyURL,
-		encryptedAccount.Weight, encryptedAccount.Enabled, encryptedAccount.IsDeleted,
-		encryptedAccount.CreatedAt, encryptedAccount.UpdatedAt,
+		encryptedAccount.PrivateKey, encryptedAccount.Certificate,
+		encryptedAccount.PlatformPublicKey, encryptedAccount.PlatformSerialNo,
+		encryptedAccount.NotifyURL, encryptedAccount.Weight, encryptedAccount.Enabled,
+		encryptedAccount.IsDeleted, encryptedAccount.CreatedAt, encryptedAccount.UpdatedAt,
 	)
 	return err
 }
@@ -151,16 +164,17 @@ func (r *MerchantAccountRepository) Update(ctx context.Context, tenantID string,
 	query := fmt.Sprintf(`
 		UPDATE %s.wechat_merchant_accounts SET
 			name = $1, app_id = $2, mch_id = $3, api_key = $4, api_key_v3 = $5, serial_no = $6,
-			private_key = $7, certificate = $8, notify_url = $9, weight = $10,
-			enabled = $11, updated_at = $12
-		WHERE id = $13 AND is_deleted = false
+			private_key = $7, certificate = $8, platform_public_key = $9, platform_serial_no = $10,
+			notify_url = $11, weight = $12, enabled = $13, updated_at = $14
+		WHERE id = $15 AND is_deleted = false
 	`, schemaName)
 
 	result, err := r.db.Pool().Exec(ctx, query,
 		encryptedAccount.Name, encryptedAccount.AppID, encryptedAccount.MchID, encryptedAccount.APIKey,
 		encryptedAccount.APIKeyV3, encryptedAccount.SerialNo, encryptedAccount.PrivateKey,
-		encryptedAccount.Certificate, encryptedAccount.NotifyURL, encryptedAccount.Weight,
-		encryptedAccount.Enabled, encryptedAccount.UpdatedAt, encryptedAccount.ID,
+		encryptedAccount.Certificate, encryptedAccount.PlatformPublicKey, encryptedAccount.PlatformSerialNo,
+		encryptedAccount.NotifyURL, encryptedAccount.Weight, encryptedAccount.Enabled,
+		encryptedAccount.UpdatedAt, encryptedAccount.ID,
 	)
 	if err != nil {
 		return err
@@ -197,7 +211,8 @@ func (r *MerchantAccountRepository) GetByID(ctx context.Context, tenantID, id st
 	schemaName := r.getSchemaName(tenantID)
 	query := fmt.Sprintf(`
 		SELECT id, name, app_id, mch_id, api_key, COALESCE(api_key_v3, ''), COALESCE(serial_no, ''),
-			COALESCE(private_key, ''), COALESCE(certificate, ''), COALESCE(notify_url, ''),
+			COALESCE(private_key, ''), COALESCE(certificate, ''), COALESCE(platform_public_key, ''),
+			COALESCE(platform_serial_no, ''), COALESCE(notify_url, ''),
 			weight, enabled, is_deleted, created_at, updated_at, deleted_at
 		FROM %s.wechat_merchant_accounts
 		WHERE id = $1 AND is_deleted = false
@@ -207,7 +222,8 @@ func (r *MerchantAccountRepository) GetByID(ctx context.Context, tenantID, id st
 	err := r.db.Pool().QueryRow(ctx, query, id).Scan(
 		&account.ID, &account.Name, &account.AppID, &account.MchID,
 		&account.APIKey, &account.APIKeyV3, &account.SerialNo,
-		&account.PrivateKey, &account.Certificate, &account.NotifyURL,
+		&account.PrivateKey, &account.Certificate, &account.PlatformPublicKey,
+		&account.PlatformSerialNo, &account.NotifyURL,
 		&account.Weight, &account.Enabled, &account.IsDeleted,
 		&account.CreatedAt, &account.UpdatedAt, &account.DeletedAt,
 	)
@@ -228,7 +244,8 @@ func (r *MerchantAccountRepository) GetByMchID(ctx context.Context, tenantID, mc
 	schemaName := r.getSchemaName(tenantID)
 	query := fmt.Sprintf(`
 		SELECT id, name, app_id, mch_id, api_key, COALESCE(api_key_v3, ''), COALESCE(serial_no, ''),
-			COALESCE(private_key, ''), COALESCE(certificate, ''), COALESCE(notify_url, ''),
+			COALESCE(private_key, ''), COALESCE(certificate, ''), COALESCE(platform_public_key, ''),
+			COALESCE(platform_serial_no, ''), COALESCE(notify_url, ''),
 			weight, enabled, is_deleted, created_at, updated_at, deleted_at
 		FROM %s.wechat_merchant_accounts
 		WHERE mch_id = $1 AND is_deleted = false
@@ -238,7 +255,8 @@ func (r *MerchantAccountRepository) GetByMchID(ctx context.Context, tenantID, mc
 	err := r.db.Pool().QueryRow(ctx, query, mchID).Scan(
 		&account.ID, &account.Name, &account.AppID, &account.MchID,
 		&account.APIKey, &account.APIKeyV3, &account.SerialNo,
-		&account.PrivateKey, &account.Certificate, &account.NotifyURL,
+		&account.PrivateKey, &account.Certificate, &account.PlatformPublicKey,
+		&account.PlatformSerialNo, &account.NotifyURL,
 		&account.Weight, &account.Enabled, &account.IsDeleted,
 		&account.CreatedAt, &account.UpdatedAt, &account.DeletedAt,
 	)
@@ -259,7 +277,8 @@ func (r *MerchantAccountRepository) List(ctx context.Context, tenantID string) (
 	schemaName := r.getSchemaName(tenantID)
 	query := fmt.Sprintf(`
 		SELECT id, name, app_id, mch_id, api_key, COALESCE(api_key_v3, ''), COALESCE(serial_no, ''),
-			COALESCE(private_key, ''), COALESCE(certificate, ''), COALESCE(notify_url, ''),
+			COALESCE(private_key, ''), COALESCE(certificate, ''), COALESCE(platform_public_key, ''),
+			COALESCE(platform_serial_no, ''), COALESCE(notify_url, ''),
 			weight, enabled, is_deleted, created_at, updated_at, deleted_at
 		FROM %s.wechat_merchant_accounts
 		WHERE is_deleted = false
@@ -278,7 +297,8 @@ func (r *MerchantAccountRepository) List(ctx context.Context, tenantID string) (
 		err := rows.Scan(
 			&account.ID, &account.Name, &account.AppID, &account.MchID,
 			&account.APIKey, &account.APIKeyV3, &account.SerialNo,
-			&account.PrivateKey, &account.Certificate, &account.NotifyURL,
+			&account.PrivateKey, &account.Certificate, &account.PlatformPublicKey,
+			&account.PlatformSerialNo, &account.NotifyURL,
 			&account.Weight, &account.Enabled, &account.IsDeleted,
 			&account.CreatedAt, &account.UpdatedAt, &account.DeletedAt,
 		)
@@ -302,7 +322,8 @@ func (r *MerchantAccountRepository) ListEnabled(ctx context.Context, tenantID st
 	schemaName := r.getSchemaName(tenantID)
 	query := fmt.Sprintf(`
 		SELECT id, name, app_id, mch_id, api_key, COALESCE(api_key_v3, ''), COALESCE(serial_no, ''),
-			COALESCE(private_key, ''), COALESCE(certificate, ''), COALESCE(notify_url, ''),
+			COALESCE(private_key, ''), COALESCE(certificate, ''), COALESCE(platform_public_key, ''),
+			COALESCE(platform_serial_no, ''), COALESCE(notify_url, ''),
 			weight, enabled, is_deleted, created_at, updated_at, deleted_at
 		FROM %s.wechat_merchant_accounts
 		WHERE is_deleted = false AND enabled = true
@@ -321,7 +342,8 @@ func (r *MerchantAccountRepository) ListEnabled(ctx context.Context, tenantID st
 		err := rows.Scan(
 			&account.ID, &account.Name, &account.AppID, &account.MchID,
 			&account.APIKey, &account.APIKeyV3, &account.SerialNo,
-			&account.PrivateKey, &account.Certificate, &account.NotifyURL,
+			&account.PrivateKey, &account.Certificate, &account.PlatformPublicKey,
+			&account.PlatformSerialNo, &account.NotifyURL,
 			&account.Weight, &account.Enabled, &account.IsDeleted,
 			&account.CreatedAt, &account.UpdatedAt, &account.DeletedAt,
 		)

@@ -321,11 +321,10 @@ func (s *LiveScreenService) ListScreenProducts(ctx context.Context, tenantID, ro
 // Requirements 20.2: Add product from product library
 func (s *LiveScreenService) AddScreenProduct(ctx context.Context, tenantID, roomID string, req *models.AddRoomProductRequest) (*models.RoomProduct, error) {
 	rp := &models.RoomProduct{
-		RoomID:      roomID,
-		ProductID:   req.ProductID,
-		ProductType: models.RoomProductTypeInternal,
-		Sort:        req.Sort,
-		IsOnline:    true,
+		RoomID:    roomID,
+		ProductID: req.ProductID,
+		Sort:      req.Sort,
+		IsOnline:  true,
 	}
 	err := s.roomProductRepo.Create(ctx, tenantID, rp)
 	if err != nil {
@@ -337,7 +336,7 @@ func (s *LiveScreenService) AddScreenProduct(ctx context.Context, tenantID, room
 // RemoveScreenProduct removes a product from live room via screen
 // Requirements 20.3: Remove product from live room
 func (s *LiveScreenService) RemoveScreenProduct(ctx context.Context, tenantID, roomID, productID string) error {
-	return s.roomProductRepo.DeleteByRoomAndIdentifier(ctx, tenantID, roomID, productID)
+	return s.roomProductRepo.DeleteByRoomAndProduct(ctx, tenantID, roomID, productID)
 }
 
 // UpdateScreenProductSort updates product sort order via drag and drop
@@ -371,7 +370,7 @@ func (s *LiveScreenService) GetScreenProductDetail(ctx context.Context, tenantID
 // Returns the product info for WebSocket broadcasting
 func (s *LiveScreenService) SetScreenProductExplaining(ctx context.Context, tenantID, roomID, productID string) (*models.RoomProduct, error) {
 	// Get the room product first
-	rp, err := s.roomProductRepo.GetByRoomAndIdentifier(ctx, tenantID, roomID, productID)
+	rp, err := s.roomProductRepo.GetByRoomAndProduct(ctx, tenantID, roomID, productID)
 	if err != nil {
 		return nil, err
 	}
