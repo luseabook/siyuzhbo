@@ -1,5 +1,4 @@
-version: '3.8'
-
+# Development compose file. Use docker-compose.prod.yml for production deployment.
 services:
   postgres:
     image: postgres:15
@@ -55,7 +54,7 @@ services:
       dockerfile: Dockerfile
     container_name: live-commerce-admin
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     environment:
       - DATABASE_HOST=postgres
       - DATABASE_PORT=5432
@@ -82,7 +81,7 @@ services:
       dockerfile: Dockerfile
     container_name: live-commerce-tenant
     ports:
-      - "8081:8081"
+      - "127.0.0.1:8081:8081"
     environment:
       - DATABASE_HOST=postgres
       - DATABASE_PORT=5432
