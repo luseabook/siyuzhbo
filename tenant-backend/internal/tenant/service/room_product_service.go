@@ -2,7 +2,9 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"strings"
 
 	"live-commerce-tenant/api/models"
 	"live-commerce-tenant/internal/tenant/repository"
@@ -21,6 +23,8 @@ type RoomProductService struct {
 	productRepo  *repository.ProductRepository
 	log          *logger.Logger
 }
+
+var ErrRoomProductCartUnsupported = errors.New("external product does not support cart operations")
 
 // NewRoomProductService creates a new RoomProductService
 func NewRoomProductService(db *database.PostgresPool, log *logger.Logger) *RoomProductService {
@@ -42,29 +46,42 @@ func (s *RoomProductService) AddProduct(ctx context.Context, tenantID, roomID st
 		return nil, fmt.Errorf("room not found: %w", err)
 	}
 
-	// Verify product exists and is online
-	product, err := s.productRepo.GetByID(ctx, tenantID, req.ProductID)
-	if err != nil {
-		return nil, fmt.Errorf("product not found: %w", err)
-	}
-	if product.Status != models.ProductStatusOnline {
-		return nil, fmt.Errorf("product is not online")
+	if req.ProductType == "" {
+		req.ProductType = models.RoomProductTypeInternal
 	}
 
 	rp := &models.RoomProduct{
-		RoomID:       roomID,
-		ProductID:    req.ProductID,
-		Sort:         req.Sort,
-		IsOnline:     true,
-		IsExplaining: false,
-		SalesCount:   0,
+		RoomID:        roomID,
+		ProductType:   req.ProductType,
+		ProductID:     strings.TrimSpace(req.ProductID),
+		ExternalURL:   strings.TrimSpace(req.ExternalURL),
+		ExternalTitle: strings.TrimSpace(req.ExternalTitle),
+		ExternalImage: strings.TrimSpace(req.ExternalImage),
+		ExternalPrice: strings.TrimSpace(req.ExternalPrice),
+		Sort:          req.Sort,
+		IsOnline:      true,
+		IsExplaining:  false,
+		SalesCount:    0,
+	}
+
+	if req.ProductType == models.RoomProductTypeInternal {
+		// Verify product exists and is online
+		product, err := s.productRepo.GetByID(ctx, tenantID, req.ProductID)
+		if err != nil {
+			return nil, fmt.Errorf("product not found: %w", err)
+		}
+		if product.Status != models.ProductStatusOnline {
+			return nil, fmt.Errorf("product is not online")
+		}
+	} else if req.ProductType != models.RoomProductTypeExternal {
+		return nil, fmt.Errorf("unsupported room product type")
 	}
 
 	if err := s.repo.Create(ctx, tenantID, rp); err != nil {
 		return nil, err
 	}
 
-	s.log.Info("Product added to room", "tenant_id", tenantID, "room_id", roomID, "product_id", req.ProductID)
+	s.log.Info("Product added to room", "tenant_id", tenantID, "room_id", roomID, "product_id", req.ProductID, "product_type", req.ProductType)
 
 	return s.repo.GetByID(ctx, tenantID, rp.ID)
 }
@@ -93,6 +110,7 @@ func (s *RoomProductService) BatchAddProducts(ctx context.Context, tenantID, roo
 		rp := &models.RoomProduct{
 			RoomID:       roomID,
 			ProductID:    productID,
+			ProductType:  models.RoomProductTypeInternal,
 			IsOnline:     true,
 			IsExplaining: false,
 			SalesCount:   0,
@@ -120,7 +138,7 @@ func (s *RoomProductService) BatchAddProducts(ctx context.Context, tenantID, roo
 // RemoveProduct removes a product from a live room
 // Requirements 14.2: Remove product from live room
 func (s *RoomProductService) RemoveProduct(ctx context.Context, tenantID, roomID, productID string) error {
-	if err := s.repo.DeleteByRoomAndProduct(ctx, tenantID, roomID, productID); err != nil {
+	if err := s.repo.DeleteByRoomAndIdentifier(ctx, tenantID, roomID, productID); err != nil {
 		return err
 	}
 
@@ -154,13 +172,13 @@ func (s *RoomProductService) UpdateSort(ctx context.Context, tenantID string, re
 // Requirements 5.2: Auto-end previous explaining product (single explaining constraint)
 func (s *RoomProductService) SetExplaining(ctx context.Context, tenantID, roomID, productID string) error {
 	// Get the room product
-	rp, err := s.repo.GetByRoomAndProduct(ctx, tenantID, roomID, productID)
+	rp, err := s.repo.GetByRoomAndIdentifier(ctx, tenantID, roomID, productID)
 	if err != nil {
 		return err
 	}
 
 	// Requirements 5.9: Check if product is in cart before allowing explaining
-	if !rp.InCart {
+	if rp.ProductType == models.RoomProductTypeInternal && !rp.InCart {
 		return fmt.Errorf("商品必须先加入购物袋才能讲解")
 	}
 
@@ -179,7 +197,7 @@ func (s *RoomProductService) SetExplaining(ctx context.Context, tenantID, roomID
 // Requirements 14.5: Cancel product recommendation
 func (s *RoomProductService) CancelExplaining(ctx context.Context, tenantID, roomID, productID string) error {
 	// Get the room product
-	rp, err := s.repo.GetByRoomAndProduct(ctx, tenantID, roomID, productID)
+	rp, err := s.repo.GetByRoomAndIdentifier(ctx, tenantID, roomID, productID)
 	if err != nil {
 		return err
 	}
@@ -198,7 +216,7 @@ func (s *RoomProductService) CancelExplaining(ctx context.Context, tenantID, roo
 // SetSoldOut marks a product as sold out (hidden from users)
 // Requirements 14.6: Set product as sold out
 func (s *RoomProductService) SetSoldOut(ctx context.Context, tenantID, roomID, productID string) error {
-	rp, err := s.repo.GetByRoomAndProduct(ctx, tenantID, roomID, productID)
+	rp, err := s.repo.GetByRoomAndIdentifier(ctx, tenantID, roomID, productID)
 	if err != nil {
 		return err
 	}
@@ -214,7 +232,7 @@ func (s *RoomProductService) SetSoldOut(ctx context.Context, tenantID, roomID, p
 // HideProduct hides a product from the live room
 // Requirements 14.7: Hide product from live room
 func (s *RoomProductService) HideProduct(ctx context.Context, tenantID, roomID, productID string) error {
-	rp, err := s.repo.GetByRoomAndProduct(ctx, tenantID, roomID, productID)
+	rp, err := s.repo.GetByRoomAndIdentifier(ctx, tenantID, roomID, productID)
 	if err != nil {
 		return err
 	}
@@ -230,7 +248,7 @@ func (s *RoomProductService) HideProduct(ctx context.Context, tenantID, roomID, 
 // ShowProduct shows a product in the live room
 // Requirements 14.8: Show product in live room
 func (s *RoomProductService) ShowProduct(ctx context.Context, tenantID, roomID, productID string) error {
-	rp, err := s.repo.GetByRoomAndProduct(ctx, tenantID, roomID, productID)
+	rp, err := s.repo.GetByRoomAndIdentifier(ctx, tenantID, roomID, productID)
 	if err != nil {
 		return err
 	}
@@ -246,7 +264,7 @@ func (s *RoomProductService) ShowProduct(ctx context.Context, tenantID, roomID, 
 // UpdateStatus updates the status of a room product
 // Requirements 14.4-14.8: Product status management
 func (s *RoomProductService) UpdateStatus(ctx context.Context, tenantID, roomID, productID string, req *models.UpdateRoomProductStatusRequest) error {
-	rp, err := s.repo.GetByRoomAndProduct(ctx, tenantID, roomID, productID)
+	rp, err := s.repo.GetByRoomAndIdentifier(ctx, tenantID, roomID, productID)
 	if err != nil {
 		return err
 	}
@@ -282,14 +300,17 @@ func (s *RoomProductService) IncrementSalesCount(ctx context.Context, tenantID, 
 
 // GetByRoomAndProduct gets a room product by room ID and product ID
 func (s *RoomProductService) GetByRoomAndProduct(ctx context.Context, tenantID, roomID, productID string) (*models.RoomProduct, error) {
-	return s.repo.GetByRoomAndProduct(ctx, tenantID, roomID, productID)
+	return s.repo.GetByRoomAndIdentifier(ctx, tenantID, roomID, productID)
 }
 
 // AddToCart adds a product to the shopping cart (visible in mini program)
 // Requirements 5.1, 5.2: Auto-start explaining when adding to cart
 func (s *RoomProductService) AddToCart(ctx context.Context, tenantID, roomID, productID string) error {
-	rp, err := s.repo.GetByRoomAndProduct(ctx, tenantID, roomID, productID)
+	rp, err := s.repo.GetByRoomAndIdentifier(ctx, tenantID, roomID, productID)
 	if err != nil {
+		return err
+	}
+	if err := ensureRoomProductCartSupported(rp); err != nil {
 		return err
 	}
 
@@ -315,8 +336,11 @@ func (s *RoomProductService) AddToCart(ctx context.Context, tenantID, roomID, pr
 // RemoveFromCart removes a product from the shopping cart
 // Requirements 5.3, 5.4: Auto-cancel explaining when removing from cart
 func (s *RoomProductService) RemoveFromCart(ctx context.Context, tenantID, roomID, productID string) error {
-	rp, err := s.repo.GetByRoomAndProduct(ctx, tenantID, roomID, productID)
+	rp, err := s.repo.GetByRoomAndIdentifier(ctx, tenantID, roomID, productID)
 	if err != nil {
+		return err
+	}
+	if err := ensureRoomProductCartSupported(rp); err != nil {
 		return err
 	}
 
@@ -337,5 +361,13 @@ func (s *RoomProductService) RemoveFromCart(ctx context.Context, tenantID, roomI
 	}
 
 	s.log.Info("Product removed from cart with auto-cancel explaining", "tenant_id", tenantID, "room_id", roomID, "product_id", productID)
+	return nil
+}
+
+func ensureRoomProductCartSupported(rp *models.RoomProduct) error {
+	if rp != nil && rp.ProductType == models.RoomProductTypeExternal {
+		return ErrRoomProductCartUnsupported
+	}
+
 	return nil
 }

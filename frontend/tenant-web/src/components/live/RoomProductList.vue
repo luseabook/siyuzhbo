@@ -86,17 +86,17 @@
                 >
                   关闭
                 </el-button>
-                <el-button 
-                  v-if="!product.in_cart" 
-                  type="success" 
+                <el-button
+                  v-if="!product.in_cart"
+                  type="success"
                   @click="handleAddToCart(product)"
                   :loading="actionLoading === `cart-${product.id}`"
                 >
                   上架
                 </el-button>
-                <el-button 
-                  v-else 
-                  type="info" 
+                <el-button
+                  v-else
+                  type="info"
                   @click="handleRemoveFromCart(product)"
                   :loading="actionLoading === `cart-${product.id}`"
                 >

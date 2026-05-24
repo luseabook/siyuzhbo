@@ -296,13 +296,13 @@ const onLoadedMetadata = (e: any) => {
   }
 }
 
-const onVideoEnded = () => { 
-  uni.showToast({ title: '播放结束', icon: 'none' }) 
+const onVideoEnded = () => {
+  uni.showToast({ title: '播放结束', icon: 'none' })
 }
 
-const goProductDetail = (product: RoomProduct) => { 
+const goProductDetail = (product: RoomProduct) => {
   showAllProducts.value = false
-  uni.navigateTo({ url: `/pages/goods/detail?id=${product.product_id}` }) 
+  uni.navigateTo({ url: `/pages/goods/detail?id=${product.product_id}` })
 }
 
 const goRelatedPlayback = (item: RelatedPlayback) => {

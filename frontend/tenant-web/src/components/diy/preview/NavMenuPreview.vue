@@ -20,8 +20,8 @@
             <Grid />
           </el-icon>
         </div>
-        <span 
-          v-if="props.showText" 
+        <span
+          v-if="props.showText"
           class="menu-text"
           :style="textStyle"
         >

@@ -354,30 +354,30 @@ async function retryRequest<T>(options: RequestOptions): Promise<T> {
 // ============ 便捷方法 ============
 
 // User API (requires authentication)
-export const get = <T = any>(url: string, data?: unknown) => 
+export const get = <T = any>(url: string, data?: unknown) =>
   request<T>({ url, method: 'GET', data })
 
-export const post = <T = any>(url: string, data?: unknown) => 
+export const post = <T = any>(url: string, data?: unknown) =>
   request<T>({ url, method: 'POST', data })
 
-export const put = <T = any>(url: string, data?: unknown) => 
+export const put = <T = any>(url: string, data?: unknown) =>
   request<T>({ url, method: 'PUT', data })
 
-export const del = <T = any>(url: string, data?: unknown) => 
+export const del = <T = any>(url: string, data?: unknown) =>
   request<T>({ url, method: 'DELETE', data })
 
 // Public API (no authentication required)
-export const publicGet = <T = any>(url: string, data?: unknown) => 
+export const publicGet = <T = any>(url: string, data?: unknown) =>
   request<T>({ url, method: 'GET', data, isPublic: true })
 
-export const publicPost = <T = any>(url: string, data?: unknown) => 
+export const publicPost = <T = any>(url: string, data?: unknown) =>
   request<T>({ url, method: 'POST', data, isPublic: true })
 
 // Silent request (no error display)
-export const silentGet = <T = any>(url: string, data?: unknown) => 
+export const silentGet = <T = any>(url: string, data?: unknown) =>
   request<T>({ url, method: 'GET', data, silent: true })
 
-export const silentPost = <T = any>(url: string, data?: unknown) => 
+export const silentPost = <T = any>(url: string, data?: unknown) =>
   request<T>({ url, method: 'POST', data, silent: true })
 
 export default { 

@@ -7,9 +7,9 @@
       </view>
       <view class="header-right">
         <view class="promotion-tags">
-          <view 
-            v-for="p in displayPromotions" 
-            :key="p.id" 
+          <view
+            v-for="p in displayPromotions"
+            :key="p.id"
             class="tag-item"
             :style="{ backgroundColor: getTypeColor(p.type) }"
           >

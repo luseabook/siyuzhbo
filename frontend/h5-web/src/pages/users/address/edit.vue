@@ -54,9 +54,9 @@
       <view class="switch-section">
         <view class="switch-item">
           <text class="switch-label">设为默认地址</text>
-          <switch 
-            :checked="form.isDefault" 
-            @change="handleDefaultChange" 
+          <switch
+            :checked="form.isDefault"
+            @change="handleDefaultChange"
             color="#FF6B35"
           />
         </view>

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -38,6 +39,9 @@ func (r *RoomProductRepository) Create(ctx context.Context, tenantID string, rp 
 		rp.ID = uuid.New().String()
 	}
 	rp.CreatedAt = time.Now()
+	if rp.ProductType == "" {
+		rp.ProductType = models.RoomProductTypeInternal
+	}
 	if rp.Sort == 0 {
 		// Get max sort value and add 1
 		maxSort, _ := r.getMaxSort(ctx, tenantID, rp.RoomID)
@@ -46,23 +50,29 @@ func (r *RoomProductRepository) Create(ctx context.Context, tenantID string, rp 
 
 	schema := database.GetSchemaName(tenantID)
 
-	// Check if product already exists in room
-	checkQuery := fmt.Sprintf(`SELECT COUNT(*) FROM %s.room_products WHERE room_id = $1 AND product_id = $2`, schema)
-	var count int
-	if err := r.db.Pool().QueryRow(ctx, checkQuery, rp.RoomID, rp.ProductID).Scan(&count); err != nil {
-		return fmt.Errorf("failed to check existing room product: %w", err)
-	}
-	if count > 0 {
-		return ErrRoomProductAlreadyExists
+	if rp.ProductType == models.RoomProductTypeInternal {
+		// Check if product already exists in room
+		checkQuery := fmt.Sprintf(`SELECT COUNT(*) FROM %s.room_products WHERE room_id = $1 AND product_id = $2`, schema)
+		var count int
+		if err := r.db.Pool().QueryRow(ctx, checkQuery, rp.RoomID, rp.ProductID).Scan(&count); err != nil {
+			return fmt.Errorf("failed to check existing room product: %w", err)
+		}
+		if count > 0 {
+			return ErrRoomProductAlreadyExists
+		}
 	}
 
 	query := fmt.Sprintf(`
-		INSERT INTO %s.room_products (id, room_id, product_id, sort, is_online, is_explaining, sales_count, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		INSERT INTO %s.room_products (
+			id, room_id, product_id, product_type, external_url, external_title, external_image, external_price,
+			sort, is_online, is_explaining, sales_count, created_at
+		)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 	`, schema)
 
 	_, err := r.db.Pool().Exec(ctx, query,
-		rp.ID, rp.RoomID, rp.ProductID, rp.Sort, rp.IsOnline, rp.IsExplaining, rp.SalesCount, rp.CreatedAt,
+		rp.ID, rp.RoomID, nullableString(rp.ProductID), rp.ProductType, nullableString(rp.ExternalURL), nullableString(rp.ExternalTitle),
+		nullableString(rp.ExternalImage), nullableString(rp.ExternalPrice), rp.Sort, rp.IsOnline, rp.IsExplaining, rp.SalesCount, rp.CreatedAt,
 	)
 	if err != nil {
 		return fmt.Errorf("failed to create room product: %w", err)
@@ -83,20 +93,24 @@ func (r *RoomProductRepository) getMaxSort(ctx context.Context, tenantID, roomID
 func (r *RoomProductRepository) GetByID(ctx context.Context, tenantID, id string) (*models.RoomProduct, error) {
 	schema := database.GetSchemaName(tenantID)
 	query := fmt.Sprintf(`
-		SELECT rp.id, rp.room_id, rp.product_id, rp.sort, rp.is_online, rp.is_explaining, rp.sales_count, rp.created_at,
-			   p.name, p.main_image, p.price
+		SELECT rp.id, rp.room_id, rp.product_id, rp.product_type, rp.external_url, rp.external_title, rp.external_image, rp.external_price,
+		       rp.sort, rp.is_online, rp.is_explaining, COALESCE(rp.in_cart, false), rp.sales_count, COALESCE(rp.is_sold_out, false), rp.created_at,
+			   p.name, p.main_image, p.price, COALESCE(p.stock, 0)
 		FROM %s.room_products rp
 		LEFT JOIN %s.products p ON rp.product_id = p.id
 		WHERE rp.id = $1
 	`, schema, schema)
 
 	rp := &models.RoomProduct{}
+	var productID, productType, externalURL, externalTitle, externalImage, externalPrice sql.NullString
 	var productName, productImage sql.NullString
 	var productPrice sql.NullFloat64
+	var stock int
 
 	err := r.db.Pool().QueryRow(ctx, query, id).Scan(
-		&rp.ID, &rp.RoomID, &rp.ProductID, &rp.Sort, &rp.IsOnline, &rp.IsExplaining, &rp.SalesCount, &rp.CreatedAt,
-		&productName, &productImage, &productPrice,
+		&rp.ID, &rp.RoomID, &productID, &productType, &externalURL, &externalTitle, &externalImage, &externalPrice,
+		&rp.Sort, &rp.IsOnline, &rp.IsExplaining, &rp.InCart, &rp.SalesCount, &rp.IsSoldOut, &rp.CreatedAt,
+		&productName, &productImage, &productPrice, &stock,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -105,15 +119,7 @@ func (r *RoomProductRepository) GetByID(ctx context.Context, tenantID, id string
 		return nil, fmt.Errorf("failed to get room product: %w", err)
 	}
 
-	if productName.Valid {
-		rp.ProductName = productName.String
-	}
-	if productImage.Valid {
-		rp.ProductImage = productImage.String
-	}
-	if productPrice.Valid {
-		rp.ProductPrice = productPrice.Float64
-	}
+	applyRoomProductRow(rp, productID, productType, externalURL, externalTitle, externalImage, externalPrice, productName, productImage, productPrice, stock)
 
 	return rp, nil
 }
@@ -122,21 +128,24 @@ func (r *RoomProductRepository) GetByID(ctx context.Context, tenantID, id string
 func (r *RoomProductRepository) GetByRoomAndProduct(ctx context.Context, tenantID, roomID, productID string) (*models.RoomProduct, error) {
 	schema := database.GetSchemaName(tenantID)
 	query := fmt.Sprintf(`
-		SELECT rp.id, rp.room_id, rp.product_id, rp.sort, rp.is_online, rp.is_explaining, COALESCE(rp.in_cart, false), rp.sales_count, rp.created_at,
-			   p.name, p.main_image, p.price, p.original_price, COALESCE(p.stock, 0)
+		SELECT rp.id, rp.room_id, rp.product_id, rp.product_type, rp.external_url, rp.external_title, rp.external_image, rp.external_price,
+		       rp.sort, rp.is_online, rp.is_explaining, COALESCE(rp.in_cart, false), rp.sales_count, COALESCE(rp.is_sold_out, false), rp.created_at,
+			   p.name, p.main_image, p.price, COALESCE(p.stock, 0)
 		FROM %s.room_products rp
 		LEFT JOIN %s.products p ON rp.product_id = p.id
 		WHERE rp.room_id = $1 AND rp.product_id = $2
 	`, schema, schema)
 
 	rp := &models.RoomProduct{}
+	var storedProductID, productType, externalURL, externalTitle, externalImage, externalPrice sql.NullString
 	var productName, productImage sql.NullString
-	var productPrice, originalPrice sql.NullFloat64
+	var productPrice sql.NullFloat64
 	var stock int
 
 	err := r.db.Pool().QueryRow(ctx, query, roomID, productID).Scan(
-		&rp.ID, &rp.RoomID, &rp.ProductID, &rp.Sort, &rp.IsOnline, &rp.IsExplaining, &rp.InCart, &rp.SalesCount, &rp.CreatedAt,
-		&productName, &productImage, &productPrice, &originalPrice, &stock,
+		&rp.ID, &rp.RoomID, &storedProductID, &productType, &externalURL, &externalTitle, &externalImage, &externalPrice,
+		&rp.Sort, &rp.IsOnline, &rp.IsExplaining, &rp.InCart, &rp.SalesCount, &rp.IsSoldOut, &rp.CreatedAt,
+		&productName, &productImage, &productPrice, &stock,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -145,21 +154,24 @@ func (r *RoomProductRepository) GetByRoomAndProduct(ctx context.Context, tenantI
 		return nil, fmt.Errorf("failed to get room product: %w", err)
 	}
 
-	if productName.Valid {
-		rp.ProductName = productName.String
-	}
-	if productImage.Valid {
-		rp.ProductImage = productImage.String
-	}
-	if productPrice.Valid {
-		rp.ProductPrice = productPrice.Float64
-		rp.Price = productPrice.Float64
-		rp.LivePrice = productPrice.Float64 // 直播价默认等于商品价格
-	}
-	rp.Stock = stock
-	rp.IsSoldOut = stock <= 0
+	applyRoomProductRow(rp, storedProductID, productType, externalURL, externalTitle, externalImage, externalPrice, productName, productImage, productPrice, stock)
 
 	return rp, nil
+}
+
+func (r *RoomProductRepository) GetByRoomAndIdentifier(ctx context.Context, tenantID, roomID, identifier string) (*models.RoomProduct, error) {
+	product, err := r.GetByID(ctx, tenantID, identifier)
+	if err == nil {
+		if product.RoomID != roomID {
+			return nil, ErrRoomProductNotFound
+		}
+		return product, nil
+	}
+	if !errors.Is(err, ErrRoomProductNotFound) {
+		return nil, err
+	}
+
+	return r.GetByRoomAndProduct(ctx, tenantID, roomID, identifier)
 }
 
 // Delete removes a product from a live room
@@ -193,6 +205,15 @@ func (r *RoomProductRepository) DeleteByRoomAndProduct(ctx context.Context, tena
 	return nil
 }
 
+func (r *RoomProductRepository) DeleteByRoomAndIdentifier(ctx context.Context, tenantID, roomID, identifier string) error {
+	rp, err := r.GetByRoomAndIdentifier(ctx, tenantID, roomID, identifier)
+	if err != nil {
+		return err
+	}
+
+	return r.Delete(ctx, tenantID, rp.ID)
+}
+
 // ListByRoom lists all products in a live room
 // Requirements 14.9: Support filtering by product name
 func (r *RoomProductRepository) ListByRoom(ctx context.Context, tenantID, roomID string, filter *models.RoomProductFilter) (*models.RoomProductListResponse, error) {
@@ -204,7 +225,7 @@ func (r *RoomProductRepository) ListByRoom(ctx context.Context, tenantID, roomID
 	argIndex := 2
 
 	if filter.ProductName != "" {
-		conditions = append(conditions, fmt.Sprintf("p.name ILIKE $%d", argIndex))
+		conditions = append(conditions, fmt.Sprintf("COALESCE(CASE WHEN rp.product_type = '%s' THEN rp.external_title ELSE p.name END, '') ILIKE $%d", models.RoomProductTypeExternal, argIndex))
 		args = append(args, "%"+filter.ProductName+"%")
 		argIndex++
 	}
@@ -214,7 +235,11 @@ func (r *RoomProductRepository) ListByRoom(ctx context.Context, tenantID, roomID
 		argIndex++
 	}
 	if filter.InCart != nil {
-		conditions = append(conditions, fmt.Sprintf("COALESCE(rp.in_cart, false) = $%d", argIndex))
+		if filter.IncludeExternalVisible && *filter.InCart {
+			conditions = append(conditions, fmt.Sprintf("(COALESCE(rp.in_cart, false) = $%d OR rp.product_type = '%s')", argIndex, models.RoomProductTypeExternal))
+		} else {
+			conditions = append(conditions, fmt.Sprintf("COALESCE(rp.in_cart, false) = $%d", argIndex))
+		}
 		args = append(args, *filter.InCart)
 		argIndex++
 	}
@@ -237,8 +262,9 @@ func (r *RoomProductRepository) ListByRoom(ctx context.Context, tenantID, roomID
 	offset := (filter.Page - 1) * filter.PerPage
 	args = append(args, filter.PerPage, offset)
 	query := fmt.Sprintf(`
-		SELECT rp.id, rp.room_id, rp.product_id, rp.sort, rp.is_online, rp.is_explaining, COALESCE(rp.in_cart, false), rp.sales_count, rp.created_at,
-			   p.name, p.main_image, p.price
+		SELECT rp.id, rp.room_id, rp.product_id, rp.product_type, rp.external_url, rp.external_title, rp.external_image, rp.external_price,
+		       rp.sort, rp.is_online, rp.is_explaining, COALESCE(rp.in_cart, false), rp.sales_count, COALESCE(rp.is_sold_out, false), rp.created_at,
+			   p.name, p.main_image, p.price, COALESCE(p.stock, 0)
 		FROM %s.room_products rp
 		LEFT JOIN %s.products p ON rp.product_id = p.id
 		%s
@@ -255,26 +281,21 @@ func (r *RoomProductRepository) ListByRoom(ctx context.Context, tenantID, roomID
 	products := []*models.RoomProduct{}
 	for rows.Next() {
 		rp := &models.RoomProduct{}
+		var storedProductID, productType, externalURL, externalTitle, externalImage, externalPrice sql.NullString
 		var productName, productImage sql.NullString
 		var productPrice sql.NullFloat64
+		var stock int
 
 		err := rows.Scan(
-			&rp.ID, &rp.RoomID, &rp.ProductID, &rp.Sort, &rp.IsOnline, &rp.IsExplaining, &rp.InCart, &rp.SalesCount, &rp.CreatedAt,
-			&productName, &productImage, &productPrice,
+			&rp.ID, &rp.RoomID, &storedProductID, &productType, &externalURL, &externalTitle, &externalImage, &externalPrice,
+			&rp.Sort, &rp.IsOnline, &rp.IsExplaining, &rp.InCart, &rp.SalesCount, &rp.IsSoldOut, &rp.CreatedAt,
+			&productName, &productImage, &productPrice, &stock,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan room product: %w", err)
 		}
 
-		if productName.Valid {
-			rp.ProductName = productName.String
-		}
-		if productImage.Valid {
-			rp.ProductImage = productImage.String
-		}
-		if productPrice.Valid {
-			rp.ProductPrice = productPrice.Float64
-		}
+		applyRoomProductRow(rp, storedProductID, productType, externalURL, externalTitle, externalImage, externalPrice, productName, productImage, productPrice, stock)
 
 		products = append(products, rp)
 	}
@@ -367,8 +388,9 @@ func (r *RoomProductRepository) IncrementSalesCount(ctx context.Context, tenantI
 func (r *RoomProductRepository) GetExplainingProduct(ctx context.Context, tenantID, roomID string) (*models.RoomProduct, error) {
 	schema := database.GetSchemaName(tenantID)
 	query := fmt.Sprintf(`
-		SELECT rp.id, rp.room_id, rp.product_id, rp.sort, rp.is_online, rp.is_explaining, rp.sales_count, rp.created_at,
-			   p.name, p.main_image, p.price
+		SELECT rp.id, rp.room_id, rp.product_id, rp.product_type, rp.external_url, rp.external_title, rp.external_image, rp.external_price,
+		       rp.sort, rp.is_online, rp.is_explaining, COALESCE(rp.in_cart, false), rp.sales_count, COALESCE(rp.is_sold_out, false), rp.created_at,
+			   p.name, p.main_image, p.price, COALESCE(p.stock, 0)
 		FROM %s.room_products rp
 		LEFT JOIN %s.products p ON rp.product_id = p.id
 		WHERE rp.room_id = $1 AND rp.is_explaining = TRUE
@@ -376,12 +398,15 @@ func (r *RoomProductRepository) GetExplainingProduct(ctx context.Context, tenant
 	`, schema, schema)
 
 	rp := &models.RoomProduct{}
+	var storedProductID, productType, externalURL, externalTitle, externalImage, externalPrice sql.NullString
 	var productName, productImage sql.NullString
 	var productPrice sql.NullFloat64
+	var stock int
 
 	err := r.db.Pool().QueryRow(ctx, query, roomID).Scan(
-		&rp.ID, &rp.RoomID, &rp.ProductID, &rp.Sort, &rp.IsOnline, &rp.IsExplaining, &rp.SalesCount, &rp.CreatedAt,
-		&productName, &productImage, &productPrice,
+		&rp.ID, &rp.RoomID, &storedProductID, &productType, &externalURL, &externalTitle, &externalImage, &externalPrice,
+		&rp.Sort, &rp.IsOnline, &rp.IsExplaining, &rp.InCart, &rp.SalesCount, &rp.IsSoldOut, &rp.CreatedAt,
+		&productName, &productImage, &productPrice, &stock,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -390,15 +415,7 @@ func (r *RoomProductRepository) GetExplainingProduct(ctx context.Context, tenant
 		return nil, fmt.Errorf("failed to get explaining product: %w", err)
 	}
 
-	if productName.Valid {
-		rp.ProductName = productName.String
-	}
-	if productImage.Valid {
-		rp.ProductImage = productImage.String
-	}
-	if productPrice.Valid {
-		rp.ProductPrice = productPrice.Float64
-	}
+	applyRoomProductRow(rp, storedProductID, productType, externalURL, externalTitle, externalImage, externalPrice, productName, productImage, productPrice, stock)
 
 	return rp, nil
 }
@@ -437,4 +454,87 @@ func (r *RoomProductRepository) UpdateInCartStatus(ctx context.Context, tenantID
 		return ErrRoomProductNotFound
 	}
 	return nil
+}
+
+func applyRoomProductRow(
+	rp *models.RoomProduct,
+	productID sql.NullString,
+	productType sql.NullString,
+	externalURL sql.NullString,
+	externalTitle sql.NullString,
+	externalImage sql.NullString,
+	externalPrice sql.NullString,
+	productName sql.NullString,
+	productImage sql.NullString,
+	productPrice sql.NullFloat64,
+	stock int,
+) {
+	rp.ProductType = models.RoomProductTypeInternal
+	if productType.Valid && productType.String != "" {
+		rp.ProductType = productType.String
+	}
+	if productID.Valid {
+		rp.ProductID = productID.String
+	}
+	if externalURL.Valid {
+		rp.ExternalURL = externalURL.String
+	}
+	if externalTitle.Valid {
+		rp.ExternalTitle = externalTitle.String
+	}
+	if externalImage.Valid {
+		rp.ExternalImage = externalImage.String
+	}
+	if externalPrice.Valid {
+		rp.ExternalPrice = externalPrice.String
+	}
+
+	if rp.ProductType == models.RoomProductTypeExternal {
+		rp.ProductName = rp.ExternalTitle
+		rp.ProductImage = rp.ExternalImage
+		if parsedPrice, ok := parseExternalPrice(rp.ExternalPrice); ok {
+			rp.ProductPrice = parsedPrice
+			rp.Price = parsedPrice
+			rp.LivePrice = parsedPrice
+		}
+		rp.Stock = stock
+		return
+	}
+
+	if productName.Valid {
+		rp.ProductName = productName.String
+	}
+	if productImage.Valid {
+		rp.ProductImage = productImage.String
+	}
+	if productPrice.Valid {
+		rp.ProductPrice = productPrice.Float64
+		rp.Price = productPrice.Float64
+		rp.LivePrice = productPrice.Float64
+	}
+	rp.Stock = stock
+	rp.IsSoldOut = stock <= 0
+}
+
+func parseExternalPrice(raw string) (float64, bool) {
+	value := strings.TrimSpace(strings.TrimPrefix(raw, "¥"))
+	if value == "" {
+		return 0, false
+	}
+
+	parsed, err := strconv.ParseFloat(value, 64)
+	if err != nil {
+		return 0, false
+	}
+
+	return parsed, true
+}
+
+func nullableString(value string) interface{} {
+	trimmed := strings.TrimSpace(value)
+	if trimmed == "" {
+		return nil
+	}
+
+	return trimmed
 }
