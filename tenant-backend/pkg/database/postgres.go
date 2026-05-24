@@ -104,7 +104,7 @@ func (p *PostgresPool) WithTenant(ctx context.Context, tenantID string) (*Tenant
 	}
 
 	// Set search_path to tenant schema with public as fallback
-	_, err = conn.Exec(ctx, fmt.Sprintf("SET search_path TO %s, public", schemaName))
+	_, err = conn.Exec(ctx, fmt.Sprintf("SET search_path TO %s, public", pgx.Identifier{schemaName}.Sanitize()))
 	if err != nil {
 		conn.Release()
 		return nil, fmt.Errorf("failed to set schema for tenant %s: %w", tenantID, err)
@@ -119,13 +119,17 @@ func (p *PostgresPool) WithTenant(ctx context.Context, tenantID string) (*Tenant
 
 // WithSchema returns a connection with schema set (legacy method, use WithTenant instead)
 func (p *PostgresPool) WithSchema(ctx context.Context, schema string) (*pgxpool.Conn, error) {
+	if err := ValidateSchemaName(schema); err != nil {
+		return nil, fmt.Errorf("invalid schema: %w", err)
+	}
+
 	conn, err := p.pool.Acquire(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to acquire connection: %w", err)
 	}
 
 	// Set search_path to tenant schema
-	_, err = conn.Exec(ctx, fmt.Sprintf("SET search_path TO %s, public", schema))
+	_, err = conn.Exec(ctx, fmt.Sprintf("SET search_path TO %s, public", pgx.Identifier{schema}.Sanitize()))
 	if err != nil {
 		conn.Release()
 		return nil, fmt.Errorf("failed to set schema: %w", err)

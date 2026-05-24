@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"regexp"
 	"strconv"
+	"strings"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
@@ -82,8 +84,13 @@ func getEnvInt(key string, defaultValue int) int {
 }
 
 func migrateSchema(db *sql.DB, schema string) {
+	if err := validateTenantSchemaName(schema); err != nil {
+		log.Printf("Skip unsafe schema name %q: %v", schema, err)
+		return
+	}
+
 	// 设置 search_path
-	_, err := db.Exec(fmt.Sprintf("SET search_path TO %s", schema))
+	_, err := db.Exec(fmt.Sprintf("SET search_path TO %s", quoteIdentifier(schema)))
 	if err != nil {
 		log.Printf("Failed to set search_path for %s: %v", schema, err)
 		return
@@ -225,7 +232,7 @@ func migrateSchema(db *sql.DB, schema string) {
 	db.Exec(`CREATE INDEX IF NOT EXISTS idx_groupon_groups_activity_id ON groupon_groups(activity_id)`)
 	db.Exec(`CREATE INDEX IF NOT EXISTS idx_groupon_groups_status ON groupon_groups(status)`)
 	db.Exec(`CREATE INDEX IF NOT EXISTS idx_groupon_members_group_id ON groupon_members(group_id)`)
-	
+
 	fmt.Println("✓ Indexes created")
 
 	// ===== P0 模块迁移 =====
@@ -373,4 +380,22 @@ func migrateSchema(db *sql.DB, schema string) {
 		fmt.Println("✓ newcomer_records table ready")
 	}
 	db.Exec(`CREATE INDEX IF NOT EXISTS idx_newcomer_records_member ON newcomer_records(member_id)`)
+}
+
+func validateTenantSchemaName(schema string) error {
+	if schema == "" {
+		return fmt.Errorf("schema name cannot be empty")
+	}
+	if len(schema) > 63 {
+		return fmt.Errorf("schema name too long")
+	}
+	matched, _ := regexp.MatchString(`^tenant_[a-zA-Z0-9_]+$`, schema)
+	if !matched {
+		return fmt.Errorf("invalid schema pattern")
+	}
+	return nil
+}
+
+func quoteIdentifier(identifier string) string {
+	return `"` + strings.ReplaceAll(identifier, `"`, `""`) + `"`
 }
