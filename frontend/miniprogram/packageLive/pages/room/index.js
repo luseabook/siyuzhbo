@@ -32,6 +32,7 @@ Page({
 
     // 播放状态 - Requirements 10.1-10.7
     playUrl: '',
+    rtsUrl: '',
     isPlaying: false,
     isMutedAudio: false,
     isFullscreen: false,
@@ -380,40 +381,33 @@ Page({
         console.error('进入直播间失败:', e)
       }
 
-      // 解析功能配置 - Requirements 16, 17
-      const features = roomInfo.features || {}
-      const marquee = roomInfo.marquee || {}
+      // 进入直播间后再次检查最新状态，避免房间已结束但页面仍停留在黑屏直播态
+      if (roomInfo.status === 'ended') {
+        this.setDataOptimized({
+          roomInfo,
+          isLiveEnded: true,
+          hasPlayback: roomInfo.enable_playback || !!roomInfo.playback_url,
+          playUrl: '',
+          rtsUrl: '',
+          loading: false,
+          videoError: null
+        })
+        return
+      }
 
-      // 判断布局模式：vertical=竖屏(抖音风格)，horizontal=横屏(传统布局)
-      const isVerticalMode = (roomInfo.display_mode || roomInfo.displayMode || 'vertical') === 'vertical'
+      if (roomInfo.status === 'pending') {
+        this.setDataOptimized({
+          roomInfo,
+          playUrl: '',
+          rtsUrl: '',
+          loading: false,
+          error: '直播尚未开始',
+          videoError: null
+        })
+        return
+      }
 
-      // 设置播放地址和数据
-      this.setDataOptimized({
-        roomInfo,
-        playUrl: playUrl,
-        rtsUrl: rtsUrl,
-        isVerticalMode: isVerticalMode,
-        isMuted: userStatus.is_muted || this.data.isMuted,
-        isPlaying: !!playUrl,
-        likeCount: roomInfo.like_count || 0,
-        productList: products,
-        loading: false,
-        // 跑马灯配置 - Requirements 17.1-17.4
-        marqueeEnabled: features.enable_marquee || !!marquee.content,
-        marqueeContent: marquee.content || '',
-        marqueeColor: marquee.color || '#ffffff',
-        marqueeSpeed: marquee.speed || 10,
-        // 观看奖励配置 - Requirements 16.1-16.5
-        watchRewardEnabled: features.enable_watch_reward || false,
-        watchRewardThreshold: features.watch_reward_threshold || 300,
-        // 签到配置
-        signInEnabled: features.enable_sign_in || false,
-        // UI 升级：公告
-        showNotice: !!(roomInfo.notice || roomInfo.announcement),
-        noticeContent: roomInfo.notice || roomInfo.announcement || '',
-        // UI 升级：在线用户头像列表
-        onlineUsers: roomInfo.online_users || []
-      })
+      this.applyRoomState(roomInfo, products, userStatus, playUrl, rtsUrl)
 
       // 如果没有播放地址，显示提示
       if (!playUrl) {
@@ -441,6 +435,62 @@ Page({
         error: e.message || '加载失败'
       })
     }
+  },
+
+  applyRoomState(roomInfo, products, userStatus, playUrl, rtsUrl) {
+    if (roomInfo.status === 'ended') {
+      this.setDataOptimized({
+        roomInfo,
+        isLiveEnded: true,
+        hasPlayback: roomInfo.enable_playback || !!roomInfo.playback_url,
+        playUrl: '',
+        rtsUrl: '',
+        loading: false,
+        videoError: null
+      })
+      return false
+    }
+
+    if (roomInfo.status === 'pending') {
+      this.setDataOptimized({
+        roomInfo,
+        playUrl: '',
+        rtsUrl: '',
+        loading: false,
+        error: '直播尚未开始',
+        videoError: null
+      })
+      return false
+    }
+
+    const features = roomInfo.features || {}
+    const marquee = roomInfo.marquee || {}
+    const isVerticalMode = (roomInfo.display_mode || roomInfo.displayMode || 'vertical') === 'vertical'
+
+    this.setDataOptimized({
+      roomInfo,
+      playUrl: playUrl,
+      rtsUrl: rtsUrl,
+      isVerticalMode: isVerticalMode,
+      isMuted: userStatus.is_muted || this.data.isMuted,
+      isPlaying: !!playUrl,
+      videoError: playUrl ? null : '暂未获取到直播画面，请稍后重试',
+      likeCount: roomInfo.like_count || 0,
+      productList: products,
+      loading: false,
+      marqueeEnabled: features.enable_marquee || !!marquee.content,
+      marqueeContent: marquee.content || '',
+      marqueeColor: marquee.color || '#ffffff',
+      marqueeSpeed: marquee.speed || 10,
+      watchRewardEnabled: features.enable_watch_reward || false,
+      watchRewardThreshold: features.watch_reward_threshold || 300,
+      signInEnabled: features.enable_sign_in || false,
+      showNotice: !!(roomInfo.notice || roomInfo.announcement),
+      noticeContent: roomInfo.notice || roomInfo.announcement || '',
+      onlineUsers: roomInfo.online_users || []
+    })
+
+    return true
   },
 
   /**
@@ -613,18 +663,81 @@ Page({
       console.log('视频重试 ' + this.retryCount + '/' + this.maxRetryCount)
 
       const roomInfo = this.data.roomInfo
+      const currentPlayUrl = this.data.playUrl
+      const currentRtsUrl = this.data.rtsUrl
       setTimeout(() => {
-        this.setData({ playUrl: '' })
-        setTimeout(() => {
-          this.setData({
-            playUrl: (roomInfo && roomInfo.play_url) || (roomInfo && roomInfo.playUrl),
-            videoError: null
-          })
+        this.setData({ playUrl: '', rtsUrl: '' })
+        setTimeout(async () => {
+          try {
+            const enterRes = await liveService.enterRoom(this.data.roomId)
+            const nextRoomInfo = (enterRes && enterRes.room) || roomInfo || {}
+            const nextPlayUrl =
+              (enterRes && (enterRes.play_url || enterRes.playUrl)) ||
+              currentPlayUrl ||
+              nextRoomInfo.play_url ||
+              nextRoomInfo.playUrl ||
+              ''
+            const nextRtsUrl =
+              (enterRes && (enterRes.rts_url || enterRes.rtsUrl)) ||
+              currentRtsUrl ||
+              ''
+
+            if (nextRoomInfo.status === 'ended') {
+              this.setData({
+                roomInfo: nextRoomInfo,
+                isLiveEnded: true,
+                hasPlayback: nextRoomInfo.enable_playback || !!nextRoomInfo.playback_url,
+                playUrl: '',
+                rtsUrl: '',
+                videoError: null,
+                loading: false
+              })
+              return
+            }
+
+            if (nextRoomInfo.status === 'pending') {
+              this.setData({
+                roomInfo: nextRoomInfo,
+                playUrl: '',
+                rtsUrl: '',
+                videoError: null,
+                error: '直播尚未开始',
+                loading: false
+              })
+              return
+            }
+
+            this.setData({
+              roomInfo: nextRoomInfo,
+              playUrl: nextPlayUrl,
+              rtsUrl: nextRtsUrl,
+              videoError: nextPlayUrl ? null : '暂未获取到直播画面，请稍后重试'
+            })
+          } catch (retryError) {
+            console.error('重新获取直播地址失败:', retryError)
+            this.setData({
+              playUrl: currentPlayUrl,
+              rtsUrl: currentRtsUrl,
+              videoError: currentPlayUrl ? null : errorMsg
+            })
+          }
         }, 100)
       }, 1000 * this.retryCount)
     } else {
       wx.showToast({ title: '播放失败，请重试', icon: 'none' })
     }
+  },
+
+  /**
+   * live-player 播放错误
+   */
+  onPlayerError(e) {
+    const detail = e && e.detail ? e.detail : {}
+    const normalizedDetail = {
+      errCode: detail.errCode || detail.code || '',
+      errMsg: detail.errMsg || detail.message || ''
+    }
+    this.onVideoError({ detail: normalizedDetail })
   },
 
   /**

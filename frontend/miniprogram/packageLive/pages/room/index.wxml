@@ -36,22 +36,29 @@
   <!-- ==================== 竖屏模式（抖音风格） ==================== -->
   <view wx:elif="{{isVerticalMode}}" class="live-container vertical">
     <!-- 全屏视频（点击触发点赞） -->
-    <video
-      id="liveVideo"
+    <live-player
+      id="livePlayer"
       class="fullscreen-video"
       src="{{playUrl}}"
+      mode="live"
       autoplay="{{true}}"
       muted="{{isMutedAudio}}"
-      show-center-play-btn="{{false}}"
-      show-play-btn="{{false}}"
-      show-fullscreen-btn="{{false}}"
-      show-progress="{{false}}"
-      controls="{{false}}"
       object-fit="cover"
-      bindplay="onVideoPlay"
-      binderror="onVideoError"
+      background-mute="{{false}}"
+      min-cache="1"
+      max-cache="3"
+      bindstatechange="onPlayerStateChange"
+      binderror="onPlayerError"
       bindtap="onLike"
     />
+    <view wx:if="{{isBuffering}}" class="buffering-indicator">
+      <van-loading size="36rpx" color="#fff" />
+      <text class="buffering-text">正在加载直播画面...</text>
+    </view>
+    <view wx:if="{{videoError}}" class="video-error">
+      <van-icon name="warning-o" size="52rpx" color="#ff4d4f" />
+      <text class="video-error-text">{{videoError}}</text>
+    </view>
 
     <!-- 顶部信息栏 -->
     <view class="v-top-bar">
@@ -265,18 +272,28 @@
   <view wx:else class="live-container horizontal">
     <!-- 视频区域 -->
     <view class="video-wrapper" bindtap="onVideoTap">
-      <video
-        id="liveVideo"
+      <live-player
+        id="livePlayer"
         class="live-video"
         src="{{playUrl}}"
+        mode="live"
         autoplay="{{true}}"
         muted="{{isMutedAudio}}"
-        show-center-play-btn="{{true}}"
-        controls="{{true}}"
         object-fit="contain"
-        bindplay="onVideoPlay"
-        binderror="onVideoError"
+        background-mute="{{false}}"
+        min-cache="1"
+        max-cache="3"
+        bindstatechange="onPlayerStateChange"
+        binderror="onPlayerError"
       />
+      <view wx:if="{{isBuffering}}" class="buffering-indicator">
+        <van-loading size="36rpx" color="#fff" />
+        <text class="buffering-text">正在加载直播画面...</text>
+      </view>
+      <view wx:if="{{videoError}}" class="video-error">
+        <van-icon name="warning-o" size="52rpx" color="#ff4d4f" />
+        <text class="video-error-text">{{videoError}}</text>
+      </view>
       
       <!-- 跑马灯 -->
       <view wx:if="{{marqueeEnabled && marqueeContent}}" class="marquee-container">
