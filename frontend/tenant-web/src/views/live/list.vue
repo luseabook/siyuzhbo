@@ -209,6 +209,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, onUnmounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, ArrowDown, User } from '@element-plus/icons-vue'
 import LiveRoomForm from '@/components/live/LiveRoomForm.vue'
@@ -227,6 +228,8 @@ import {
   setRoomVisibility,
   setRoomRts
 } from '@/api/live'
+
+const router = useRouter()
 
 // Data
 const rooms = ref<(LiveRoom & { visibilityLoading?: boolean; rtsLoading?: boolean })[]>([])
@@ -340,7 +343,12 @@ function handleEdit(row: LiveRoom) {
 }
 
 function goToScreen(row: LiveRoom) {
-  window.open(`/live/screen/${row.id}`, '_blank')
+  const target = router.resolve({
+    name: 'LiveScreen',
+    params: { roomId: row.id },
+  })
+
+  window.open(target.href, '_blank')
 }
 
 function handleFormSuccess() {
