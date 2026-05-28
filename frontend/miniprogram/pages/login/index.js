@@ -1,6 +1,7 @@
 // pages/login/index.js - 登录页面
 const app = getApp()
 const authService = require('../../services/auth')
+const userService = require('../../services/user')
 const { userStore } = require('../../store/user')
 const { shopStore } = require('../../store/shop')
 
@@ -16,7 +17,8 @@ Page({
     shopSlogan: '精选好物 品质购物',
     // 用户信息补全弹窗
     showUserInfoModal: false,
-    pendingUserInfo: null
+    pendingUserInfo: null,
+    pendingWechatProfile: null
   },
 
   onLoad(options) {
@@ -107,6 +109,8 @@ Page({
   async wxLogin() {
     if (!this.checkAgreement()) return
     if (this.data.loading) return
+
+    const wechatProfile = await this.tryGetWechatProfileForPrefill()
     
     this.setData({ loading: true, loginType: 'wechat' })
 
@@ -121,6 +125,7 @@ Page({
       
       // 检查是否需要补全信息
       setTimeout(() => {
+        this.setData({ pendingWechatProfile: wechatProfile })
         this.checkAndShowUserInfoModal(user)
       }, 1500)
       
@@ -149,6 +154,8 @@ Page({
 
     if (!this.checkAgreement()) return
     if (this.data.loading) return
+
+    const wechatProfile = await this.tryGetWechatProfileForPrefill()
     
     this.setData({ loading: true, loginType: 'phone' })
 
@@ -176,6 +183,7 @@ Page({
       
       // 检查是否需要补全信息
       setTimeout(() => {
+        this.setData({ pendingWechatProfile: wechatProfile })
         this.checkAndShowUserInfoModal(user)
       }, 1500)
       
@@ -283,15 +291,108 @@ Page({
    * 检查并显示用户信息补全弹窗
    * @param {object} user - 用户信息
    */
-  checkAndShowUserInfoModal(user) {
-    if (authService.shouldShowUserInfoModal(user)) {
+  async checkAndShowUserInfoModal(user) {
+    const mergedUser = this.mergePendingWechatProfile(user)
+
+    if (authService.shouldShowUserInfoModal(mergedUser)) {
       this.setData({
         showUserInfoModal: true,
-        pendingUserInfo: user
+        pendingUserInfo: mergedUser
       })
     } else {
+      const resolvedUser = await this.persistAutoFilledUserInfo(user, mergedUser)
+      this.syncResolvedUserInfo(resolvedUser)
       this.handleLoginSuccess()
     }
+  },
+
+  isDefaultNickname(nickname) {
+    if (!nickname) return true
+    return nickname === 'WechatUser' || nickname === '微信用户' || nickname.startsWith('微信用户')
+  },
+
+  mergePendingWechatProfile(user) {
+    const profile = this.data.pendingWechatProfile
+    if (!user || !profile) return user
+
+    const nextNickname = (!this.isDefaultNickname(user.nickname) || this.isDefaultNickname(profile.nickname))
+      ? user.nickname
+      : profile.nickname
+
+    return {
+      ...user,
+      nickname: nextNickname,
+      avatar: !user.avatar && profile.avatar ? profile.avatar : user.avatar
+    }
+  },
+
+  async persistAutoFilledUserInfo(originalUser, mergedUser) {
+    if (!originalUser || !mergedUser) return mergedUser || originalUser
+
+    const updateData = {}
+    if (mergedUser.nickname && mergedUser.nickname !== originalUser.nickname) {
+      updateData.nickname = mergedUser.nickname
+    }
+    if (mergedUser.avatar && mergedUser.avatar !== originalUser.avatar) {
+      updateData.avatar = mergedUser.avatar
+    }
+
+    if (Object.keys(updateData).length === 0) {
+      return mergedUser
+    }
+
+    try {
+      const savedUser = await userService.updateUserInfo(updateData)
+      return {
+        ...mergedUser,
+        ...(savedUser || {})
+      }
+    } catch (err) {
+      console.error('自动补全微信资料失败:', err)
+      return mergedUser
+    }
+  },
+
+  syncResolvedUserInfo(user) {
+    if (!user) return
+
+    const currentUser = wx.getStorageSync('userInfo') || {}
+    const mergedUser = {
+      ...currentUser,
+      ...user
+    }
+
+    wx.setStorageSync('userInfo', mergedUser)
+    userStore.setUserInfo(mergedUser)
+
+    if (app && app.globalData) {
+      app.globalData.userInfo = mergedUser
+    }
+  },
+
+  async tryGetWechatProfileForPrefill() {
+    if (typeof wx.getUserProfile !== 'function') {
+      return null
+    }
+
+    return new Promise((resolve) => {
+      wx.getUserProfile({
+        desc: '用于完善个人资料',
+        success: (res) => {
+          const profile = res.userInfo || {}
+          const nextProfile = {
+            nickname: this.isDefaultNickname(profile.nickName) ? '' : (profile.nickName || ''),
+            avatar: profile.avatarUrl || ''
+          }
+
+          this.setData({ pendingWechatProfile: nextProfile })
+          resolve(nextProfile)
+        },
+        fail: () => {
+          resolve(null)
+        }
+      })
+    })
   },
 
   /**
