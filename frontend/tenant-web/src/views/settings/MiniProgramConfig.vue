@@ -262,7 +262,10 @@ async function testConfig() {
   testing.value = true
   testResult.value = ''
   try {
-    const res = await request.post<any>('/operator/shop/miniprogram/test') as any
+    const res = await request.post<any>('/operator/shop/miniprogram/test', {
+      mini_app_id: form.mini_app_id,
+      mini_app_secret: form.mini_app_secret
+    }) as any
     if (res.success) {
       testResult.value = 'success'
       ElMessage.success(res.message || '小程序配置验证成功')

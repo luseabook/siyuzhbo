@@ -315,6 +315,20 @@ func buildMiniProgramBuildConfig(tenantID, tenantSchema, backendOrigin, appID st
 	return config
 }
 
+func resolveMiniProgramTestConfig(storedAppID, storedSecret, inputAppID, inputSecret string) (string, string) {
+	appID := strings.TrimSpace(storedAppID)
+	appSecret := strings.TrimSpace(storedSecret)
+
+	if trimmedAppID := strings.TrimSpace(inputAppID); trimmedAppID != "" {
+		appID = trimmedAppID
+	}
+	if trimmedSecret := strings.TrimSpace(inputSecret); trimmedSecret != "" {
+		appSecret = trimmedSecret
+	}
+
+	return appID, appSecret
+}
+
 // GetConfig returns the shop configuration
 func (s *ShopConfigService) GetConfig(ctx context.Context, tenantSchema string) (*ShopConfig, error) {
 	query := fmt.Sprintf(`
@@ -678,6 +692,16 @@ func (s *ShopConfigService) GetMiniProgramConfig(ctx context.Context, tenantSche
 	if err != nil {
 		return "", "", fmt.Errorf("failed to get mini program config: %w", err)
 	}
+	return appID, appSecret, nil
+}
+
+func (s *ShopConfigService) ResolveMiniProgramTestConfig(ctx context.Context, tenantSchema, inputAppID, inputSecret string) (string, string, error) {
+	storedAppID, storedSecret, err := s.GetMiniProgramConfig(ctx, tenantSchema)
+	if err != nil {
+		return "", "", err
+	}
+
+	appID, appSecret := resolveMiniProgramTestConfig(storedAppID, storedSecret, inputAppID, inputSecret)
 	return appID, appSecret, nil
 }
 

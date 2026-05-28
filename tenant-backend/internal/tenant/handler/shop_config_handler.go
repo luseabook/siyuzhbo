@@ -17,6 +17,11 @@ type ShopConfigHandler struct {
 	service *service.ShopConfigService
 }
 
+type miniProgramTestConfigRequest struct {
+	MiniAppID     string `json:"mini_app_id"`
+	MiniAppSecret string `json:"mini_app_secret"`
+}
+
 func NewShopConfigHandler(svc *service.ShopConfigService) *ShopConfigHandler {
 	return &ShopConfigHandler{service: svc}
 }
@@ -323,7 +328,24 @@ func (h *ShopConfigHandler) GetCustomerServiceConfig(c echo.Context) error {
 func (h *ShopConfigHandler) TestMiniProgramConfig(c echo.Context) error {
 	tenantSchema := middleware.GetSchema(c)
 
-	appID, appSecret, err := h.service.GetMiniProgramConfig(c.Request().Context(), tenantSchema)
+	var req miniProgramTestConfigRequest
+	requestBody, err := io.ReadAll(c.Request().Body)
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, map[string]interface{}{
+			"success": false,
+			"message": "读取请求失败: " + err.Error(),
+		})
+	}
+	if len(strings.TrimSpace(string(requestBody))) > 0 {
+		if err := json.Unmarshal(requestBody, &req); err != nil {
+			return c.JSON(http.StatusBadRequest, map[string]interface{}{
+				"success": false,
+				"message": "请求参数格式错误: " + err.Error(),
+			})
+		}
+	}
+
+	appID, appSecret, err := h.service.ResolveMiniProgramTestConfig(c.Request().Context(), tenantSchema, req.MiniAppID, req.MiniAppSecret)
 	if err != nil {
 		return c.JSON(http.StatusOK, map[string]interface{}{
 			"success": false,
@@ -357,14 +379,14 @@ func (h *ShopConfigHandler) TestMiniProgramConfig(c echo.Context) error {
 	}
 	defer resp.Body.Close()
 
-	body, _ := io.ReadAll(resp.Body)
+	responseBody, _ := io.ReadAll(resp.Body)
 	var result struct {
 		AccessToken string `json:"access_token"`
 		ExpiresIn   int    `json:"expires_in"`
 		ErrCode     int    `json:"errcode"`
 		ErrMsg      string `json:"errmsg"`
 	}
-	if err := json.Unmarshal(body, &result); err != nil {
+	if err := json.Unmarshal(responseBody, &result); err != nil {
 		return c.JSON(http.StatusOK, map[string]interface{}{
 			"success": false,
 			"message": "解析响应失败: " + err.Error(),
