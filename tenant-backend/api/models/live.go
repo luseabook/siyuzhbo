@@ -1,4 +1,4 @@
-﻿package models
+package models
 
 import "time"
 
@@ -24,7 +24,7 @@ type PushURLLog struct {
 	StreamName      string     `json:"stream_name"`
 	ExpireTime      time.Time  `json:"expire_time"`
 	UsedAt          *time.Time `json:"used_at,omitempty"`
-	Status          string     `json:"status"` // generated, used, expired, invalidated
+	Status          string     `json:"status"`                     // generated, used, expired, invalidated
 	TrafficConsumed float64    `json:"traffic_consumed,omitempty"` // GB
 	CreatedAt       time.Time  `json:"created_at"`
 }
@@ -33,10 +33,10 @@ type PushURLLog struct {
 type LiveRoomStatus string
 
 const (
-	LiveRoomStatusPending  LiveRoomStatus = "pending"  // Not started
-	LiveRoomStatusLive     LiveRoomStatus = "live"     // Currently live
-	LiveRoomStatusPushing  LiveRoomStatus = "pushing"  // Pushing stream
-	LiveRoomStatusEnded    LiveRoomStatus = "ended"    // Ended
+	LiveRoomStatusPending LiveRoomStatus = "pending" // Not started
+	LiveRoomStatusLive    LiveRoomStatus = "live"    // Currently live
+	LiveRoomStatusPushing LiveRoomStatus = "pushing" // Pushing stream
+	LiveRoomStatusEnded   LiveRoomStatus = "ended"   // Ended
 )
 
 // LiveRoomType represents the type of a live room
@@ -87,22 +87,22 @@ type LiveRoom struct {
 	OrderCount     int                 `json:"order_count"`
 	EnablePlayback bool                `json:"enable_playback"`
 	IsVisible      bool                `json:"is_visible"`
-	UseRts         bool                `json:"use_rts"`  // 是否使用 RTS 超低延迟播放，默认 false 使用 FLV
+	UseRts         bool                `json:"use_rts"` // 是否使用 RTS 超低延迟播放，默认 false 使用 FLV
 	// Feature switches (Requirements 11.6, 11.7, 11.8)
-	Features       *LiveRoomFeatures   `json:"features,omitempty"`
+	Features *LiveRoomFeatures `json:"features,omitempty"`
 	// Marquee settings (Requirements 11.9)
-	Marquee        *LiveRoomMarquee    `json:"marquee,omitempty"`
+	Marquee *LiveRoomMarquee `json:"marquee,omitempty"`
 	// Sign-in settings (Requirements 11.10)
-	SignIn         *LiveRoomSignIn     `json:"sign_in,omitempty"`
+	SignIn *LiveRoomSignIn `json:"sign_in,omitempty"`
 	// Sensitive words (Requirements 11.13)
-	SensitiveWords []string            `json:"sensitive_words,omitempty"`
+	SensitiveWords []string `json:"sensitive_words,omitempty"`
 	// URL Scheme short link (Requirements 33.1, 33.2)
-	URLScheme      string              `json:"url_scheme,omitempty"`
-	ShortLink      string              `json:"short_link,omitempty"`
+	URLScheme string `json:"url_scheme,omitempty"`
+	ShortLink string `json:"short_link,omitempty"`
 	// Current external product card pushed by live control
 	ExternalProduct *LiveRoomExternalProduct `json:"external_product,omitempty"`
-	CreatedAt      time.Time           `json:"created_at"`
-	UpdatedAt      time.Time           `json:"updated_at"`
+	CreatedAt       time.Time                `json:"created_at"`
+	UpdatedAt       time.Time                `json:"updated_at"`
 }
 
 // LiveRoomExternalProduct represents the currently pushed external product card.
@@ -131,16 +131,16 @@ type LiveRoomFeatures struct {
 	EnableMyOrders        bool `json:"enable_my_orders"`         // My orders
 	EnableCouponEntry     bool `json:"enable_coupon_entry"`      // Coupon entry
 	// Order message style (11.7)
-	ShowOrderAvatar       bool `json:"show_order_avatar"`        // Show customer avatar
-	ShowOrderNickname     bool `json:"show_order_nickname"`      // Show customer nickname
-	ShowOrderQuantity     bool `json:"show_order_quantity"`      // Show order quantity
+	ShowOrderAvatar   bool `json:"show_order_avatar"`   // Show customer avatar
+	ShowOrderNickname bool `json:"show_order_nickname"` // Show customer nickname
+	ShowOrderQuantity bool `json:"show_order_quantity"` // Show order quantity
 	// Live features (11.8)
-	EnableAntiIdle        bool `json:"enable_anti_idle"`         // Anti-idle
-	EnableMarquee         bool `json:"enable_marquee"`           // Marquee
-	EnableSignIn          bool `json:"enable_sign_in"`           // Sign-in
-	EnableCoupon          bool `json:"enable_coupon"`            // Coupon
-	EnableVideo           bool `json:"enable_video"`             // Video playback
-	EnableCoHost          bool `json:"enable_co_host"`           // Co-host
+	EnableAntiIdle bool `json:"enable_anti_idle"` // Anti-idle
+	EnableMarquee  bool `json:"enable_marquee"`   // Marquee
+	EnableSignIn   bool `json:"enable_sign_in"`   // Sign-in
+	EnableCoupon   bool `json:"enable_coupon"`    // Coupon
+	EnableVideo    bool `json:"enable_video"`     // Video playback
+	EnableCoHost   bool `json:"enable_co_host"`   // Co-host
 }
 
 // LiveRoomMarquee represents marquee settings for a live room
@@ -189,6 +189,7 @@ type UpdateRoomRequest struct {
 	Background     *string              `json:"background"`
 	Icon           *string              `json:"icon"`
 	Description    *string              `json:"description"`
+	Type           *LiveRoomType        `json:"type"`
 	DisplayMode    *LiveRoomDisplayMode `json:"display_mode"`
 	ViewMode       *LiveRoomViewMode    `json:"view_mode"`
 	Password       *string              `json:"password"`
@@ -204,13 +205,13 @@ type UpdateRoomRequest struct {
 
 // RoomFilter represents filter options for listing rooms
 type RoomFilter struct {
-	Name       string         `json:"name"`
-	Status     LiveRoomStatus `json:"status"`
-	Type       LiveRoomType   `json:"type"`
-	StartDate  *time.Time     `json:"start_date"`
-	EndDate    *time.Time     `json:"end_date"`
-	Page       int            `json:"page"`
-	PerPage    int            `json:"per_page"`
+	Name      string         `json:"name"`
+	Status    LiveRoomStatus `json:"status"`
+	Type      LiveRoomType   `json:"type"`
+	StartDate *time.Time     `json:"start_date"`
+	EndDate   *time.Time     `json:"end_date"`
+	Page      int            `json:"page"`
+	PerPage   int            `json:"per_page"`
 }
 
 // RoomListResponse represents paginated room list
@@ -228,40 +229,40 @@ const (
 
 // RoomProduct represents a product in a live room
 type RoomProduct struct {
-	ID           string    `json:"id"`
-	RoomID       string    `json:"room_id"`
-	ProductID    string    `json:"product_id,omitempty"`
-	ProductType  string    `json:"product_type"`
-	ProductName  string    `json:"product_name,omitempty"`
-	ProductImage string    `json:"product_image,omitempty"`
-	ProductPrice float64   `json:"product_price,omitempty"`
-	Price        float64   `json:"price,omitempty"`
-	LivePrice    float64   `json:"live_price,omitempty"`
-	ExternalURL   string   `json:"external_url,omitempty"`
-	ExternalTitle string   `json:"external_title,omitempty"`
-	ExternalImage string   `json:"external_image,omitempty"`
-	ExternalPrice string   `json:"external_price,omitempty"`
-	Sort         int       `json:"sort"`
-	IsOnline     bool      `json:"is_online"`
-	IsExplaining bool      `json:"is_explaining"`
-	InCart       bool      `json:"in_cart"`
-	SalesCount   int       `json:"sales_count"`
-	Stock        int       `json:"stock"`          // 库存数量
-	IsSoldOut    bool      `json:"is_sold_out"`    // 是否售罄
-	CreatedAt    time.Time `json:"created_at"`
+	ID            string    `json:"id"`
+	RoomID        string    `json:"room_id"`
+	ProductID     string    `json:"product_id,omitempty"`
+	ProductType   string    `json:"product_type"`
+	ProductName   string    `json:"product_name,omitempty"`
+	ProductImage  string    `json:"product_image,omitempty"`
+	ProductPrice  float64   `json:"product_price,omitempty"`
+	Price         float64   `json:"price,omitempty"`
+	LivePrice     float64   `json:"live_price,omitempty"`
+	ExternalURL   string    `json:"external_url,omitempty"`
+	ExternalTitle string    `json:"external_title,omitempty"`
+	ExternalImage string    `json:"external_image,omitempty"`
+	ExternalPrice string    `json:"external_price,omitempty"`
+	Sort          int       `json:"sort"`
+	IsOnline      bool      `json:"is_online"`
+	IsExplaining  bool      `json:"is_explaining"`
+	InCart        bool      `json:"in_cart"`
+	SalesCount    int       `json:"sales_count"`
+	Stock         int       `json:"stock"`       // 库存数量
+	IsSoldOut     bool      `json:"is_sold_out"` // 是否售罄
+	CreatedAt     time.Time `json:"created_at"`
 }
 
 // LiveScreenData represents data for live control screen
 type LiveScreenData struct {
-	Room        *LiveRoom      `json:"room"`
-	OnlineCount int            `json:"online_count"`
-	TotalViews  int            `json:"total_views"`
-	SalesAmount float64        `json:"sales_amount"`
-	OrderCount  int            `json:"order_count"`
-	DanmakuCount int           `json:"danmaku_count"`
-	LikeCount   int            `json:"like_count"`
-	Products    []*RoomProduct `json:"products"`
-	RecentUsers []string       `json:"recent_users"`
+	Room         *LiveRoom      `json:"room"`
+	OnlineCount  int            `json:"online_count"`
+	TotalViews   int            `json:"total_views"`
+	SalesAmount  float64        `json:"sales_amount"`
+	OrderCount   int            `json:"order_count"`
+	DanmakuCount int            `json:"danmaku_count"`
+	LikeCount    int            `json:"like_count"`
+	Products     []*RoomProduct `json:"products"`
+	RecentUsers  []string       `json:"recent_users"`
 }
 
 // CopyRoomRequest represents request to copy a live room
@@ -306,7 +307,6 @@ type UpdateSensitiveWordsRequest struct {
 	SensitiveWords []string `json:"sensitive_words" validate:"required"`
 }
 
-
 // PushURLInfo represents push URL information for tenant system
 // Requirements 17.1, 17.2: Push URL request and display
 type PushURLInfo struct {
@@ -346,13 +346,13 @@ type StreamStatus struct {
 
 // StreamMetrics represents stream health metrics
 type StreamMetrics struct {
-	Bitrate     int     `json:"bitrate"`      // kbps
-	FrameRate   float64 `json:"frame_rate"`   // fps
-	Resolution  string  `json:"resolution"`   // e.g., "1920x1080"
-	AudioRate   int     `json:"audio_rate"`   // kbps
-	Latency     int     `json:"latency"`      // ms
-	PacketLoss  float64 `json:"packet_loss"`  // percentage
-	Bandwidth   float64 `json:"bandwidth"`    // Mbps
+	Bitrate    int     `json:"bitrate"`     // kbps
+	FrameRate  float64 `json:"frame_rate"`  // fps
+	Resolution string  `json:"resolution"`  // e.g., "1920x1080"
+	AudioRate  int     `json:"audio_rate"`  // kbps
+	Latency    int     `json:"latency"`     // ms
+	PacketLoss float64 `json:"packet_loss"` // percentage
+	Bandwidth  float64 `json:"bandwidth"`   // Mbps
 }
 
 // StreamAlert represents a stream alert
@@ -376,16 +376,15 @@ type StreamMonitoringRequest struct {
 	Action string `json:"action" validate:"required,oneof=start stop"` // start or stop
 }
 
-
 // RoomProductFilter represents filter options for listing room products
 // Requirements 14.9: Support filtering by product name
 type RoomProductFilter struct {
-	ProductName          string `json:"product_name"`
-	IsOnline             *bool  `json:"is_online"`
-	InCart               *bool  `json:"in_cart"`
-	IncludeExternalVisible bool `json:"include_external_visible"`
-	Page                 int    `json:"page"`
-	PerPage              int    `json:"per_page"`
+	ProductName            string `json:"product_name"`
+	IsOnline               *bool  `json:"is_online"`
+	InCart                 *bool  `json:"in_cart"`
+	IncludeExternalVisible bool   `json:"include_external_visible"`
+	Page                   int    `json:"page"`
+	PerPage                int    `json:"per_page"`
 }
 
 // RoomProductListResponse represents paginated room product list
@@ -436,8 +435,8 @@ type UpdateRoomProductStatusRequest struct {
 // SendDanmakuRequest represents request to send a danmaku (bullet comment)
 type SendDanmakuRequest struct {
 	Content string `json:"content" validate:"required"`
-	Color   string `json:"color,omitempty"`   // Text color, default white
-	Type    string `json:"type,omitempty"`    // scroll, top, bottom
+	Color   string `json:"color,omitempty"` // Text color, default white
+	Type    string `json:"type,omitempty"`  // scroll, top, bottom
 }
 
 // Danmaku represents a danmaku (bullet comment) in a live room

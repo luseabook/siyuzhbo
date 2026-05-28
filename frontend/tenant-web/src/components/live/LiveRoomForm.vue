@@ -350,6 +350,7 @@ async function handleSubmit() {
           background: formData.background || undefined,
           icon: formData.icon || undefined,
           description: formData.description || undefined,
+          type: formData.type,
           display_mode: formData.display_mode,
           view_mode: formData.view_mode,
           password: formData.view_mode === 'password' ? formData.password : undefined,

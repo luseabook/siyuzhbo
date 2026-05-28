@@ -101,6 +101,7 @@ export interface UpdateRoomRequest {
   background?: string
   icon?: string
   description?: string
+  type?: LiveRoomType
   display_mode?: LiveRoomDisplayMode
   view_mode?: LiveRoomViewMode
   password?: string

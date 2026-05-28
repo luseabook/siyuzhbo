@@ -1,4 +1,4 @@
-﻿package repository
+package repository
 
 import (
 	"context"
@@ -220,6 +220,11 @@ func (r *LiveRoomRepository) Update(ctx context.Context, tenantID, id string, re
 	if req.Description != nil {
 		updates = append(updates, fmt.Sprintf("description = $%d", argIndex))
 		args = append(args, *req.Description)
+		argIndex++
+	}
+	if req.Type != nil {
+		updates = append(updates, fmt.Sprintf("type = $%d", argIndex))
+		args = append(args, *req.Type)
 		argIndex++
 	}
 	if req.DisplayMode != nil {
@@ -469,7 +474,7 @@ func (r *LiveRoomRepository) List(ctx context.Context, tenantID string, filter *
 // UpdateStatus updates live room status
 func (r *LiveRoomRepository) UpdateStatus(ctx context.Context, tenantID, id string, status models.LiveRoomStatus) error {
 	schema := database.GetSchemaName(tenantID)
-	
+
 	updates := []string{"status = $1", "updated_at = $2"}
 	args := []interface{}{status, time.Now()}
 	argIndex := 3
@@ -685,32 +690,32 @@ func (r *LiveRoomRepository) SaveDanmaku(ctx context.Context, tenantID string, d
 // CheckWhitelist checks if a user is in the room's whitelist
 func (r *LiveRoomRepository) CheckWhitelist(ctx context.Context, tenantID, roomID, userID string) (bool, error) {
 	schema := database.GetSchemaName(tenantID)
-	
+
 	var count int
 	query := fmt.Sprintf(`
 		SELECT COUNT(*) FROM %s.room_whitelist 
 		WHERE room_id = $1 AND member_id = $2
 	`, schema)
-	
+
 	err := r.db.Pool().QueryRow(ctx, query, roomID, userID).Scan(&count)
 	if err != nil {
 		// Table might not exist, treat as not whitelisted
 		return false, nil
 	}
-	
+
 	return count > 0, nil
 }
 
 // AddToWhitelist adds a user to the room's whitelist
 func (r *LiveRoomRepository) AddToWhitelist(ctx context.Context, tenantID, roomID, memberID string) error {
 	schema := database.GetSchemaName(tenantID)
-	
+
 	query := fmt.Sprintf(`
 		INSERT INTO %s.room_whitelist (id, room_id, member_id, created_at)
 		VALUES ($1, $2, $3, NOW())
 		ON CONFLICT (room_id, member_id) DO NOTHING
 	`, schema)
-	
+
 	id := fmt.Sprintf("%d", time.Now().UnixNano())
 	_, err := r.db.Pool().Exec(ctx, query, id, roomID, memberID)
 	return err
@@ -719,11 +724,11 @@ func (r *LiveRoomRepository) AddToWhitelist(ctx context.Context, tenantID, roomI
 // RemoveFromWhitelist removes a user from the room's whitelist
 func (r *LiveRoomRepository) RemoveFromWhitelist(ctx context.Context, tenantID, roomID, memberID string) error {
 	schema := database.GetSchemaName(tenantID)
-	
+
 	query := fmt.Sprintf(`
 		DELETE FROM %s.room_whitelist WHERE room_id = $1 AND member_id = $2
 	`, schema)
-	
+
 	_, err := r.db.Pool().Exec(ctx, query, roomID, memberID)
 	return err
 }
