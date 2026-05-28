@@ -36,19 +36,25 @@
   <!-- ==================== 竖屏模式（抖音风格） ==================== -->
   <view wx:elif="{{isVerticalMode}}" class="live-container vertical">
     <!-- 全屏视频（点击触发点赞） -->
-    <live-player
-      id="livePlayer"
+    <video
+      id="liveVideo"
       class="fullscreen-video"
       src="{{playUrl}}"
-      mode="live"
       autoplay="{{true}}"
       muted="{{isMutedAudio}}"
+      controls="{{false}}"
+      loop="{{false}}"
       object-fit="cover"
-      background-mute="{{false}}"
-      min-cache="1"
-      max-cache="3"
-      bindstatechange="onPlayerStateChange"
-      binderror="onPlayerError"
+      poster="{{roomInfo.cover || '/assets/images/default-live-cover.png'}}"
+      show-center-play-btn="{{false}}"
+      enable-progress-gesture="{{false}}"
+      bindplay="onVideoPlay"
+      bindpause="onVideoPause"
+      bindended="onVideoEnded"
+      binderror="onVideoError"
+      bindtimeupdate="onVideoTimeUpdate"
+      bindwaiting="onVideoWaiting"
+      bindfullscreenchange="onFullscreenChange"
       bindtap="onLike"
     />
     <view wx:if="{{isBuffering}}" class="buffering-indicator">
@@ -272,19 +278,25 @@
   <view wx:else class="live-container horizontal">
     <!-- 视频区域 -->
     <view class="video-wrapper" bindtap="onVideoTap">
-      <live-player
-        id="livePlayer"
+      <video
+        id="liveVideo"
         class="live-video"
         src="{{playUrl}}"
-        mode="live"
         autoplay="{{true}}"
         muted="{{isMutedAudio}}"
+        controls="{{false}}"
+        loop="{{false}}"
         object-fit="contain"
-        background-mute="{{false}}"
-        min-cache="1"
-        max-cache="3"
-        bindstatechange="onPlayerStateChange"
-        binderror="onPlayerError"
+        poster="{{roomInfo.cover || '/assets/images/default-live-cover.png'}}"
+        show-center-play-btn="{{false}}"
+        enable-progress-gesture="{{false}}"
+        bindplay="onVideoPlay"
+        bindpause="onVideoPause"
+        bindended="onVideoEnded"
+        binderror="onVideoError"
+        bindtimeupdate="onVideoTimeUpdate"
+        bindwaiting="onVideoWaiting"
+        bindfullscreenchange="onFullscreenChange"
       />
       <view wx:if="{{isBuffering}}" class="buffering-indicator">
         <van-loading size="36rpx" color="#fff" />

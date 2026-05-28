@@ -63,14 +63,16 @@ describe('live room page player behavior', () => {
     vi.clearAllMocks()
   })
 
-  it('renders live-player for live streaming playback', () => {
+  it('renders video playback for live streaming pages', () => {
     const wxml = readFileSync(
       resolve(process.cwd(), 'packageLive/pages/room/index.wxml'),
       'utf-8'
     )
 
-    expect(wxml).toContain('<live-player')
-    expect(wxml).toContain('bindstatechange="onPlayerStateChange"')
+    expect(wxml).toContain('<video')
+    expect(wxml).toContain('bindplay="onVideoPlay"')
+    expect(wxml).toContain('bindwaiting="onVideoWaiting"')
+    expect(wxml).toContain('binderror="onVideoError"')
   })
 
   it('switches to the ended state when the latest room state is ended', async () => {

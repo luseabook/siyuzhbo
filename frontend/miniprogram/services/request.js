@@ -1,5 +1,6 @@
 // services/request.js - 请求封装
 const apiConfig = require('../config/api')
+const { normalizeMediaFields } = require('../utils/media')
 
 // 请求配置
 const config = {
@@ -328,7 +329,7 @@ function request(options) {
 
         // 成功响应
         if (res.statusCode >= 200 && res.statusCode < 300) {
-          resolve(res.data)
+          resolve(normalizeMediaFields(res.data))
           return
         }
 
@@ -460,9 +461,9 @@ function upload(url, filePath, name = 'file', formData = {}, options = {}) {
         if (res.statusCode >= 200 && res.statusCode < 300) {
           try {
             const data = JSON.parse(res.data)
-            resolve(data)
+            resolve(normalizeMediaFields(data))
           } catch (e) {
-            resolve(res.data)
+            resolve(normalizeMediaFields(res.data))
           }
         } else {
           const error = { statusCode: res.statusCode, message: '上传失败' }
