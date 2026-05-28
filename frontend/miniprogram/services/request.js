@@ -48,6 +48,26 @@ function getToken() {
 }
 
 /**
+ * 获取当前租户ID
+ * 优先使用运行时存储，其次回退到静态构建配置
+ * @returns {string} tenantID
+ */
+function getTenantId() {
+  return wx.getStorageSync('tenant_id') || apiConfig.tenantID || ''
+}
+
+function getTenantHeader() {
+  const tenantId = getTenantId()
+  if (!tenantId) {
+    return {}
+  }
+
+  return {
+    'X-Tenant-ID': tenantId
+  }
+}
+
+/**
  * 设置Token
  * @param {string} token 
  */
@@ -158,7 +178,10 @@ async function refreshTokenRequest() {
         wx.request({
           url: config.baseURL + '/auth/wx-login',
           method: 'POST',
-          header: { 'Content-Type': 'application/json' },
+          header: {
+            'Content-Type': 'application/json',
+            ...getTenantHeader()
+          },
           data: { code: loginRes.code, source: 'miniprogram' },
           timeout: config.timeout,
           success: (res) => {
@@ -281,6 +304,8 @@ function request(options) {
       'Content-Type': 'application/json',
       ...header
     }
+
+    Object.assign(requestHeader, getTenantHeader())
     
     // 添加Authorization头
     if (token && !skipAuth) {
@@ -424,6 +449,7 @@ function upload(url, filePath, name = 'file', formData = {}, options = {}) {
       name,
       formData,
       header: {
+        ...getTenantHeader(),
         'Authorization': token ? `Bearer ${token}` : ''
       },
       success: (res) => {
@@ -463,6 +489,7 @@ module.exports = {
   del,
   upload,
   getToken,
+  getTenantId,
   setToken,
   clearToken,
   config

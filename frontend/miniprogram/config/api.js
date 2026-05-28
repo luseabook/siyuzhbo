@@ -3,12 +3,14 @@
 // 环境配置
 const ENV = {
   development: {
-    baseURL: 'https://zsh5.hezechenxiu.cn/api/v1',
-    wsURL: 'wss://zsh5.hezechenxiu.cn/ws'
+    baseURL: 'https://saas.hezechenxiu.cn/api/v1',
+    wsURL: 'wss://saas.hezechenxiu.cn/ws',
+    tenantID: ''
   },
   production: {
-    baseURL: 'https://zsh5.hezechenxiu.cn/api/v1',
-    wsURL: 'wss://zsh5.hezechenxiu.cn/ws'
+    baseURL: 'https://saas.hezechenxiu.cn/api/v1',
+    wsURL: 'wss://saas.hezechenxiu.cn/ws',
+    tenantID: ''
   }
 }
 
@@ -18,6 +20,7 @@ const currentEnv = 'production'
 module.exports = {
   baseURL: ENV[currentEnv].baseURL,
   wsURL: ENV[currentEnv].wsURL,
+  tenantID: ENV[currentEnv].tenantID,
   timeout: 30000,
   
   // API路径
