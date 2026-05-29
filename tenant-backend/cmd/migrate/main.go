@@ -388,6 +388,14 @@ func migrateSchema(db *sql.DB, schema string) {
 		}
 	}
 	fmt.Println("✓ product_commission_policy table ready")
+
+	for _, statement := range shopDIYConfigMigrationStatements(schema) {
+		if _, err := db.Exec(statement); err != nil {
+			log.Printf("Failed to apply shop_diy_configs migration: %v", err)
+			return
+		}
+	}
+	fmt.Println("✓ shop_diy_configs unique key ready")
 }
 
 func productCommissionPolicyMigrationStatements(schema string) []string {
@@ -419,6 +427,31 @@ func productCommissionPolicyMigrationStatements(schema string) []string {
 		fmt.Sprintf(`GRANT USAGE ON SCHEMA %s TO live_user`, schemaName),
 		fmt.Sprintf(`ALTER TABLE %s OWNER TO live_user`, table),
 		fmt.Sprintf(`GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE %s TO live_user`, table),
+	}
+}
+
+func shopDIYConfigMigrationStatements(schema string) []string {
+	schemaName := quoteIdentifier(schema)
+	table := schemaName + ".shop_diy_configs"
+
+	return []string{
+		fmt.Sprintf(`
+		DELETE FROM %s
+		WHERE id IN (
+			SELECT id
+			FROM (
+				SELECT
+					id,
+					ROW_NUMBER() OVER (
+						PARTITION BY tenant_id, config_type
+						ORDER BY updated_at DESC NULLS LAST, id DESC
+					) AS row_num
+				FROM %s
+			) duplicated
+			WHERE duplicated.row_num > 1
+		)
+	`, table, table),
+		fmt.Sprintf(`CREATE UNIQUE INDEX IF NOT EXISTS idx_shop_diy_configs_tenant_type_unique ON %s(tenant_id, config_type)`, table),
 	}
 }
 

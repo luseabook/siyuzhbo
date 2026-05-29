@@ -331,16 +331,6 @@
   color: rgba(255, 255, 255, 0.7);
 }
 
-.close-btn {
-  width: 60rpx;
-  height: 60rpx;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  background: rgba(0, 0, 0, 0.3);
-  border-radius: 50%;
-}
-
 /* 底部控制栏 */
 .controls-bottom {
   display: flex;
@@ -520,9 +510,28 @@
   display: inline;
 }
 
+.danmaku-chat {
+  display: flex;
+  align-items: flex-start;
+}
+
+.danmaku-avatar {
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 50%;
+  margin-right: 12rpx;
+  flex-shrink: 0;
+  border: 1rpx solid rgba(255, 255, 255, 0.28);
+}
+
+.danmaku-chat-body {
+  flex: 1;
+  min-width: 0;
+}
+
 .danmaku-nickname {
   color: #888;
-  font-size: 24rpx;
+  font-size: 26rpx;
   margin-right: 12rpx;
 }
 
@@ -542,7 +551,7 @@
 
 .danmaku-content {
   color: #fff;
-  font-size: 26rpx;
+  font-size: 30rpx;
   word-break: break-all;
 }
 
@@ -694,10 +703,6 @@
   0% { transform: scale(1); }
   50% { transform: scale(1.3); }
   100% { transform: scale(1); }
-}
-
-.share-btn {
-  background: transparent !important;
 }
 
 /* 禁言提示 - Requirements 11.8 */
@@ -1133,18 +1138,6 @@
   font-weight: 500;
 }
 
-.v-close-btn {
-  width: 56rpx;
-  height: 56rpx;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  background: rgba(0,0,0,0.4);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border-radius: 50%;
-}
-
 /* ========== 直播间公告 ========== */
 .v-notice-bar {
   position: absolute;
@@ -1233,10 +1226,10 @@
 }
 
 .v-chat-avatar {
-  width: 48rpx;
-  height: 48rpx;
+  width: 52rpx;
+  height: 52rpx;
   border-radius: 50%;
-  margin-right: 10rpx;
+  margin-right: 12rpx;
   flex-shrink: 0;
   border: 1rpx solid rgba(255,255,255,0.3);
 }
@@ -1246,8 +1239,8 @@
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
   border-radius: 16rpx;
-  padding: 10rpx 16rpx;
-  max-width: 90%;
+  padding: 12rpx 18rpx;
+  max-width: calc(100% - 64rpx);
 }
 
 .v-chat-meta {
@@ -1261,7 +1254,7 @@
   padding: 2rpx 10rpx;
   border-radius: 8rpx;
   color: #fff;
-  font-size: 18rpx;
+  font-size: 20rpx;
   font-weight: 600;
   margin-right: 8rpx;
   flex-shrink: 0;
@@ -1269,7 +1262,7 @@
 
 .v-chat-nickname {
   color: #74b9ff;
-  font-size: 22rpx;
+  font-size: 24rpx;
   margin-right: 6rpx;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1285,7 +1278,7 @@
 .v-anchor-tag {
   background: #ff4757;
   color: #fff;
-  font-size: 18rpx;
+  font-size: 20rpx;
   padding: 2rpx 8rpx;
   border-radius: 6rpx;
   margin-left: 4rpx;
@@ -1294,7 +1287,7 @@
 
 .v-chat-content {
   color: #fff;
-  font-size: 26rpx;
+  font-size: 30rpx;
   word-break: break-all;
   line-height: 1.5;
 }
@@ -1310,13 +1303,13 @@
 
 .v-system-msg {
   color: #ffc107;
-  font-size: 24rpx;
+  font-size: 26rpx;
 }
 
 /* 进场消息 */
 .v-enter-msg {
   color: rgba(255,255,255,0.55);
-  font-size: 22rpx;
+  font-size: 26rpx;
   padding: 4rpx 0;
 }
 
@@ -1354,7 +1347,7 @@
 
 .v-order-text {
   color: #2ed573;
-  font-size: 24rpx;
+  font-size: 26rpx;
 }
 
 /* ========== 讲解商品卡片（升级版） ========== */
@@ -1803,17 +1796,6 @@
 .v-emoji-item:active {
   transform: scale(1.2);
   background: rgba(255,255,255,0.2);
-}
-
-.v-share-btn {
-  width: 80rpx !important;
-  height: 80rpx !important;
-  min-width: 80rpx !important;
-  background: rgba(255,255,255,0.15) !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  margin-left: 16rpx !important;
-  line-height: 80rpx !important;
 }
 
 /* 输入弹窗 */

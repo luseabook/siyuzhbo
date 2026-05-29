@@ -2188,7 +2188,8 @@ CREATE TABLE TENANT_SCHEMA_PLACEHOLDER.shop_diy_configs (
     config_type character varying(50) NOT NULL,
     config jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now()
+    updated_at timestamp with time zone DEFAULT now(),
+    UNIQUE (tenant_id, config_type)
 );
 
 

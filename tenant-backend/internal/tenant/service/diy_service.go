@@ -1,4 +1,4 @@
-﻿package service
+package service
 
 import (
 	"context"
@@ -47,6 +47,7 @@ type DiyPage struct {
 type DiyPageConfig struct {
 	Page       PageSettings   `json:"page"`
 	Components []DIYComponent `json:"components"`
+	Footer     *FooterConfig  `json:"footer,omitempty"`
 }
 
 // PageSettings represents page-level settings
@@ -54,6 +55,24 @@ type PageSettings struct {
 	Title           string `json:"title"`
 	BackgroundColor string `json:"backgroundColor"`
 	BackgroundImage string `json:"backgroundImage"`
+}
+
+// FooterConfig represents bottom navigation settings for DIY pages.
+type FooterConfig struct {
+	Enabled         bool         `json:"enabled"`
+	Style           string       `json:"style"`
+	BackgroundColor string       `json:"backgroundColor"`
+	ActiveColor     string       `json:"activeColor"`
+	InactiveColor   string       `json:"inactiveColor"`
+	Items           []FooterItem `json:"items"`
+}
+
+// FooterItem represents one bottom navigation item.
+type FooterItem struct {
+	Icon       string `json:"icon"`
+	ActiveIcon string `json:"activeIcon"`
+	Text       string `json:"text"`
+	Link       string `json:"link"`
 }
 
 // DiyPageListResponse represents paginated list response

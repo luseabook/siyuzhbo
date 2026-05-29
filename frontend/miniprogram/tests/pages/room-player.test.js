@@ -154,6 +154,66 @@ describe('live room page player behavior', () => {
     expect(wxml).toContain('<view wx:else class="live-container horizontal">')
   })
 
+  it('does not render custom share buttons in the live room controls', () => {
+    const wxml = readFileSync(
+      resolve(process.cwd(), 'packageLive/pages/room/index.wxml'),
+      'utf-8'
+    )
+
+    expect(wxml).not.toContain('open-type="share"')
+    expect(wxml).not.toContain('v-share-btn')
+    expect(wxml).not.toContain('share-btn')
+  })
+
+  it('uses the system close control instead of custom top-right close buttons', () => {
+    const wxml = readFileSync(
+      resolve(process.cwd(), 'packageLive/pages/room/index.wxml'),
+      'utf-8'
+    )
+
+    expect(wxml).not.toContain('class="v-close-btn"')
+    expect(wxml).not.toContain('class="close-btn"')
+  })
+
+  it('renders vertical comments with a default avatar and larger readable text', () => {
+    const wxml = readFileSync(
+      resolve(process.cwd(), 'packageLive/pages/room/index.wxml'),
+      'utf-8'
+    )
+    const wxss = readFileSync(
+      resolve(process.cwd(), 'packageLive/pages/room/index.wxss'),
+      'utf-8'
+    )
+
+    expect(wxml).toContain('class="v-chat-avatar" src="{{item.avatar || \'/assets/images/default-avatar.png\'}}"')
+    expect(wxml).not.toContain('wx:if="{{item.avatar}}" class="v-chat-avatar"')
+    expect(wxss).toMatch(/\.v-chat-nickname\s*\{[\s\S]*font-size:\s*24rpx/)
+    expect(wxss).toMatch(/\.v-chat-content\s*\{[\s\S]*font-size:\s*30rpx/)
+  })
+
+  it('normalizes incoming live comment avatars before rendering', () => {
+    const ctx = {
+      data: { danmakuList: [] },
+      setDataOptimized(payload) {
+        this.data = { ...this.data, ...payload }
+      },
+      scrollToBottom: vi.fn(),
+    }
+
+    pageOptions.handleDanmaku.call(ctx, {
+      id: 'msg-1',
+      nickname: '用户',
+      content: '字体和头像要统一',
+    })
+
+    expect(ctx.data.danmakuList).toEqual([
+      expect.objectContaining({
+        id: 'msg-1',
+        avatar: '/assets/images/default-avatar.png',
+      }),
+    ])
+  })
+
   it('blocks review-hidden live rooms before validating room id', () => {
     const originalReLaunch = global.wx.reLaunch
     global.wx.reLaunch = vi.fn()

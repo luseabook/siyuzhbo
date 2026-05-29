@@ -1,4 +1,4 @@
-﻿package database
+package database
 
 import "fmt"
 
@@ -214,6 +214,7 @@ func getTenantTables(schema string) []string {
 			order_count INT DEFAULT 0,
 			enable_playback BOOLEAN DEFAULT TRUE,
 			is_visible BOOLEAN DEFAULT TRUE,
+			anchor_id VARCHAR(36),
 			use_rts BOOLEAN DEFAULT FALSE,
 			features JSONB,
 			marquee JSONB,

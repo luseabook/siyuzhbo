@@ -15,6 +15,7 @@ const {
 
 const PLAYER_TYPE_VIDEO = 'video'
 const PLAYER_TYPE_LIVE = 'live-player'
+const DEFAULT_AVATAR = '/assets/images/default-avatar.png'
 
 const PLAY_URL_FIELDS = [
   'play_url',
@@ -75,6 +76,29 @@ function resolvePlayerType(playUrl) {
     return PLAYER_TYPE_LIVE
   }
   return PLAYER_TYPE_VIDEO
+}
+
+function normalizeAvatar(...values) {
+  for (const value of values) {
+    if (typeof value === 'string' && value.trim()) {
+      return value.trim()
+    }
+  }
+
+  return DEFAULT_AVATAR
+}
+
+function normalizeOnlineUsers(users = []) {
+  if (!Array.isArray(users)) {
+    return []
+  }
+
+  return users.slice(-3).map((user, index) => ({
+    ...user,
+    id: user.id || user.user_id || user.userId || `online-${index}`,
+    nickname: user.nickname || user.user_name || '用户',
+    avatar: normalizeAvatar(user.avatar, user.user_avatar)
+  }))
 }
 
 Page({
@@ -324,6 +348,10 @@ Page({
   resolveLivePlayInfo,
 
   resolvePlayerType,
+
+  normalizeAvatar,
+
+  normalizeOnlineUsers,
 
   /**
    * 检查直播功能是否启用
@@ -576,7 +604,7 @@ Page({
       signInEnabled: features.enable_sign_in || false,
       showNotice: !!(roomInfo.notice || roomInfo.announcement),
       noticeContent: roomInfo.notice || roomInfo.announcement || '',
-      onlineUsers: roomInfo.online_users || []
+      onlineUsers: normalizeOnlineUsers(roomInfo.online_users || [])
     })
 
     return true
@@ -1069,9 +1097,10 @@ Page({
       id: msg.id || Date.now() + Math.random(),
       userId: msg.user_id || msg.userId,
       nickname: msg.nickname || msg.user_name || '用户',
-      avatar: msg.avatar || msg.user_avatar,
+      avatar: normalizeAvatar(msg.avatar, msg.user_avatar),
       content: msg.content || msg.message,
       isAnchor: msg.is_anchor || msg.isAnchor || false,
+      is_anchor: msg.is_anchor || msg.isAnchor || false,
       timestamp: msg.timestamp || Date.now()
     }
 
@@ -1114,12 +1143,14 @@ Page({
   handleUserEnter(msg) {
     const nickname = msg.nickname || msg.user_name || '用户'
     const isVip = msg.level >= 5 || msg.is_vip  // 高等级用户触发VIP进场
+    const userId = msg.user_id || msg.userId || nickname
+    const avatar = normalizeAvatar(msg.avatar, msg.user_avatar)
 
     const enterMsg = {
       id: Date.now() + Math.random(),
       type: isVip ? 'vip_enter' : 'enter',
       nickname: nickname,
-      avatar: msg.avatar,
+      avatar,
       content: '进入直播间',
       timestamp: Date.now()
     }
@@ -1131,11 +1162,11 @@ Page({
 
     // 维护在线用户头像列表（最多保留 3 个最新进场用户）
     const onlineUsers = [...this.data.onlineUsers]
-    if (msg.avatar && msg.user_id) {
+    if (userId) {
       // 去重
-      const exists = onlineUsers.findIndex(u => u.id === msg.user_id)
+      const exists = onlineUsers.findIndex(u => u.id === userId)
       if (exists >= 0) onlineUsers.splice(exists, 1)
-      onlineUsers.push({ id: msg.user_id, avatar: msg.avatar, nickname })
+      onlineUsers.push({ id: userId, avatar, nickname })
       if (onlineUsers.length > 3) onlineUsers.shift()
     }
 
@@ -2388,9 +2419,10 @@ Page({
       id: msg.id || Date.now() + Math.random(),
       userId: msg.user_id || 'robot_' + Date.now(),
       nickname: msg.nickname || msg.user_name || '用户',
-      avatar: msg.avatar || msg.user_avatar,
+      avatar: normalizeAvatar(msg.avatar, msg.user_avatar),
       content: msg.content || msg.message,
       isAnchor: false,
+      is_anchor: false,
       timestamp: msg.timestamp || Date.now()
     }
 

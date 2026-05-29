@@ -1,4 +1,4 @@
-﻿package service
+package service
 
 import (
 	"bytes"
@@ -77,6 +77,7 @@ func (s *LiveRoomService) Create(ctx context.Context, tenantID string, req *mode
 		ScheduledAt:    req.ScheduledAt,
 		EnablePlayback: req.EnablePlayback,
 		IsVisible:      true,
+		AnchorID:       req.AnchorID,
 		Features:       features,
 		Marquee:        req.Marquee,
 		SignIn:         req.SignIn,
@@ -182,6 +183,7 @@ func (s *LiveRoomService) Copy(ctx context.Context, tenantID, sourceID string, r
 		ScheduledAt:    req.ScheduledAt,
 		EnablePlayback: source.EnablePlayback,
 		IsVisible:      true,
+		AnchorID:       source.AnchorID,
 		Features:       source.Features,
 		Marquee:        source.Marquee,
 		SignIn:         source.SignIn,
@@ -255,30 +257,30 @@ func (s *LiveRoomService) forbidStream(tenantID, roomID string) error {
 		"tenant_id": tenantID,
 		"room_id":   roomID,
 	}
-	
+
 	jsonBody, err := json.Marshal(reqBody)
 	if err != nil {
 		return fmt.Errorf("failed to marshal request: %w", err)
 	}
-	
+
 	url := s.adminBaseURL + "/api/v1/live/forbid"
 	req, err := http.NewRequest("POST", url, bytes.NewBuffer(jsonBody))
 	if err != nil {
 		return fmt.Errorf("failed to create request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
-	
+
 	client := &http.Client{Timeout: 10 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("failed to call admin API: %w", err)
 	}
 	defer resp.Body.Close()
-	
+
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("admin API returned status %d", resp.StatusCode)
 	}
-	
+
 	s.log.Info("Stream forbidden via admin API", "tenant_id", tenantID, "room_id", roomID)
 	return nil
 }
@@ -335,10 +337,10 @@ func (s *LiveRoomService) GenerateURLScheme(ctx context.Context, tenantID, id, s
 
 	// Generate a short code (in production, this would come from WeChat API)
 	shortCode := generateShortCode()
-	
+
 	// Generate scheme URL (in production, this would be the actual WeChat URL scheme)
 	scheme := fmt.Sprintf("weixin://dl/business/?t=%s", shortCode)
-	
+
 	// Generate short link format
 	shortLink := fmt.Sprintf("#小程序://%s/%s", shopName, shortCode)
 

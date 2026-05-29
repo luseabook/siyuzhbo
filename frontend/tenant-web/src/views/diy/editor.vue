@@ -155,7 +155,7 @@ import PropertyPanel from '@/components/diy/PropertyPanel.vue'
 import TemplatePicker from '@/components/diy/TemplatePicker.vue'
 import { defaultFooterConfig } from '@/components/diy/components/defaults'
 import { getDiyPage, updateDiyPage, publishDiyPage, createDiyPage } from '@/api/diy'
-import type { PageConfig, DiyComponent as ApiDiyComponent } from '@/api/diy'
+import type { DiyPage, PageConfig, DiyComponent as ApiDiyComponent } from '@/api/diy'
 import type { FooterConfig, DIYComponent } from '@/components/diy/components/types'
 import QRCode from 'qrcode'
 
@@ -195,6 +195,7 @@ const router = useRouter()
 
 const pageId = computed(() => route.params.id as string || '')
 const pageName = ref('新建页面')
+const pageType = ref<DiyPage['type']>('home')
 const components = ref<DIYComponent[]>([])
 const selectedIndex = ref(-1)
 const createDefaultPageConfig = (): PageConfig => ({
@@ -275,7 +276,8 @@ async function loadPage() {
     try {
       const res = await getDiyPage(pageId.value)
       const pageData = res
-      pageName.value = pageData.name
+      pageName.value = pageData.name || pageName.value
+      pageType.value = pageData.type || pageType.value
       isPublished.value = pageData.is_published || false
       if (pageData.config) {
         pageConfig.value = pageData.config.page || pageConfig.value
@@ -301,6 +303,7 @@ async function handleSave(): Promise<boolean> {
 
   const data = {
     name: pageName.value.trim(),
+    type: pageType.value,
     config: {
       page: pageConfig.value,
       components: components.value,

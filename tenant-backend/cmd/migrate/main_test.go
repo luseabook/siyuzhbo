@@ -27,3 +27,19 @@ func TestProductCommissionPolicyMigrationStatements(t *testing.T) {
 		t.Fatalf("product_id must match products.id VARCHAR(36), got UUID in:\n%s", sql)
 	}
 }
+
+func TestShopDIYConfigMigrationStatements(t *testing.T) {
+	statements := shopDIYConfigMigrationStatements("tenant_test")
+	sql := strings.Join(statements, "\n")
+
+	required := []string{
+		`DELETE FROM "tenant_test".shop_diy_configs`,
+		"PARTITION BY tenant_id, config_type",
+		`CREATE UNIQUE INDEX IF NOT EXISTS idx_shop_diy_configs_tenant_type_unique ON "tenant_test".shop_diy_configs(tenant_id, config_type)`,
+	}
+	for _, fragment := range required {
+		if !strings.Contains(sql, fragment) {
+			t.Fatalf("migration SQL missing %q:\n%s", fragment, sql)
+		}
+	}
+}

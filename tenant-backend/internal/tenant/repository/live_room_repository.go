@@ -65,22 +65,22 @@ func (r *LiveRoomRepository) Create(ctx context.Context, tenantID string, room *
 		INSERT INTO %s.live_rooms (
 			id, name, cover, background, icon, description,
 			type, display_mode, view_mode, password, status,
-			scheduled_at, enable_playback, is_visible,
+			scheduled_at, enable_playback, is_visible, anchor_id,
 			features, marquee, sign_in, sensitive_words,
 			url_scheme, short_link, created_at, updated_at
 		) VALUES (
 			$1, $2, $3, $4, $5, $6,
 			$7, $8, $9, $10, $11,
-			$12, $13, $14,
-			$15, $16, $17, $18,
-			$19, $20, $21, $22
+			$12, $13, $14, $15,
+			$16, $17, $18, $19,
+			$20, $21, $22, $23
 		)
 	`, schema)
 
 	_, err := r.db.Pool().Exec(ctx, query,
 		room.ID, room.Name, room.Cover, room.Background, room.Icon, room.Description,
 		room.Type, room.DisplayMode, room.ViewMode, room.Password, room.Status,
-		room.ScheduledAt, room.EnablePlayback, room.IsVisible,
+		room.ScheduledAt, room.EnablePlayback, room.IsVisible, nullableString(room.AnchorID),
 		featuresJSON, marqueeJSON, signInJSON, sensitiveWordsJSON,
 		room.URLScheme, room.ShortLink, room.CreatedAt, room.UpdatedAt,
 	)
@@ -105,15 +105,18 @@ func isLiveRoomUniqueViolation(err error) bool {
 func (r *LiveRoomRepository) GetByID(ctx context.Context, tenantID, id string) (*models.LiveRoom, error) {
 	schema := database.GetSchemaName(tenantID)
 	query := fmt.Sprintf(`
-		SELECT id, name, cover, background, icon, description,
-			   type, display_mode, view_mode, password, status,
-			   scheduled_at, started_at, ended_at,
-			   view_count, like_count, sales_amount, order_count,
-			   enable_playback, is_visible, COALESCE(use_rts, false) as use_rts,
-			   features, marquee, sign_in, sensitive_words,
-			   url_scheme, short_link, created_at, updated_at
-		FROM %s.live_rooms WHERE id = $1
-	`, schema)
+		SELECT lr.id, lr.name, lr.cover, lr.background, lr.icon, lr.description,
+			   lr.type, lr.display_mode, lr.view_mode, lr.password, lr.status,
+			   lr.scheduled_at, lr.started_at, lr.ended_at,
+			   lr.view_count, lr.like_count, lr.sales_amount, lr.order_count,
+			   lr.enable_playback, lr.is_visible, COALESCE(lr.use_rts, false) as use_rts,
+			   lr.anchor_id, COALESCE(a.name, ''), COALESCE(a.avatar, ''),
+			   lr.features, lr.marquee, lr.sign_in, lr.sensitive_words,
+			   lr.url_scheme, lr.short_link, lr.created_at, lr.updated_at
+		FROM %s.live_rooms lr
+		LEFT JOIN %s.anchors a ON a.id = lr.anchor_id
+		WHERE lr.id = $1
+	`, schema, schema)
 
 	room := &models.LiveRoom{}
 	var (
@@ -122,6 +125,7 @@ func (r *LiveRoomRepository) GetByID(ctx context.Context, tenantID, id string) (
 		featuresJSON, marqueeJSON, signInJSON          []byte
 		sensitiveWordsJSON                             []byte
 		urlScheme, shortLink                           sql.NullString
+		anchorID, anchorName, anchorAvatar             sql.NullString
 	)
 
 	err := r.db.Pool().QueryRow(ctx, query, id).Scan(
@@ -130,6 +134,7 @@ func (r *LiveRoomRepository) GetByID(ctx context.Context, tenantID, id string) (
 		&scheduledAt, &startedAt, &endedAt,
 		&room.ViewCount, &room.LikeCount, &room.SalesAmount, &room.OrderCount,
 		&room.EnablePlayback, &room.IsVisible, &room.UseRts,
+		&anchorID, &anchorName, &anchorAvatar,
 		&featuresJSON, &marqueeJSON, &signInJSON, &sensitiveWordsJSON,
 		&urlScheme, &shortLink, &room.CreatedAt, &room.UpdatedAt,
 	)
@@ -161,6 +166,15 @@ func (r *LiveRoomRepository) GetByID(ctx context.Context, tenantID, id string) (
 	}
 	if shortLink.Valid {
 		room.ShortLink = shortLink.String
+	}
+	if anchorID.Valid {
+		room.AnchorID = anchorID.String
+	}
+	if anchorName.Valid {
+		room.AnchorName = anchorName.String
+	}
+	if anchorAvatar.Valid {
+		room.AnchorAvatar = anchorAvatar.String
 	}
 
 	room.ScheduledAt = scheduledAt
@@ -257,6 +271,11 @@ func (r *LiveRoomRepository) Update(ctx context.Context, tenantID, id string, re
 		args = append(args, *req.IsVisible)
 		argIndex++
 	}
+	if req.AnchorID != nil {
+		updates = append(updates, fmt.Sprintf("anchor_id = $%d", argIndex))
+		args = append(args, nullableString(*req.AnchorID))
+		argIndex++
+	}
 	if req.UseRts != nil {
 		updates = append(updates, fmt.Sprintf("use_rts = $%d", argIndex))
 		args = append(args, *req.UseRts)
@@ -335,27 +354,27 @@ func (r *LiveRoomRepository) List(ctx context.Context, tenantID string, filter *
 	argIndex := 1
 
 	if filter.Name != "" {
-		conditions = append(conditions, fmt.Sprintf("name ILIKE $%d", argIndex))
+		conditions = append(conditions, fmt.Sprintf("lr.name ILIKE $%d", argIndex))
 		args = append(args, "%"+filter.Name+"%")
 		argIndex++
 	}
 	if filter.Status != "" {
-		conditions = append(conditions, fmt.Sprintf("status = $%d", argIndex))
+		conditions = append(conditions, fmt.Sprintf("lr.status = $%d", argIndex))
 		args = append(args, filter.Status)
 		argIndex++
 	}
 	if filter.Type != "" {
-		conditions = append(conditions, fmt.Sprintf("type = $%d", argIndex))
+		conditions = append(conditions, fmt.Sprintf("lr.type = $%d", argIndex))
 		args = append(args, filter.Type)
 		argIndex++
 	}
 	if filter.StartDate != nil {
-		conditions = append(conditions, fmt.Sprintf("created_at >= $%d", argIndex))
+		conditions = append(conditions, fmt.Sprintf("lr.created_at >= $%d", argIndex))
 		args = append(args, filter.StartDate)
 		argIndex++
 	}
 	if filter.EndDate != nil {
-		conditions = append(conditions, fmt.Sprintf("created_at <= $%d", argIndex))
+		conditions = append(conditions, fmt.Sprintf("lr.created_at <= $%d", argIndex))
 		args = append(args, filter.EndDate)
 		argIndex++
 	}
@@ -363,7 +382,7 @@ func (r *LiveRoomRepository) List(ctx context.Context, tenantID string, filter *
 	whereClause := "WHERE " + strings.Join(conditions, " AND ")
 
 	// Count total
-	countQuery := fmt.Sprintf("SELECT COUNT(*) FROM %s.live_rooms %s", schema, whereClause)
+	countQuery := fmt.Sprintf("SELECT COUNT(*) FROM %s.live_rooms lr %s", schema, whereClause)
 	var total int64
 	err := r.db.Pool().QueryRow(ctx, countQuery, args...).Scan(&total)
 	if err != nil {
@@ -374,17 +393,20 @@ func (r *LiveRoomRepository) List(ctx context.Context, tenantID string, filter *
 	offset := (filter.Page - 1) * filter.PerPage
 	args = append(args, filter.PerPage, offset)
 	query := fmt.Sprintf(`
-		SELECT id, name, cover, background, icon, description,
-			   type, display_mode, view_mode, password, status,
-			   scheduled_at, started_at, ended_at,
-			   view_count, like_count, sales_amount, order_count,
-			   enable_playback, is_visible, COALESCE(use_rts, false) as use_rts,
-			   features, marquee, sign_in, sensitive_words,
-			   url_scheme, short_link, created_at, updated_at
-		FROM %s.live_rooms %s
-		ORDER BY created_at DESC
+		SELECT lr.id, lr.name, lr.cover, lr.background, lr.icon, lr.description,
+			   lr.type, lr.display_mode, lr.view_mode, lr.password, lr.status,
+			   lr.scheduled_at, lr.started_at, lr.ended_at,
+			   lr.view_count, lr.like_count, lr.sales_amount, lr.order_count,
+			   lr.enable_playback, lr.is_visible, COALESCE(lr.use_rts, false) as use_rts,
+			   lr.anchor_id, COALESCE(a.name, ''), COALESCE(a.avatar, ''),
+			   lr.features, lr.marquee, lr.sign_in, lr.sensitive_words,
+			   lr.url_scheme, lr.short_link, lr.created_at, lr.updated_at
+		FROM %s.live_rooms lr
+		LEFT JOIN %s.anchors a ON a.id = lr.anchor_id
+		%s
+		ORDER BY lr.created_at DESC
 		LIMIT $%d OFFSET $%d
-	`, schema, whereClause, argIndex, argIndex+1)
+	`, schema, schema, whereClause, argIndex, argIndex+1)
 
 	rows, err := r.db.Pool().Query(ctx, query, args...)
 	if err != nil {
@@ -401,6 +423,7 @@ func (r *LiveRoomRepository) List(ctx context.Context, tenantID string, filter *
 			featuresJSON, marqueeJSON, signInJSON          []byte
 			sensitiveWordsJSON                             []byte
 			urlScheme, shortLink                           sql.NullString
+			anchorID, anchorName, anchorAvatar             sql.NullString
 		)
 
 		err := rows.Scan(
@@ -409,6 +432,7 @@ func (r *LiveRoomRepository) List(ctx context.Context, tenantID string, filter *
 			&scheduledAt, &startedAt, &endedAt,
 			&room.ViewCount, &room.LikeCount, &room.SalesAmount, &room.OrderCount,
 			&room.EnablePlayback, &room.IsVisible, &room.UseRts,
+			&anchorID, &anchorName, &anchorAvatar,
 			&featuresJSON, &marqueeJSON, &signInJSON, &sensitiveWordsJSON,
 			&urlScheme, &shortLink, &room.CreatedAt, &room.UpdatedAt,
 		)
@@ -437,6 +461,15 @@ func (r *LiveRoomRepository) List(ctx context.Context, tenantID string, filter *
 		}
 		if shortLink.Valid {
 			room.ShortLink = shortLink.String
+		}
+		if anchorID.Valid {
+			room.AnchorID = anchorID.String
+		}
+		if anchorName.Valid {
+			room.AnchorName = anchorName.String
+		}
+		if anchorAvatar.Valid {
+			room.AnchorAvatar = anchorAvatar.String
 		}
 
 		room.ScheduledAt = scheduledAt

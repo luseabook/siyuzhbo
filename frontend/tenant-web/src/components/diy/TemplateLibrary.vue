@@ -159,27 +159,10 @@
 import { ref, watch, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Picture, View, Check } from '@element-plus/icons-vue'
-import type { DiyPageConfig } from './components/types'
+import { getTemplateList } from '@/api/diy'
+import type { DiyTemplate, DiyTemplateListResponse } from '@/api/diy'
 
 // ============ Types ============
-
-export interface DiyTemplate {
-  id: string
-  name: string
-  category: string
-  thumbnail: string
-  config: DiyPageConfig | null
-  is_system: boolean
-  created_at: string
-  updated_at: string
-}
-
-interface TemplateListResponse {
-  total: number
-  page: number
-  per_page: number
-  data: DiyTemplate[]
-}
 
 // ============ Props & Emits ============
 
@@ -238,17 +221,9 @@ async function loadTemplates() {
       params.category = selectedCategory.value
     }
     
-    // Import request dynamically to avoid circular dependencies
-    const { default: request } = await import('@/api/request')
-    const response = await request.get<TemplateListResponse>('/operator/diy/templates', { params })
-    
-    if (response && response.data) {
-      templates.value = response.data
-      total.value = response.total
-    } else {
-      templates.value = []
-      total.value = 0
-    }
+    const response: DiyTemplateListResponse = await getTemplateList(params)
+    templates.value = response.data || []
+    total.value = response.total || 0
   } catch (error) {
     console.error('Failed to load templates:', error)
     templates.value = []

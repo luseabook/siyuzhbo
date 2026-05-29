@@ -88,6 +88,9 @@ type LiveRoom struct {
 	EnablePlayback bool                `json:"enable_playback"`
 	IsVisible      bool                `json:"is_visible"`
 	UseRts         bool                `json:"use_rts"` // 是否使用 RTS 超低延迟播放，默认 false 使用 FLV
+	AnchorID       string              `json:"anchor_id,omitempty"`
+	AnchorName     string              `json:"anchor_name,omitempty"`
+	AnchorAvatar   string              `json:"anchor_avatar,omitempty"`
 	// Feature switches (Requirements 11.6, 11.7, 11.8)
 	Features *LiveRoomFeatures `json:"features,omitempty"`
 	// Marquee settings (Requirements 11.9)
@@ -175,6 +178,7 @@ type CreateRoomRequest struct {
 	Password       string              `json:"password"`
 	ScheduledAt    *time.Time          `json:"scheduled_at"`
 	EnablePlayback bool                `json:"enable_playback"`
+	AnchorID       string              `json:"anchor_id"`
 	Features       *LiveRoomFeatures   `json:"features"`
 	Marquee        *LiveRoomMarquee    `json:"marquee"`
 	SignIn         *LiveRoomSignIn     `json:"sign_in"`
@@ -197,6 +201,7 @@ type UpdateRoomRequest struct {
 	EnablePlayback *bool                `json:"enable_playback"`
 	IsVisible      *bool                `json:"is_visible"`
 	UseRts         *bool                `json:"use_rts"`
+	AnchorID       *string              `json:"anchor_id"`
 	Features       *LiveRoomFeatures    `json:"features"`
 	Marquee        *LiveRoomMarquee     `json:"marquee"`
 	SignIn         *LiveRoomSignIn      `json:"sign_in"`

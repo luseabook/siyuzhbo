@@ -119,19 +119,7 @@ import { HistoryManager, type HistoryState } from './HistoryManager'
 import type { DIYComponent, PageSettings, FooterConfig, ComponentConfig, DiyPageConfig } from './components/types'
 import { defaultPageSettings, defaultFooterConfig, createComponent } from './components/defaults'
 import { serializeConfig, deserializeConfig } from './serialization'
-import type { PageConfig as ApiPageConfig, DiyComponent as ApiDiyComponent } from '@/api/diy'
-
-// Template type from TemplateLibrary
-interface DiyTemplate {
-  id: string
-  name: string
-  category: string
-  thumbnail: string
-  config: DiyPageConfig | null
-  is_system: boolean
-  created_at: string
-  updated_at: string
-}
+import type { DiyTemplate, PageConfig as ApiPageConfig, DiyComponent as ApiDiyComponent } from '@/api/diy'
 
 // Props
 const props = defineProps<{

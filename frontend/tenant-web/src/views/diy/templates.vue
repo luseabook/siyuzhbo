@@ -234,17 +234,10 @@ async function loadPageList() {
   try {
     // 不传type参数，获取所有类型的页面
     const params = { page: currentPage.value, per_page: perPage.value }
-    const res = await getDiyPageList(params) as any
-    let list: DiyPage[] = []
-    if (res?.data?.data && Array.isArray(res.data.data)) {
-      list = res.data.data
-      total.value = res.data.total || 0
-    } else if (res?.data && Array.isArray(res.data)) {
-      list = res.data
-      total.value = res.total || 0
-    }
+    const res = await getDiyPageList(params)
     // 直接使用后端返回的列表，不再前端过滤
-    pageList.value = list
+    pageList.value = Array.isArray(res.data) ? res.data : []
+    total.value = res.total || 0
   } catch {
     pageList.value = []
     total.value = 0
@@ -265,11 +258,10 @@ async function confirmCreatePage() {
   }
   creating.value = true
   try {
-    const res = await createDiyPage({ name: newPageForm.value.name, type: 'home' }) as any
+    const page = await createDiyPage({ name: newPageForm.value.name, type: 'home' })
     createDialogVisible.value = false
     ElMessage.success('创建成功')
-    const pageId = res?.data?.id || res?.id
-    if (pageId) router.push(`/diy/editor/${pageId}`)
+    if (page.id) router.push(`/diy/editor/${page.id}`)
     else loadPageList()
   } catch (e: any) {
     ElMessage.error(e.response?.data?.error || '创建失败')
@@ -287,10 +279,9 @@ function previewPage(row: DiyPage) {
 async function copyPage(row: DiyPage) {
   try {
     await ElMessageBox.confirm(`确定要复制页面"${row.name}"吗？`, '复制页面', { type: 'info' })
-    const res = await copyDiyPage(row.id) as any
+    const page = await copyDiyPage(row.id)
     ElMessage.success('复制成功')
-    const pageId = res?.data?.id || res?.id
-    if (pageId) router.push(`/diy/editor/${pageId}`)
+    if (page.id) router.push(`/diy/editor/${page.id}`)
     else loadPageList()
   } catch (e: any) {
     if (e !== 'cancel') ElMessage.error(e.response?.data?.error || '复制失败')
@@ -347,10 +338,9 @@ async function useTemplate(tpl: DiyTemplate) {
         page: data.pageConfig,
         components: data.components
       }
-    }) as any
+    })
     ElMessage.success(`已基于「${tpl.name}」创建页面`)
-    const pageId = res?.data?.id || res?.id
-    if (pageId) router.push(`/diy/editor/${pageId}`)
+    if (res.id) router.push(`/diy/editor/${res.id}`)
     else loadPageList()
   } catch (e: any) {
     ElMessage.error(e.response?.data?.error || '创建失败')

@@ -1,5 +1,26 @@
 import request from './request'
 
+interface ApiEnvelope<T> {
+  code?: number
+  data?: T
+  message?: string
+  error?: string
+}
+
+function unwrapData<T>(response: T | ApiEnvelope<T>): T {
+  const keys = response && typeof response === 'object' ? Object.keys(response) : []
+  if (
+    response &&
+    typeof response === 'object' &&
+    'data' in response &&
+    (keys.length === 1 || 'code' in response || 'message' in response || 'error' in response)
+  ) {
+    return (response as ApiEnvelope<T>).data as T
+  }
+
+  return response as T
+}
+
 // 装修页面类型
 export interface DiyPage {
   id: string
@@ -108,19 +129,27 @@ export interface DiyPageListResponse {
 
 // API 接口
 export function getDiyPageList(params?: { type?: string; page?: number; per_page?: number }) {
-  return request.get<DiyPageListResponse>('/operator/diy/pages', { params })
+  return request
+    .get<DiyPageListResponse | ApiEnvelope<DiyPageListResponse>>('/operator/diy/pages', { params })
+    .then(unwrapData)
 }
 
 export function getDiyPage(id: string) {
-  return request.get<DiyPage>(`/operator/diy/pages/${id}`)
+  return request
+    .get<DiyPage | ApiEnvelope<DiyPage>>(`/operator/diy/pages/${id}`)
+    .then(unwrapData)
 }
 
 export function createDiyPage(data: Partial<DiyPage>) {
-  return request.post<DiyPage>('/operator/diy/pages', data)
+  return request
+    .post<DiyPage | ApiEnvelope<DiyPage>>('/operator/diy/pages', data)
+    .then(unwrapData)
 }
 
 export function updateDiyPage(id: string, data: Partial<DiyPage>) {
-  return request.put<DiyPage>(`/operator/diy/pages/${id}`, data)
+  return request
+    .put<DiyPage | ApiEnvelope<DiyPage>>(`/operator/diy/pages/${id}`, data)
+    .then(unwrapData)
 }
 
 export function deleteDiyPage(id: string) {
@@ -128,24 +157,34 @@ export function deleteDiyPage(id: string) {
 }
 
 export function copyDiyPage(id: string) {
-  return request.post<DiyPage>(`/operator/diy/pages/${id}/copy`)
+  return request
+    .post<DiyPage | ApiEnvelope<DiyPage>>(`/operator/diy/pages/${id}/copy`)
+    .then(unwrapData)
 }
 
 export function publishDiyPage(id: string) {
-  return request.post<DiyPage>(`/operator/diy/pages/${id}/publish`)
+  return request
+    .post<DiyPage | ApiEnvelope<DiyPage>>(`/operator/diy/pages/${id}/publish`)
+    .then(unwrapData)
 }
 
 export function getHomePage() {
-  return request.get<DiyPage>('/operator/diy/home')
+  return request
+    .get<DiyPage | ApiEnvelope<DiyPage>>('/operator/diy/home')
+    .then(unwrapData)
 }
 
 export function setHomePage(id: string) {
-  return request.post<DiyPage>(`/operator/diy/pages/${id}/set-home`)
+  return request
+    .post<DiyPage | ApiEnvelope<DiyPage>>(`/operator/diy/pages/${id}/set-home`)
+    .then(unwrapData)
 }
 
 // 获取预览页面配置（公开接口，用于预览）
 export function getPreviewPage(id: string) {
-  return request.get<DiyPage>(`/public/diy/pages/${id}`)
+  return request
+    .get<DiyPage | ApiEnvelope<DiyPage>>(`/public/diy/pages/${id}`)
+    .then(unwrapData)
 }
 
 // ============ 主题风格配置 ============
@@ -164,7 +203,9 @@ export interface ThemeConfig {
 }
 
 export function getThemeConfig() {
-  return request.get<ThemeConfig>('/operator/diy/theme')
+  return request
+    .get<ThemeConfig | ApiEnvelope<ThemeConfig>>('/operator/diy/theme')
+    .then(unwrapData)
 }
 
 export function saveThemeConfig(data: ThemeConfig) {
@@ -189,7 +230,9 @@ export interface FloatingMenuConfig {
 }
 
 export function getFloatingMenuConfig() {
-  return request.get<FloatingMenuConfig>('/operator/diy/floating-menu')
+  return request
+    .get<FloatingMenuConfig | ApiEnvelope<FloatingMenuConfig>>('/operator/diy/floating-menu')
+    .then(unwrapData)
 }
 
 export function saveFloatingMenuConfig(data: FloatingMenuConfig) {
@@ -227,7 +270,9 @@ export interface UserCenterConfig {
 }
 
 export function getUserCenterConfig() {
-  return request.get<UserCenterConfig>('/operator/diy/user-center')
+  return request
+    .get<UserCenterConfig | ApiEnvelope<UserCenterConfig>>('/operator/diy/user-center')
+    .then(unwrapData)
 }
 
 export function saveUserCenterConfig(data: UserCenterConfig) {
@@ -252,7 +297,9 @@ export interface CategoryConfig {
 }
 
 export function getCategoryConfig() {
-  return request.get<CategoryConfig>('/operator/diy/category')
+  return request
+    .get<CategoryConfig | ApiEnvelope<CategoryConfig>>('/operator/diy/category')
+    .then(unwrapData)
 }
 
 export function saveCategoryConfig(data: CategoryConfig) {
@@ -287,7 +334,9 @@ export interface ProductDetailConfig {
 }
 
 export function getProductDetailConfig() {
-  return request.get<ProductDetailConfig>('/operator/diy/product-detail')
+  return request
+    .get<ProductDetailConfig | ApiEnvelope<ProductDetailConfig>>('/operator/diy/product-detail')
+    .then(unwrapData)
 }
 
 export function saveProductDetailConfig(data: ProductDetailConfig) {
@@ -333,17 +382,23 @@ export interface ApplyTemplateRequest {
 
 // 获取模板列表
 export function getTemplateList(params?: { category?: string; page?: number; per_page?: number }) {
-  return request.get<DiyTemplateListResponse>('/operator/diy/templates', { params })
+  return request
+    .get<DiyTemplateListResponse | ApiEnvelope<DiyTemplateListResponse>>('/operator/diy/templates', { params })
+    .then(unwrapData)
 }
 
 // 获取模板详情
 export function getTemplate(id: string) {
-  return request.get<DiyTemplate>(`/operator/diy/templates/${id}`)
+  return request
+    .get<DiyTemplate | ApiEnvelope<DiyTemplate>>(`/operator/diy/templates/${id}`)
+    .then(unwrapData)
 }
 
 // 创建模板
 export function createTemplate(data: CreateTemplateRequest) {
-  return request.post<DiyTemplate>('/operator/diy/templates', data)
+  return request
+    .post<DiyTemplate | ApiEnvelope<DiyTemplate>>('/operator/diy/templates', data)
+    .then(unwrapData)
 }
 
 // 删除模板
@@ -353,10 +408,14 @@ export function deleteTemplate(id: string) {
 
 // 应用模板到页面
 export function applyTemplate(pageId: string, templateId: string) {
-  return request.post<DiyPage>(`/operator/diy/pages/${pageId}/apply-template`, { template_id: templateId })
+  return request
+    .post<DiyPage | ApiEnvelope<DiyPage>>(`/operator/diy/pages/${pageId}/apply-template`, { template_id: templateId })
+    .then(unwrapData)
 }
 
 // 将页面保存为模板
 export function savePageAsTemplate(pageId: string, data: SaveAsTemplateRequest) {
-  return request.post<DiyTemplate>(`/operator/diy/pages/${pageId}/save-as-template`, data)
+  return request
+    .post<DiyTemplate | ApiEnvelope<DiyTemplate>>(`/operator/diy/pages/${pageId}/save-as-template`, data)
+    .then(unwrapData)
 }

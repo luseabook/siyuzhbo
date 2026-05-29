@@ -106,14 +106,11 @@
           <van-icon wx:else name="success" size="24rpx" color="rgba(255,255,255,0.8)"/>
         </view>
       </view>
-      <!-- 在线用户头像列 + 关闭按钮 -->
+      <!-- 在线用户头像列 -->
       <view class="v-top-right">
         <view class="v-online-users" wx:if="{{onlineUsers.length > 0}}">
           <image wx:for="{{onlineUsers}}" wx:key="id" wx:if="{{index < 3}}" class="v-online-avatar" src="{{item.avatar || '/assets/images/default-avatar.png'}}"/>
           <view class="v-online-count">{{roomInfo.view_count || 0}}</view>
-        </view>
-        <view class="v-close-btn" bindtap="goBack">
-          <van-icon name="cross" size="36rpx" color="#fff"/>
         </view>
       </view>
     </view>
@@ -160,7 +157,7 @@
         <!-- 普通弹幕 -->
         <block wx:else>
           <view class="v-chat-bubble">
-            <image wx:if="{{item.avatar}}" class="v-chat-avatar" src="{{item.avatar}}"/>
+            <image class="v-chat-avatar" src="{{item.avatar || '/assets/images/default-avatar.png'}}"/>
             <view class="v-chat-body">
               <view class="v-chat-meta">
                 <view wx:if="{{item.level}}" class="v-level-badge" style="background:{{item.level >= 5 ? 'linear-gradient(135deg,#ff6b6b,#ffa500)' : item.level >= 3 ? 'linear-gradient(135deg,#667eea,#764ba2)' : 'linear-gradient(135deg,#74b9ff,#0984e3)'}}">{{'Lv.' + (item.level || 1)}}</view>
@@ -248,7 +245,7 @@
       <view wx:for="{{likeAnimations}}" wx:key="id" class="v-like-heart" style="left:{{item.left}}rpx; font-size:{{item.size}}rpx; animation-delay:{{item.delay}}ms; animation-duration:{{item.duration}}ms;">{{item.emoji}}</view>
     </view>
 
-    <!-- 底部操作栏：输入框 + 快捷表情 + 购物袋 + 点赞 + 分享 -->
+    <!-- 底部操作栏：输入框 + 快捷表情 + 购物袋 + 点赞 -->
     <view class="v-bottom-bar">
       <view class="v-input-box">
         <input 
@@ -278,10 +275,6 @@
           <van-icon name="good-job-o" size="44rpx" color="{{likeCombo > 0 ? '#ff4d4f' : '#fff'}}"/>
           <view wx:if="{{likeCombo > 1}}" class="v-like-combo">x{{likeCombo}}</view>
         </view>
-        <!-- 分享按钮 -->
-        <button class="v-bottom-btn v-share-btn" open-type="share">
-          <van-icon name="share-o" size="44rpx" color="#fff"/>
-        </button>
       </view>
     </view>
 
@@ -361,9 +354,6 @@
               {{isFollowed ? '已关注' : '+关注'}}
             </view>
           </view>
-          <view class="close-btn" bindtap="goBack">
-            <van-icon name="cross" size="40rpx" color="#fff"/>
-          </view>
         </view>
       </view>
 
@@ -419,8 +409,13 @@
             <text class="enter-content">{{item.nickname}} 进入直播间</text>
           </block>
           <block wx:else>
-            <text class="danmaku-nickname">{{item.nickname}}</text>
-            <text class="danmaku-content">{{item.content}}</text>
+            <view class="danmaku-chat">
+              <image class="danmaku-avatar" src="{{item.avatar || '/assets/images/default-avatar.png'}}"/>
+              <view class="danmaku-chat-body">
+                <text class="danmaku-nickname">{{item.nickname}}</text>
+                <text class="danmaku-content">{{item.content}}</text>
+              </view>
+            </view>
           </block>
         </view>
         <view id="danmaku-bottom"></view>
@@ -440,9 +435,6 @@
           <view class="action-btn" bindtap="onLike">
             <van-icon name="like-o" size="44rpx" color="#ff4d4f"/>
           </view>
-          <button class="action-btn share-btn" open-type="share">
-            <van-icon name="share-o" size="44rpx" color="#fff"/>
-          </button>
         </view>
       </view>
     </view>
