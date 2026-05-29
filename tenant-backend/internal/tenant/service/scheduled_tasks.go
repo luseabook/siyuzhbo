@@ -343,7 +343,7 @@ func (s *ScheduledTaskService) cancelExpiredOrders(ctx context.Context) error {
 		var orderIDs []string
 		err = s.db.WithContext(tenantCtx).
 			Table(ordersTable).
-			Where("pay_status = ? AND created_at < ?", "unpaid", expireTime).
+			Where("status = ? AND created_at < ?", "pending", expireTime).
 			Pluck("id", &orderIDs).Error
 		if err != nil {
 			return err

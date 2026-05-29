@@ -43,3 +43,28 @@ func TestShopDIYConfigMigrationStatements(t *testing.T) {
 		}
 	}
 }
+
+func TestUserCartMigrationStatements(t *testing.T) {
+	statements := userCartMigrationStatements("tenant_test")
+	sql := strings.Join(statements, "\n")
+
+	required := []string{
+		`CREATE TABLE IF NOT EXISTS "tenant_test".cart_items`,
+		"user_id VARCHAR(36) NOT NULL",
+		"product_id VARCHAR(36) NOT NULL",
+		"selected BOOLEAN DEFAULT true",
+		`CREATE INDEX IF NOT EXISTS idx_cart_items_user_id ON "tenant_test".cart_items(user_id)`,
+		`CREATE INDEX IF NOT EXISTS idx_cart_items_product_id ON "tenant_test".cart_items(product_id)`,
+		`ALTER TABLE "tenant_test".cart_items OWNER TO live_user`,
+		`GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "tenant_test".cart_items TO live_user`,
+	}
+	for _, fragment := range required {
+		if !strings.Contains(sql, fragment) {
+			t.Fatalf("migration SQL missing %q:\n%s", fragment, sql)
+		}
+	}
+
+	if strings.Contains(sql, "product_id UUID") {
+		t.Fatalf("product_id must match products.id VARCHAR(36), got UUID in:\n%s", sql)
+	}
+}

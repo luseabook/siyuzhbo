@@ -62,7 +62,6 @@ func (m *mockProfileStore) update(userID string, req *UpdateUserProfileRequest) 
 	return m.get(userID)
 }
 
-
 // TestProfileUpdateRoundTrip_Property tests that profile updates are correctly
 // reflected when the profile is subsequently retrieved.
 // **Feature: user-profile-management, Property 2: Profile update round-trip consistency**
@@ -131,7 +130,7 @@ func TestProfileUpdateRoundTrip_Property(t *testing.T) {
 		gen.AlphaString().SuchThat(func(s string) bool { return len(s) > 0 && len(s) <= 36 }), // userID
 		gen.AlphaString().SuchThat(func(s string) bool { return len(s) > 0 && len(s) <= 50 }), // nickname (valid: non-empty, <= 50 chars)
 		gen.Const("https://example.com/avatar.jpg"),                                           // avatar (valid URL)
-		gen.IntRange(0, 2),                                                                    // gender (0, 1, or 2)
+		gen.IntRange(0, 2), // gender (0, 1, or 2)
 	))
 
 	// Property: Partial updates only change specified fields
@@ -201,7 +200,6 @@ func TestProfileUpdateRoundTrip_Property(t *testing.T) {
 
 	properties.TestingRun(t)
 }
-
 
 // TestValidationRejection_Property tests that invalid inputs are correctly rejected
 // This is a supporting test for the round-trip property
@@ -287,7 +285,6 @@ func TestURLValidation(t *testing.T) {
 		})
 	}
 }
-
 
 // **Feature: user-profile-management, Property 4: Tenant isolation**
 // **Validates: Requirements 3.1, 3.2**
@@ -467,9 +464,9 @@ func TestTenantIsolation_Property(t *testing.T) {
 
 			return true
 		},
-		genDistinctPair(15), // tenantA, tenantB (guaranteed distinct)
+		genDistinctPair(15),        // tenantA, tenantB (guaranteed distinct)
 		genNonEmptyAlphaString(20), // userID
-		genDistinctPair(25), // nicknameA, nicknameB (guaranteed distinct)
+		genDistinctPair(25),        // nicknameA, nicknameB (guaranteed distinct)
 	))
 
 	// Property: UpdateProfile only modifies data in the requesting user's tenant
@@ -532,7 +529,7 @@ func TestTenantIsolation_Property(t *testing.T) {
 
 			return true
 		},
-		genDistinctPair(15), // tenantA, tenantB (guaranteed distinct)
+		genDistinctPair(15),        // tenantA, tenantB (guaranteed distinct)
 		genNonEmptyAlphaString(20), // userID
 		genNonEmptyAlphaString(25), // originalNickname
 		genNonEmptyAlphaString(25), // newNickname
@@ -577,11 +574,11 @@ func TestInvalidAvatarURLRejection_Property(t *testing.T) {
 		func(path string) bool {
 			// Generate URLs without proper scheme
 			invalidURLs := []string{
-				path,                        // just a path
-				"ftp://" + path + ".com",    // wrong scheme
-				"file://" + path,            // wrong scheme
-				"mailto:" + path,            // wrong scheme
-				"//" + path + ".com",        // protocol-relative (no scheme)
+				path,                     // just a path
+				"ftp://" + path + ".com", // wrong scheme
+				"file://" + path,         // wrong scheme
+				"mailto:" + path,         // wrong scheme
+				"//" + path + ".com",     // protocol-relative (no scheme)
 			}
 
 			for _, invalidURL := range invalidURLs {
@@ -605,8 +602,8 @@ func TestInvalidAvatarURLRejection_Property(t *testing.T) {
 	properties.Property("avatar URL without host is rejected", prop.ForAll(
 		func(path string) bool {
 			invalidURLs := []string{
-				"https:///" + path,  // missing host
-				"http:///" + path,   // missing host
+				"https:///" + path, // missing host
+				"http:///" + path,  // missing host
 			}
 
 			for _, invalidURL := range invalidURLs {
@@ -675,4 +672,17 @@ func TestInvalidAvatarURLRejection_Property(t *testing.T) {
 	))
 
 	properties.TestingRun(t)
+}
+
+func TestValidateUpdateRequestAcceptsLocalUploadAvatarPath(t *testing.T) {
+	svc := &UserProfileService{}
+	avatar := "/uploads/images/avatar/avatar-1.jpg"
+
+	req := &UpdateUserProfileRequest{
+		Avatar: &avatar,
+	}
+
+	if err := svc.ValidateUpdateRequest(req); err != nil {
+		t.Fatalf("ValidateUpdateRequest returned error for local upload avatar: %v", err)
+	}
 }

@@ -42,6 +42,15 @@ func skipLargeUploadBodyLimit(c echo.Context) bool {
 	return isLargeUploadRequestPath(c.Request().URL.Path)
 }
 
+func registerPublicShopConfigRoutes(api *echo.Group, public *echo.Group, shopConfigHandler *handler.ShopConfigHandler) {
+	public.GET("/shop/config", shopConfigHandler.GetConfig)                          // Get shop config for mini program
+	public.GET("/shop/customer-service", shopConfigHandler.GetCustomerServiceConfig) // Get customer service config (21.3)
+	public.GET("/agreement/config", shopConfigHandler.GetAgreementConfig)            // Get public user agreement and privacy policy
+
+	// Legacy mini program builds used this public endpoint before /public was added.
+	api.GET("/shop/customer-service", shopConfigHandler.GetCustomerServiceConfig)
+}
+
 // SetupTenantRoutes configures all routes for tenant system
 func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *redis.Client, log *logger.Logger, cfg *config.Config) {
 	// Create context for initialization
@@ -196,9 +205,7 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 	// Public shop config (for mini program to get shop info)
 	publicShopConfigService := service.NewShopConfigService(db, log)
 	publicShopConfigHandler := handler.NewShopConfigHandler(publicShopConfigService)
-	public.GET("/shop/config", publicShopConfigHandler.GetConfig)                          // Get shop config for mini program
-	public.GET("/shop/customer-service", publicShopConfigHandler.GetCustomerServiceConfig) // Get customer service config (21.3)
-	public.GET("/agreement/config", publicShopConfigHandler.GetAgreementConfig)            // Get public user agreement and privacy policy
+	registerPublicShopConfigRoutes(api, public, publicShopConfigHandler)
 
 	// Public shop routes (no auth required, for mini program)
 	publicShop := public.Group("/shop")

@@ -1,6 +1,12 @@
 package router
 
-import "testing"
+import (
+	"testing"
+
+	"live-commerce-tenant/internal/tenant/handler"
+
+	"github.com/labstack/echo/v4"
+)
 
 func TestIsLargeUploadRequestPath(t *testing.T) {
 	tests := []struct {
@@ -21,5 +27,35 @@ func TestIsLargeUploadRequestPath(t *testing.T) {
 				t.Fatalf("isLargeUploadRequestPath(%q)=%v want=%v", tt.path, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestRegisterPublicShopConfigRoutesIncludesLegacyCustomerServicePath(t *testing.T) {
+	e := echo.New()
+	api := e.Group("/api/v1")
+	public := api.Group("/public")
+	shopConfigHandler := &handler.ShopConfigHandler{}
+
+	registerPublicShopConfigRoutes(api, public, shopConfigHandler)
+
+	routes := e.Routes()
+	wantPaths := map[string]bool{
+		"/api/v1/public/shop/customer-service": false,
+		"/api/v1/shop/customer-service":        false,
+	}
+
+	for _, route := range routes {
+		if route.Method != "GET" {
+			continue
+		}
+		if _, ok := wantPaths[route.Path]; ok {
+			wantPaths[route.Path] = true
+		}
+	}
+
+	for path, found := range wantPaths {
+		if !found {
+			t.Fatalf("expected GET route %s to be registered", path)
+		}
 	}
 }

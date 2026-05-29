@@ -396,6 +396,14 @@ func migrateSchema(db *sql.DB, schema string) {
 		}
 	}
 	fmt.Println("✓ shop_diy_configs unique key ready")
+
+	for _, statement := range userCartMigrationStatements(schema) {
+		if _, err := db.Exec(statement); err != nil {
+			log.Printf("Failed to apply cart_items migration: %v", err)
+			return
+		}
+	}
+	fmt.Println("✓ cart_items table ready")
 }
 
 func productCommissionPolicyMigrationStatements(schema string) []string {
@@ -452,6 +460,32 @@ func shopDIYConfigMigrationStatements(schema string) []string {
 		)
 	`, table, table),
 		fmt.Sprintf(`CREATE UNIQUE INDEX IF NOT EXISTS idx_shop_diy_configs_tenant_type_unique ON %s(tenant_id, config_type)`, table),
+	}
+}
+
+func userCartMigrationStatements(schema string) []string {
+	schemaName := quoteIdentifier(schema)
+	table := schemaName + ".cart_items"
+
+	return []string{
+		fmt.Sprintf(`
+		CREATE TABLE IF NOT EXISTS %s (
+			id VARCHAR(36) PRIMARY KEY,
+			user_id VARCHAR(36) NOT NULL,
+			product_id VARCHAR(36) NOT NULL,
+			sku_id VARCHAR(36),
+			quantity INT NOT NULL DEFAULT 1,
+			selected BOOLEAN DEFAULT true,
+			created_at TIMESTAMP DEFAULT NOW(),
+			updated_at TIMESTAMP DEFAULT NOW()
+		)
+	`, table),
+		fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_cart_items_user_id ON %s(user_id)`, table),
+		fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_cart_items_product_id ON %s(product_id)`, table),
+		fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_cart_items_user_product_sku ON %s(user_id, product_id, sku_id)`, table),
+		fmt.Sprintf(`GRANT USAGE ON SCHEMA %s TO live_user`, schemaName),
+		fmt.Sprintf(`ALTER TABLE %s OWNER TO live_user`, table),
+		fmt.Sprintf(`GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE %s TO live_user`, table),
 	}
 }
 

@@ -745,6 +745,20 @@ type CustomerServiceConfig struct {
 	URL    string `json:"url"`
 }
 
+func (c CustomerServiceConfig) MarshalJSON() ([]byte, error) {
+	type customerServiceConfigJSON struct {
+		CorpID      string `json:"corp_id"`
+		CorpIDCamel string `json:"corpId"`
+		URL         string `json:"url"`
+	}
+
+	return json.Marshal(customerServiceConfigJSON{
+		CorpID:      c.CorpID,
+		CorpIDCamel: c.CorpID,
+		URL:         c.URL,
+	})
+}
+
 // GetCustomerServiceConfig returns customer service configuration for mini program
 // Requirements 21.3: Return corpId and url for wx.openCustomerServiceChat
 func (s *ShopConfigService) GetCustomerServiceConfig(ctx context.Context, tenantSchema string) (*CustomerServiceConfig, error) {

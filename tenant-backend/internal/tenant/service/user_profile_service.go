@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"path"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -38,11 +39,11 @@ type UpdateUserProfileRequest struct {
 
 // Validation errors
 var (
-	ErrUserNotFound       = errors.New("user not found")
-	ErrEmptyNickname      = errors.New("nickname cannot be empty")
-	ErrNicknameTooLong    = errors.New("nickname exceeds 50 characters")
-	ErrInvalidAvatarURL   = errors.New("invalid avatar URL format")
-	ErrTenantNotFound     = errors.New("tenant context not found")
+	ErrUserNotFound     = errors.New("user not found")
+	ErrEmptyNickname    = errors.New("nickname cannot be empty")
+	ErrNicknameTooLong  = errors.New("nickname exceeds 50 characters")
+	ErrInvalidAvatarURL = errors.New("invalid avatar URL format")
+	ErrTenantNotFound   = errors.New("tenant context not found")
 )
 
 // UserProfileService handles user profile operations
@@ -55,7 +56,6 @@ type UserProfileService struct {
 func NewUserProfileService(db *database.PostgresPool, log *logger.Logger) *UserProfileService {
 	return &UserProfileService{db: db, log: log}
 }
-
 
 // GetProfile retrieves the user profile by user ID
 // Requirements 1.1, 1.4, 3.1: Get profile with tenant isolation
@@ -123,8 +123,9 @@ func (s *UserProfileService) ValidateUpdateRequest(req *UpdateUserProfileRequest
 
 	// Validate avatar URL if provided
 	// Requirements 2.4: Reject invalid avatar URL
-	if req.Avatar != nil && *req.Avatar != "" {
-		if !isValidURL(*req.Avatar) {
+	if req.Avatar != nil {
+		avatar := strings.TrimSpace(*req.Avatar)
+		if avatar != "" && !isValidAvatarURL(avatar) {
 			return ErrInvalidAvatarURL
 		}
 	}
@@ -139,6 +140,10 @@ func (s *UserProfileService) ValidateUpdateRequest(req *UpdateUserProfileRequest
 	return nil
 }
 
+func isValidAvatarURL(str string) bool {
+	return isValidURL(str) || isValidUploadPath(str)
+}
+
 // isValidURL checks if a string is a valid URL
 func isValidURL(str string) bool {
 	u, err := url.Parse(str)
@@ -149,6 +154,14 @@ func isValidURL(str string) bool {
 	return (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
 }
 
+func isValidUploadPath(str string) bool {
+	if !strings.HasPrefix(str, "/uploads/") {
+		return false
+	}
+
+	cleaned := path.Clean(str)
+	return cleaned == str && strings.HasPrefix(cleaned, "/uploads/")
+}
 
 // UpdateProfile updates the user profile
 // Requirements 2.1, 2.5, 3.2: Update profile with validation and tenant isolation
@@ -179,10 +192,11 @@ func (s *UserProfileService) UpdateProfile(ctx context.Context, userID string, r
 
 	if req.Avatar != nil {
 		updates = append(updates, fmt.Sprintf("avatar = $%d", argIndex))
-		if *req.Avatar == "" {
+		avatar := strings.TrimSpace(*req.Avatar)
+		if avatar == "" {
 			args = append(args, sql.NullString{})
 		} else {
-			args = append(args, *req.Avatar)
+			args = append(args, avatar)
 		}
 		argIndex++
 	}
