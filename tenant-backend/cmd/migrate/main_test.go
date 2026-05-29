@@ -1,0 +1,29 @@
+package main
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestProductCommissionPolicyMigrationStatements(t *testing.T) {
+	statements := productCommissionPolicyMigrationStatements("tenant_test")
+	sql := strings.Join(statements, "\n")
+
+	required := []string{
+		`CREATE TABLE IF NOT EXISTS "tenant_test".product_commission_policy`,
+		"product_id VARCHAR(36) NOT NULL",
+		"CONSTRAINT uk_product_commission_product UNIQUE (tenant_id, product_id)",
+		`ALTER TABLE "tenant_test".product_commission_policy OWNER TO live_user`,
+		`GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "tenant_test".product_commission_policy TO live_user`,
+		`CREATE INDEX IF NOT EXISTS idx_pcp_product_id ON "tenant_test".product_commission_policy(product_id)`,
+	}
+	for _, fragment := range required {
+		if !strings.Contains(sql, fragment) {
+			t.Fatalf("migration SQL missing %q:\n%s", fragment, sql)
+		}
+	}
+
+	if strings.Contains(sql, "product_id UUID") {
+		t.Fatalf("product_id must match products.id VARCHAR(36), got UUID in:\n%s", sql)
+	}
+}

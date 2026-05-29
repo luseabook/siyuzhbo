@@ -1,6 +1,6 @@
 // app.js
 const { checkTokenOnLaunch } = require('./utils/loginInterceptor')
-const { featureSwitchStore } = require('./store/featureSwitch')
+const { featureSwitchStore, isReviewHiddenFeature } = require('./store/featureSwitch')
 const { userStore } = require('./store/user')
 
 App({
@@ -128,7 +128,7 @@ App({
     
     // 降级使用 globalData
     const config = this.globalData.featureSwitch
-    if (!config) return true
+    if (!config) return !isReviewHiddenFeature(feature)
     
     // 审核模式下隐藏直播、分销、秒杀、拼团、优惠券、红包
     if (config.review_mode) {

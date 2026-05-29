@@ -2,6 +2,7 @@ package router
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"live-commerce-tenant/api/models"
@@ -20,6 +21,26 @@ import (
 	"github.com/labstack/echo/v4"
 	echoMiddleware "github.com/labstack/echo/v4/middleware"
 )
+
+func isLargeUploadRequestPath(path string) bool {
+	uploadPrefixes := []string{
+		"/api/v1/operator/upload",
+		"/api/v1/upload",
+	}
+	for _, prefix := range uploadPrefixes {
+		if path == prefix || strings.HasPrefix(path, prefix+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+func skipLargeUploadBodyLimit(c echo.Context) bool {
+	if c == nil || c.Request() == nil || c.Request().URL == nil {
+		return false
+	}
+	return isLargeUploadRequestPath(c.Request().URL.Path)
+}
 
 // SetupTenantRoutes configures all routes for tenant system
 func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *redis.Client, log *logger.Logger, cfg *config.Config) {
@@ -144,7 +165,10 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 	e.Use(middleware.LoggerMiddleware(log))
 	e.Use(middleware.CORSMiddleware())
 	e.Use(middleware.MetricsMiddlewareWithService("tenant"))
-	e.Use(echoMiddleware.BodyLimit("10M"))
+	e.Use(echoMiddleware.BodyLimitWithConfig(echoMiddleware.BodyLimitConfig{
+		Skipper: skipLargeUploadBodyLimit,
+		Limit:   "10M",
+	}))
 
 	// Health check (no tenant context required)
 	e.GET("/health", func(c echo.Context) error {
@@ -159,7 +183,10 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 
 	// API v1 group - all API routes require tenant context
 	api := e.Group("/api/v1")
-	api.Use(echoMiddleware.BodyLimit("2M"))
+	api.Use(echoMiddleware.BodyLimitWithConfig(echoMiddleware.BodyLimitConfig{
+		Skipper: skipLargeUploadBodyLimit,
+		Limit:   "2M",
+	}))
 	api.Use(middleware.TenantMiddlewareWithConfig(db, cfg.TenantID)) // Multi-tenant schema isolation
 
 	// Public routes (tenant context required, but no auth)
@@ -171,6 +198,7 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 	publicShopConfigHandler := handler.NewShopConfigHandler(publicShopConfigService)
 	public.GET("/shop/config", publicShopConfigHandler.GetConfig)                          // Get shop config for mini program
 	public.GET("/shop/customer-service", publicShopConfigHandler.GetCustomerServiceConfig) // Get customer service config (21.3)
+	public.GET("/agreement/config", publicShopConfigHandler.GetAgreementConfig)            // Get public user agreement and privacy policy
 
 	// Public shop routes (no auth required, for mini program)
 	publicShop := public.Group("/shop")

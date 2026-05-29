@@ -142,7 +142,7 @@
   color: #333;
 }
 
-.phone-display text {
+.phone-number {
   margin-right: 12rpx;
 }
 
@@ -152,7 +152,7 @@
   gap: 24rpx;
 }
 
-.modal-footer button {
+.modal-action {
   flex: 1;
   height: 80rpx;
   line-height: 80rpx;
@@ -161,7 +161,7 @@
   border: none;
 }
 
-.modal-footer button::after {
+.modal-action::after {
   border: none;
 }
 
@@ -175,6 +175,6 @@
   color: #fff;
 }
 
-.btn-save[loading] {
+.btn-save-loading {
   opacity: 0.7;
 }

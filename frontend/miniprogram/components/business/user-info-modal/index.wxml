@@ -59,15 +59,15 @@
       <view class="form-item" wx:else>
         <text class="label">手机号</text>
         <view class="phone-display">
-          <text>{{phone}}</text>
+          <text class="phone-number">{{phone}}</text>
           <van-icon name="success" size="32rpx" color="#07c160" />
         </view>
       </view>
     </view>
 
     <view class="modal-footer">
-      <button class="btn-skip" bindtap="onSkip">跳过</button>
-      <button class="btn-save" bindtap="onSave" loading="{{saving}}">保存</button>
+      <button class="modal-action btn-skip" bindtap="onSkip">跳过</button>
+      <button class="modal-action btn-save {{saving ? 'btn-save-loading' : ''}}" bindtap="onSave" loading="{{saving}}">保存</button>
     </view>
   </view>
 </van-popup>

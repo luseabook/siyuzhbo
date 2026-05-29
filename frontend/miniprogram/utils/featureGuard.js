@@ -65,7 +65,7 @@ function checkPageAccess(pagePath) {
  */
 function isFeatureEnabled(feature) {
   // 优先使用 store
-  if (featureSwitchStore.loaded) {
+  if (featureSwitchStore.loaded || featureSwitchStore.config) {
     return featureSwitchStore.isEnabled(feature)
   }
   
@@ -75,8 +75,8 @@ function isFeatureEnabled(feature) {
     return app.isFeatureEnabled(feature)
   }
   
-  // 默认允许
-  return true
+  // 配置未加载完成时，store 对审核敏感功能保持 fail closed
+  return featureSwitchStore.isEnabled(feature)
 }
 
 /**
@@ -96,9 +96,9 @@ function guardPage(pagePath, options = {}) {
   if (!result.allowed) {
     // 审核模式下：静默重定向到首页，不显示任何提示
     // 这样审核员不会看到任何与直播/分销相关的内容
-    const inReviewMode = featureSwitchStore.reviewMode
+    const shouldSilentRedirect = silentRedirect && (featureSwitchStore.reviewMode || !featureSwitchStore.loaded)
     
-    if (inReviewMode && silentRedirect) {
+    if (shouldSilentRedirect) {
       // 直接重定向到首页，不显示任何弹窗或提示
       wx.reLaunch({ url: '/pages/index/index' })
     } else if (showModal) {

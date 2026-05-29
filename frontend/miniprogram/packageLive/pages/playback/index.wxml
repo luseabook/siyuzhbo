@@ -4,6 +4,7 @@
 <!--Requirements: 18.4 - 进度跳转与商品同步-->
 
 <view class="container">
+  <block wx:if="{{featureEnabled}}">
   <!-- 加载中 -->
   <view wx:if="{{loading}}" class="loading-container">
     <van-loading size="48rpx" vertical color="#fff">加载中...</van-loading>
@@ -244,4 +245,5 @@
       </view>
     </van-popup>
   </view>
+  </block>
 </view>

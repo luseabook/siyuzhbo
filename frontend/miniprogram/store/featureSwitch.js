@@ -1,6 +1,19 @@
 // store/featureSwitch.js - 功能开关状态管理
 // **Validates: Requirements 13.1, 13.2, 13.3, 13.4, 14.3, 14.4**
 
+const REVIEW_HIDDEN_FEATURES = {
+  live: true,
+  distribution: true,
+  seckill: true,
+  combination: true,
+  coupon: true,
+  red_packet: true
+}
+
+function isReviewHiddenFeature(feature) {
+  return REVIEW_HIDDEN_FEATURES[feature] === true
+}
+
 // 简化版功能开关 store，不依赖 mobx
 const featureSwitchStore = {
   // 状态
@@ -15,42 +28,46 @@ const featureSwitchStore = {
 
   get enableLive() {
     // 配置未加载完成时，默认隐藏直播（审核安全）
-    if (!this.loaded) return false
+    if (!this.loaded || !this.config) return false
     if (this.reviewMode) return false
     return this.config.enable_live !== false
   },
 
   get enableDistribution() {
     // 配置未加载完成时，默认隐藏分销（审核安全）
-    if (!this.loaded) return false
+    if (!this.loaded || !this.config) return false
     if (this.reviewMode) return false
     return this.config.enable_distribution !== false
   },
 
   get enableCoupon() {
-    // 审核模式下隐藏优惠券
+    // 配置未加载完成时，默认隐藏审核敏感能力
+    if (!this.loaded || !this.config) return false
     if (this.reviewMode) return false
-    return !this.config || this.config.enable_coupon !== false
+    return this.config.enable_coupon !== false
   },
 
   get enableRedPacket() {
-    // 审核模式下隐藏红包
+    // 配置未加载完成时，默认隐藏审核敏感能力
+    if (!this.loaded || !this.config) return false
     if (this.reviewMode) return false
-    return !this.config || this.config.enable_red_packet !== false
+    return this.config.enable_red_packet !== false
   },
 
   // 新增：秒杀功能开关
-  // 审核模式下隐藏秒杀
+  // 配置未加载完成时，默认隐藏审核敏感能力
   get enableSeckill() {
+    if (!this.loaded || !this.config) return false
     if (this.reviewMode) return false
-    return !this.config || this.config.enable_seckill !== false
+    return this.config.enable_seckill !== false
   },
 
   // 新增：拼团功能开关
-  // 审核模式下隐藏拼团
+  // 配置未加载完成时，默认隐藏审核敏感能力
   get enableCombination() {
+    if (!this.loaded || !this.config) return false
     if (this.reviewMode) return false
-    return !this.config || this.config.enable_combination !== false
+    return this.config.enable_combination !== false
   },
 
   // 新增：积分功能开关
@@ -83,15 +100,13 @@ const featureSwitchStore = {
 
   // 检查功能是否可用
   isEnabled(feature) {
-    if (!this.config) return true
+    if (!this.loaded || !this.config) {
+      return !isReviewHiddenFeature(feature)
+    }
 
     // 审核模式下隐藏直播、分销、秒杀、拼团、优惠券、红包
-    if (this.reviewMode) {
-      if (feature === 'live' || feature === 'distribution' ||
-        feature === 'seckill' || feature === 'combination' ||
-        feature === 'coupon' || feature === 'red_packet') {
-        return false
-      }
+    if (this.reviewMode && isReviewHiddenFeature(feature)) {
+      return false
     }
 
     const featureKey = 'enable_' + feature
@@ -129,4 +144,4 @@ const featureSwitchStore = {
   }
 }
 
-module.exports = { featureSwitchStore }
+module.exports = { featureSwitchStore, isReviewHiddenFeature }

@@ -2,12 +2,7 @@
 <!--Requirements: 18.1 - 回放列表展示-->
 
 <view class="container">
-  <!-- 功能未开放提示 -->
-  <view wx:if="{{!featureEnabled}}" class="feature-disabled">
-    <van-empty description="该功能暂未开放" />
-  </view>
-
-  <block wx:else>
+  <block wx:if="{{featureEnabled}}">
     <!-- 加载中 -->
     <view wx:if="{{loading && playbackList.length === 0}}" class="loading-container">
       <van-loading size="48rpx" vertical>加载中...</van-loading>

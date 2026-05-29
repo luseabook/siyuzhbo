@@ -1,11 +1,6 @@
 <!--packageLive/pages/list/index.wxml - 直播列表页-->
 <view class="container">
-  <!-- 功能未开放提示 -->
-  <view wx:if="{{!featureEnabled}}" class="feature-disabled">
-    <van-empty description="该功能暂未开放" />
-  </view>
-
-  <block wx:else>
+  <block wx:if="{{featureEnabled}}">
     <!-- Tab切换 -->
     <view class="tabs">
       <view 

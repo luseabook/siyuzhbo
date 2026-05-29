@@ -2,7 +2,18 @@
 // 性能测试 - 验证响应时间和资源使用
 // **Validates: Requirements 25.5, 27.1, 27.2, 27.3, 27.4, 27.5**
 
+import { readFileSync } from 'node:fs'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
+
+const appConfig = JSON.parse(
+  readFileSync(new URL('../../app.json', import.meta.url), 'utf8')
+)
+const projectConfig = JSON.parse(
+  readFileSync(new URL('../../project.config.json', import.meta.url), 'utf8')
+)
+const privateProjectConfig = JSON.parse(
+  readFileSync(new URL('../../project.private.config.json', import.meta.url), 'utf8')
+)
 
 // Mock storage
 const mockStorage = new Map()
@@ -198,6 +209,32 @@ describe('Performance Tests', () => {
       // Verify preload rules exist for key pages
       expect(preloadRules['pages/index/index']).toBeDefined()
       expect(preloadRules['pages/cart/index']).toBeDefined()
+    })
+
+    it('should not preload order package from live list', () => {
+      const liveListRule = appConfig.preloadRule && appConfig.preloadRule['packageLive/pages/list/index']
+
+      expect(liveListRule).toBeUndefined()
+    })
+
+    it('should not preload live package on startup', () => {
+      const indexRule = appConfig.preloadRule && appConfig.preloadRule['pages/index/index']
+
+      expect(indexRule).toBeDefined()
+      expect(indexRule.packages || []).not.toContain('packageLive')
+    })
+  })
+
+  /**
+   * 开发者工具配置测试
+   */
+  describe('Developer Tool Runtime', () => {
+    it('should keep local debug base library aligned with project config', () => {
+      expect(privateProjectConfig.libVersion).toBe(projectConfig.libVersion)
+    })
+
+    it('should keep the global navigation title neutral for review mode', () => {
+      expect(appConfig.window.navigationBarTitleText).not.toContain('直播')
     })
   })
 

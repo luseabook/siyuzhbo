@@ -2,6 +2,7 @@
 <!--支持横屏（传统布局）和竖屏（抖音风格）两种模式-->
 
 <view class="container {{isVerticalMode ? 'vertical-mode' : 'horizontal-mode'}}">
+  <block wx:if="{{featureEnabled}}">
   <!-- 加载中 -->
   <view wx:if="{{loading}}" class="loading-container">
     <van-loading size="48rpx" vertical color="#fff">进入直播间...</van-loading>
@@ -37,6 +38,7 @@
   <view wx:elif="{{isVerticalMode}}" class="live-container vertical">
     <!-- 全屏视频（点击触发点赞） -->
     <video
+      wx:if="{{playerType === 'video'}}"
       id="liveVideo"
       class="fullscreen-video"
       src="{{playUrl}}"
@@ -54,6 +56,23 @@
       binderror="onVideoError"
       bindtimeupdate="onVideoTimeUpdate"
       bindwaiting="onVideoWaiting"
+      bindfullscreenchange="onFullscreenChange"
+      bindtap="onLike"
+    />
+    <live-player
+      wx:elif="{{playerType === 'live-player'}}"
+      id="liveVideo"
+      class="fullscreen-video"
+      src="{{playUrl}}"
+      mode="live"
+      autoplay="{{true}}"
+      muted="{{isMutedAudio}}"
+      orientation="vertical"
+      object-fit="cover"
+      min-cache="1"
+      max-cache="3"
+      bindstatechange="onPlayerStateChange"
+      binderror="onPlayerError"
       bindfullscreenchange="onFullscreenChange"
       bindtap="onLike"
     />
@@ -279,6 +298,7 @@
     <!-- 视频区域 -->
     <view class="video-wrapper" bindtap="onVideoTap">
       <video
+        wx:if="{{playerType === 'video'}}"
         id="liveVideo"
         class="live-video"
         src="{{playUrl}}"
@@ -296,6 +316,22 @@
         binderror="onVideoError"
         bindtimeupdate="onVideoTimeUpdate"
         bindwaiting="onVideoWaiting"
+        bindfullscreenchange="onFullscreenChange"
+      />
+      <live-player
+        wx:elif="{{playerType === 'live-player'}}"
+        id="liveVideo"
+        class="live-video"
+        src="{{playUrl}}"
+        mode="live"
+        autoplay="{{true}}"
+        muted="{{isMutedAudio}}"
+        orientation="horizontal"
+        object-fit="contain"
+        min-cache="1"
+        max-cache="3"
+        bindstatechange="onPlayerStateChange"
+        binderror="onPlayerError"
         bindfullscreenchange="onFullscreenChange"
       />
       <view wx:if="{{isBuffering}}" class="buffering-indicator">
@@ -589,4 +625,5 @@
       </view>
     </view>
   </van-popup>
+  </block>
 </view>

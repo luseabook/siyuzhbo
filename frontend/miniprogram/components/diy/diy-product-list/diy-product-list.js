@@ -54,9 +54,16 @@ Component({
       const config = this.properties.config
       if (!config) return
       
-      // 如果已有商品数据，直接格式化
+      // 装修配置里保存的是商品快照。优先按 ID 拉最新商品，避免后台编辑后首页仍显示旧名称/价格。
       if (config.products && config.products.length > 0) {
-        this.formatProducts(config.products)
+        this.setData({ loading: true })
+        try {
+          const freshProducts = await this.refreshConfiguredProducts(config.products)
+          this.formatProducts(freshProducts)
+        } catch (e) {
+          console.error('刷新装修商品失败:', e)
+          this.formatProducts(config.products)
+        }
         return
       }
       
@@ -96,6 +103,30 @@ Component({
         console.error('加载商品列表失败:', e)
         this.setData({ formattedProducts: [], loading: false })
       }
+    },
+
+    async refreshConfiguredProducts(products) {
+      const productIds = products
+        .map(product => product && product.id)
+        .filter(Boolean)
+
+      if (productIds.length === 0) {
+        return products
+      }
+
+      const latestProducts = await Promise.all(productIds.map(async (id) => {
+        const res = await get(`/public/shop/products/${id}`, {}, { showError: false })
+        return res.data || res
+      }))
+
+      const latestById = latestProducts.reduce((acc, product) => {
+        if (product && product.id) {
+          acc[product.id] = product
+        }
+        return acc
+      }, {})
+
+      return products.map(product => latestById[product.id] || product)
     },
 
     /**

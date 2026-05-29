@@ -1,5 +1,5 @@
 <!--components/diy/diy-live-entry/diy-live-entry.wxml-->
-<view class="diy-live-entry">
+<view class="diy-live-entry" wx:if="{{!hidden}}">
   <!-- 标题 -->
   <view class="live-header" wx:if="{{config.showTitle}}">
     <view class="header-left">

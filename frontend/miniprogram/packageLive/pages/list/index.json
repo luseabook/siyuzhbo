@@ -1,5 +1,5 @@
 {
-  "navigationBarTitleText": "直播列表",
+  "navigationBarTitleText": "内容列表",
   "enablePullDownRefresh": false,
   "usingComponents": {
     "van-loading": "@vant/weapp/loading/index",

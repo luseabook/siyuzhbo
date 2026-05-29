@@ -62,7 +62,7 @@
   "preloadRule": {
     "pages/index/index": {
       "network": "all",
-      "packages": ["packageGoods", "packageLive"]
+      "packages": ["packageGoods"]
     },
     "pages/category/index": {
       "network": "all",
@@ -79,16 +79,12 @@
     "packageGoods/pages/list/index": {
       "network": "all",
       "packages": ["packageOrder"]
-    },
-    "packageLive/pages/list/index": {
-      "network": "wifi",
-      "packages": ["packageOrder"]
     }
   },
   "window": {
     "backgroundTextStyle": "dark",
     "navigationBarBackgroundColor": "#ffffff",
-    "navigationBarTitleText": "直播商城",
+    "navigationBarTitleText": "商城",
     "navigationBarTextStyle": "black",
     "backgroundColor": "#f5f5f5",
     "enablePullDownRefresh": false

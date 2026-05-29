@@ -32,6 +32,33 @@ describe('user-info-modal', () => {
     expect(wxml).toContain('bindtap="onUseWechatProfile"')
   })
 
+  it('avoids selectors that are invalid in component WXSS', () => {
+    const wxss = readFileSync(
+      resolve(process.cwd(), 'components/business/user-info-modal/index.wxss'),
+      'utf-8'
+    )
+
+    const selectors = wxss
+      .split('}')
+      .map((block) => block.split('{')[0].trim())
+      .filter(Boolean)
+
+    const invalidSelectors = selectors.filter((selector) => {
+      return selector
+        .split(',')
+        .map((item) => item.trim())
+        .some((item) => {
+          const hasTagSelector = /(^|[\s>+~])(view|text|button|image|input)(?=$|[\s.#[:>+~])/.test(item)
+          const hasIdSelector = /#[A-Za-z_-][\w-]*/.test(item)
+          const hasAttributeSelector = /\[[^\]]+\]/.test(item)
+
+          return hasTagSelector || hasIdSelector || hasAttributeSelector
+        })
+    })
+
+    expect(invalidSelectors).toEqual([])
+  })
+
   it('fills nickname from getUserProfile when the helper action is used', async () => {
     expect(componentOptions).toBeTruthy()
     expect(componentOptions.methods).toBeTruthy()

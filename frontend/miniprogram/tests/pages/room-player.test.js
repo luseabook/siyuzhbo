@@ -8,6 +8,7 @@ const mockLiveService = {
   enterRoom: vi.fn(),
   checkUserStatus: vi.fn(),
 }
+const mockGuardPage = vi.hoisted(() => vi.fn(() => true))
 
 vi.mock('../../services/live', () => mockLiveService)
 vi.mock('../../store/featureSwitch', () => ({
@@ -23,7 +24,7 @@ vi.mock('../../utils/websocket', () => ({
   createLiveWebSocket: vi.fn(),
 }))
 vi.mock('../../utils/featureGuard', () => ({
-  guardPage: vi.fn(() => true),
+  guardPage: mockGuardPage,
 }))
 vi.mock('../../utils/performance', () => ({
   createSetDataOptimizer: vi.fn(() => ({
@@ -52,6 +53,7 @@ describe('live room page player behavior', () => {
       pageOptions = options
     }
     global.wx.setNavigationBarTitle = vi.fn()
+    mockGuardPage.mockReturnValue(true)
 
     delete require.cache[require.resolve('../../packageLive/pages/room/index.js')]
     require('../../packageLive/pages/room/index.js')
@@ -63,16 +65,164 @@ describe('live room page player behavior', () => {
     vi.clearAllMocks()
   })
 
-  it('renders video playback for live streaming pages', () => {
+  it('renders the right player components for live streaming pages', () => {
     const wxml = readFileSync(
       resolve(process.cwd(), 'packageLive/pages/room/index.wxml'),
       'utf-8'
     )
 
     expect(wxml).toContain('<video')
+    expect(wxml).toContain('wx:if="{{playerType === \'video\'}}"')
     expect(wxml).toContain('bindplay="onVideoPlay"')
     expect(wxml).toContain('bindwaiting="onVideoWaiting"')
     expect(wxml).toContain('binderror="onVideoError"')
+    expect(wxml).toContain('<live-player')
+    expect(wxml).toContain('wx:elif="{{playerType === \'live-player\'}}"')
+    expect(wxml).toContain('bindstatechange="onPlayerStateChange"')
+    expect(wxml).toContain('binderror="onPlayerError"')
+  })
+
+  it('normalizes live play urls from enter room responses and room details', () => {
+    expect(typeof pageOptions.resolveLivePlayInfo).toBe('function')
+
+    const directResult = pageOptions.resolveLivePlayInfo(
+      { hls_url: 'https://detail.example.com/live.m3u8' },
+      { playUrl: 'https://enter.example.com/live.m3u8', rts_url: 'artc://enter.example.com/live' }
+    )
+    expect(directResult.playUrl).toBe('https://enter.example.com/live.m3u8')
+    expect(directResult.rtsUrl).toBe('artc://enter.example.com/live')
+
+    const nestedResult = pageOptions.resolveLivePlayInfo(
+      { play_url: 'https://detail.example.com/live.m3u8' },
+      { room: { play_url: 'https://room.example.com/live.m3u8' } }
+    )
+    expect(nestedResult.playUrl).toBe('https://room.example.com/live.m3u8')
+
+    const compatibilityResult = pageOptions.resolveLivePlayInfo(
+      { streamUrl: 'https://detail.example.com/compat.m3u8' },
+      null,
+      { playUrl: 'https://fallback.example.com/live.m3u8' }
+    )
+    expect(compatibilityResult.playUrl).toBe('https://detail.example.com/compat.m3u8')
+  })
+
+  it('uses video for HLS and live-player for native live protocols', () => {
+    expect(typeof pageOptions.resolvePlayerType).toBe('function')
+
+    expect(pageOptions.resolvePlayerType('https://play.example.com/live/room.m3u8')).toBe('video')
+    expect(pageOptions.resolvePlayerType('rtmp://play.example.com/live/room')).toBe('live-player')
+    expect(pageOptions.resolvePlayerType('https://play.example.com/live/room.flv?auth_key=abc')).toBe('live-player')
+  })
+
+  it('blocks review-hidden live rooms before showing the login prompt', () => {
+    const originalShowModal = global.wx.showModal
+    const originalReLaunch = global.wx.reLaunch
+    global.wx.showModal = vi.fn()
+    global.wx.reLaunch = vi.fn()
+
+    const ctx = {
+      data: {},
+      _setDataOptimizer: null,
+      initRoom: vi.fn(),
+      setData(payload) {
+        this.data = { ...this.data, ...payload }
+      },
+    }
+
+    try {
+      pageOptions.onLoad.call(ctx, { id: 'room-1' })
+
+      expect(global.wx.reLaunch).toHaveBeenCalledWith({ url: '/pages/index/index' })
+      expect(global.wx.showModal).not.toHaveBeenCalled()
+      expect(ctx.data.featureEnabled).toBe(false)
+      expect(ctx.data.loading).toBe(false)
+      expect(ctx.initRoom).not.toHaveBeenCalled()
+    } finally {
+      global.wx.showModal = originalShowModal
+      global.wx.reLaunch = originalReLaunch
+    }
+  })
+
+  it('does not render live room UI when the feature guard blocks the page', () => {
+    const wxml = readFileSync(
+      resolve(process.cwd(), 'packageLive/pages/room/index.wxml'),
+      'utf-8'
+    )
+
+    expect(wxml).toContain('<block wx:if="{{featureEnabled}}"')
+    expect(wxml).toContain('<view wx:elif="{{isVerticalMode}}" class="live-container vertical">')
+    expect(wxml).toContain('<view wx:else class="live-container horizontal">')
+  })
+
+  it('blocks review-hidden live rooms before validating room id', () => {
+    const originalReLaunch = global.wx.reLaunch
+    global.wx.reLaunch = vi.fn()
+
+    const ctx = {
+      data: {},
+      _setDataOptimizer: null,
+      setData(payload) {
+        this.data = { ...this.data, ...payload }
+      },
+    }
+
+    try {
+      pageOptions.onLoad.call(ctx, {})
+
+      expect(global.wx.reLaunch).toHaveBeenCalledWith({ url: '/pages/index/index' })
+      expect(ctx.data.error).toBeUndefined()
+      expect(ctx.data.featureEnabled).toBe(false)
+      expect(ctx.data.loading).toBe(false)
+    } finally {
+      global.wx.reLaunch = originalReLaunch
+    }
+  })
+
+  it('starts playback through the selected mini program player context', () => {
+    expect(typeof pageOptions.startPlayerPlayback).toBe('function')
+
+    const videoPlay = vi.fn()
+    const livePlayerPlay = vi.fn()
+    const originalCreateVideoContext = global.wx.createVideoContext
+    const originalCreateLivePlayerContext = global.wx.createLivePlayerContext
+    global.wx.createVideoContext = vi.fn(() => ({ play: videoPlay }))
+    global.wx.createLivePlayerContext = vi.fn(() => ({ play: livePlayerPlay }))
+
+    try {
+      pageOptions.startPlayerPlayback.call({ data: { playerType: 'video' } })
+      expect(global.wx.createVideoContext).toHaveBeenCalledWith('liveVideo', expect.any(Object))
+      expect(videoPlay).toHaveBeenCalled()
+
+      pageOptions.startPlayerPlayback.call({ data: { playerType: 'live-player' } })
+      expect(global.wx.createLivePlayerContext).toHaveBeenCalledWith('liveVideo', expect.any(Object))
+      expect(livePlayerPlay).toHaveBeenCalled()
+    } finally {
+      global.wx.createVideoContext = originalCreateVideoContext
+      global.wx.createLivePlayerContext = originalCreateLivePlayerContext
+    }
+  })
+
+  it('queues playback with the resolved url before optimized setData flushes', () => {
+    expect(typeof pageOptions.queuePlayerPlayback).toBe('function')
+    expect(typeof pageOptions.clearPlayerStartTimer).toBe('function')
+
+    vi.useFakeTimers()
+    const startPlayerPlayback = vi.fn()
+    const ctx = {
+      data: { playUrl: '' },
+      playerStartTimer: null,
+      clearPlayerStartTimer: pageOptions.clearPlayerStartTimer,
+      startPlayerPlayback,
+    }
+
+    try {
+      pageOptions.queuePlayerPlayback.call(ctx, 'https://play.example.com/live/room.m3u8')
+      vi.advanceTimersByTime(300)
+
+      expect(startPlayerPlayback).toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('switches to the ended state when the latest room state is ended', async () => {

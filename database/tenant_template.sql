@@ -1351,20 +1351,23 @@ ALTER TABLE TENANT_SCHEMA_PLACEHOLDER.playbacks OWNER TO live_user;
 --
 
 CREATE TABLE TENANT_SCHEMA_PLACEHOLDER.product_commission_policy (
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    id uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY,
     tenant_id uuid NOT NULL,
-    product_id uuid NOT NULL,
+    product_id character varying(36) NOT NULL,
     enabled boolean DEFAULT false,
     first_rate numeric(5,2) DEFAULT 0,
     second_rate numeric(5,2) DEFAULT 0,
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     CONSTRAINT product_commission_policy_first_rate_check CHECK (((first_rate >= (0)::numeric) AND (first_rate <= (100)::numeric))),
-    CONSTRAINT product_commission_policy_second_rate_check CHECK (((second_rate >= (0)::numeric) AND (second_rate <= (100)::numeric)))
+    CONSTRAINT product_commission_policy_second_rate_check CHECK (((second_rate >= (0)::numeric) AND (second_rate <= (100)::numeric))),
+    CONSTRAINT uk_product_commission_product UNIQUE (tenant_id, product_id)
 );
 
 
 ALTER TABLE TENANT_SCHEMA_PLACEHOLDER.product_commission_policy OWNER TO live_user;
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE TENANT_SCHEMA_PLACEHOLDER.product_commission_policy TO live_user;
 
 --
 -- Name: product_labels; Type: TABLE; Schema: TENANT_SCHEMA_PLACEHOLDER; Owner: live_user
@@ -2801,6 +2804,8 @@ CREATE INDEX IF NOT EXISTS idx_order_items_product_id ON TENANT_SCHEMA_PLACEHOLD
 -- products
 CREATE INDEX IF NOT EXISTS idx_products_category_id ON TENANT_SCHEMA_PLACEHOLDER.products (category_id);
 CREATE INDEX IF NOT EXISTS idx_products_status ON TENANT_SCHEMA_PLACEHOLDER.products (status);
+CREATE INDEX IF NOT EXISTS idx_pcp_tenant_id ON TENANT_SCHEMA_PLACEHOLDER.product_commission_policy (tenant_id);
+CREATE INDEX IF NOT EXISTS idx_pcp_product_id ON TENANT_SCHEMA_PLACEHOLDER.product_commission_policy (product_id);
 
 -- live_rooms
 CREATE INDEX IF NOT EXISTS idx_live_rooms_status ON TENANT_SCHEMA_PLACEHOLDER.live_rooms (status);

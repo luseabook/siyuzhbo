@@ -15,6 +15,48 @@ const {
   performanceMonitor 
 } = require('../../utils/performance')
 
+function isPackageLiveUrl(url) {
+  if (!url || typeof url !== 'string') return false
+  const rawPath = url.split('?')[0]
+  const normalizedPath = rawPath.startsWith('/') ? rawPath : `/${rawPath}`
+  return normalizedPath === '/packageLive' || normalizedPath.startsWith('/packageLive/')
+}
+
+function shouldSilentlyBlockLive() {
+  return featureSwitchStore.reviewMode || !featureSwitchStore.loaded
+}
+
+function isLiveFeatureAvailable() {
+  const storeEnabled = featureSwitchStore.isEnabled('live')
+  if (!storeEnabled) return false
+
+  if (app && typeof app.isFeatureEnabled === 'function') {
+    return app.isFeatureEnabled('live')
+  }
+
+  return true
+}
+
+function blockLiveNavigationIfNeeded() {
+  if (isLiveFeatureAvailable()) {
+    return false
+  }
+
+  if (!shouldSilentlyBlockLive()) {
+    wx.showToast({ title: '该功能暂未开放', icon: 'none' })
+  }
+
+  return true
+}
+
+function getHomeShareTitle() {
+  if (shopStore.config && shopStore.config.shop_name) {
+    return shopStore.config.shop_name
+  }
+
+  return isLiveFeatureAvailable() ? '欢迎来到直播商城' : '欢迎来到商城'
+}
+
 Page({
   data: {
     loading: true,
@@ -617,6 +659,10 @@ Page({
   handleNavigation(url, linkType) {
     // 确保 url 是字符串
     if (!url || typeof url !== 'string') return
+
+    if (isPackageLiveUrl(url) && blockLiveNavigationIfNeeded()) {
+      return
+    }
     
     // 外部链接
     if (url.startsWith('http://') || url.startsWith('https://')) {
@@ -653,8 +699,7 @@ Page({
    * 跳转到直播列表
    */
   goToLive() {
-    if (!app.isFeatureEnabled('live')) {
-      wx.showToast({ title: '该功能暂未开放', icon: 'none' })
+    if (blockLiveNavigationIfNeeded()) {
       return
     }
     wx.navigateTo({ url: '/packageLive/pages/list/index' })
@@ -719,6 +764,10 @@ Page({
    * 直播入口点击
    */
   onLiveEntryTap(e) {
+    if (blockLiveNavigationIfNeeded()) {
+      return
+    }
+
     const { item } = e.detail || {}
     if (item && item.id) {
       wx.navigateTo({ url: `/packageLive/pages/room/index?id=${item.id}` })
@@ -753,7 +802,7 @@ Page({
   onShareAppMessage() {
     const promoterId = app.globalData.promoterId || ''
     return {
-      title: (shopStore.config && shopStore.config.shop_name) || '欢迎来到直播商城',
+      title: getHomeShareTitle(),
       path: '/pages/index/index' + (promoterId ? '?spread_id=' + promoterId : ''),
       imageUrl: (this.data.diyConfig && this.data.diyConfig.shareImage) || ''
     }
@@ -765,7 +814,7 @@ Page({
   onShareTimeline() {
     const promoterId = app.globalData.promoterId || ''
     return {
-      title: (shopStore.config && shopStore.config.shop_name) || '欢迎来到直播商城',
+      title: getHomeShareTitle(),
       query: promoterId ? 'spread_id=' + promoterId : '',
       imageUrl: (this.data.diyConfig && this.data.diyConfig.shareImage) || ''
     }

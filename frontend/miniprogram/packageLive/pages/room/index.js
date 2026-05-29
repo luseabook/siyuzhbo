@@ -13,6 +13,70 @@ const {
   performanceMonitor
 } = require('../../../utils/performance')
 
+const PLAYER_TYPE_VIDEO = 'video'
+const PLAYER_TYPE_LIVE = 'live-player'
+
+const PLAY_URL_FIELDS = [
+  'play_url',
+  'playUrl',
+  'hls_url',
+  'hlsUrl',
+  'flv_url',
+  'flvUrl',
+  'stream_url',
+  'streamUrl',
+  'pull_url',
+  'pullUrl'
+]
+
+const RTS_URL_FIELDS = [
+  'rts_url',
+  'rtsUrl',
+  'artc_url',
+  'artcUrl'
+]
+
+function pickFirstString(sources, fields) {
+  for (const source of sources) {
+    if (!source || typeof source !== 'object') continue
+
+    for (const field of fields) {
+      const value = source[field]
+      if (typeof value === 'string' && value.trim()) {
+        return value.trim()
+      }
+    }
+  }
+
+  return ''
+}
+
+function getEnterRoomPayload(enterRes) {
+  if (!enterRes || typeof enterRes !== 'object') {
+    return {}
+  }
+  return enterRes.data && typeof enterRes.data === 'object' ? enterRes.data : enterRes
+}
+
+function resolveLivePlayInfo(roomInfo = {}, enterRes = null, fallback = {}) {
+  const enterPayload = getEnterRoomPayload(enterRes)
+  const nestedRoom = enterPayload.room && typeof enterPayload.room === 'object' ? enterPayload.room : null
+  const sources = [enterPayload, nestedRoom, roomInfo, fallback]
+
+  return {
+    playUrl: pickFirstString(sources, PLAY_URL_FIELDS),
+    rtsUrl: pickFirstString(sources, RTS_URL_FIELDS)
+  }
+}
+
+function resolvePlayerType(playUrl) {
+  const normalizedUrl = (playUrl || '').toLowerCase()
+  if (normalizedUrl.startsWith('rtmp://') || normalizedUrl.includes('.flv')) {
+    return PLAYER_TYPE_LIVE
+  }
+  return PLAYER_TYPE_VIDEO
+}
+
 Page({
   data: {
     roomId: '',
@@ -33,6 +97,7 @@ Page({
     // 播放状态 - Requirements 10.1-10.7
     playUrl: '',
     rtsUrl: '',
+    playerType: PLAYER_TYPE_VIDEO,
     isPlaying: false,
     isMutedAudio: false,
     isFullscreen: false,
@@ -124,6 +189,7 @@ Page({
   // 视频重试次数
   retryCount: 0,
   maxRetryCount: 3,
+  playerStartTimer: null,
 
   // 点赞动画ID计数器
   likeAnimationId: 0,
@@ -156,6 +222,12 @@ Page({
     const roomId = options.id || options.room_id
     const isMuted = options.muted === '1' || options.muted === 1
 
+    // 使用功能守卫检查页面访问权限，必须早于参数和登录校验，避免审核模式暴露直播文案
+    if (!guardPage('/packageLive/pages/room/index')) {
+      this.setData({ featureEnabled: false, loading: false })
+      return
+    }
+
     if (!roomId) {
       this.setData({
         loading: false,
@@ -163,6 +235,11 @@ Page({
       })
       return
     }
+
+    this.setData({
+      roomId,
+      isMuted
+    })
 
     // 检查登录状态 - 未登录不允许进入直播间
     const token = wx.getStorageSync('token')
@@ -187,17 +264,6 @@ Page({
       return
     }
 
-    this.setData({
-      roomId,
-      isMuted
-    })
-
-    // 使用功能守卫检查页面访问权限
-    if (!guardPage('/packageLive/pages/room/index')) {
-      this.setData({ featureEnabled: false, loading: false })
-      return
-    }
-
     this.initRoom()
   },
 
@@ -205,6 +271,7 @@ Page({
     // 恢复播放
     if (this.data.playUrl && !this.data.isLiveEnded) {
       this.setData({ isPlaying: true })
+      this.queuePlayerPlayback()
     }
     // 重连WebSocket
     if (this.ws && !this.ws.isConnected && !this.data.isLiveEnded) {
@@ -226,6 +293,7 @@ Page({
 
   onUnload() {
     this.clearControlsTimer()
+    this.clearPlayerStartTimer()
     this.clearCooldownTimer()
     this.clearWatchTimer()
     this.clearFloatingRedPacketTimer()
@@ -252,6 +320,10 @@ Page({
       this.setData(data, callback)
     }
   },
+
+  resolveLivePlayInfo,
+
+  resolvePlayerType,
 
   /**
    * 检查直播功能是否启用
@@ -348,6 +420,9 @@ Page({
           roomInfo,
           isLiveEnded: true,
           hasPlayback: roomInfo.enable_playback || !!roomInfo.playback_url,
+          playUrl: '',
+          rtsUrl: '',
+          playerType: PLAYER_TYPE_VIDEO,
           loading: false
         })
         return
@@ -356,6 +431,9 @@ Page({
       if (roomInfo.status === 'pending') {
         this.setDataOptimized({
           roomInfo,
+          playUrl: '',
+          rtsUrl: '',
+          playerType: PLAYER_TYPE_VIDEO,
           loading: false,
           error: '直播尚未开始'
         })
@@ -363,18 +441,22 @@ Page({
       }
 
       // 进入直播间，获取播放地址
-      let playUrl = roomInfo.play_url || roomInfo.playUrl || ''
-      let rtsUrl = ''
+      let playInfo = this.resolveLivePlayInfo(roomInfo)
+      let playUrl = playInfo.playUrl
+      let rtsUrl = playInfo.rtsUrl
       try {
         const enterRes = await liveService.enterRoom(this.data.roomId)
         console.log('进入直播间返回:', enterRes)
         // 从 enterRoom 返回值获取播放地址
         if (enterRes) {
-          playUrl = enterRes.play_url || enterRes.playUrl || playUrl
-          rtsUrl = enterRes.rts_url || enterRes.rtsUrl || ''
+          playInfo = this.resolveLivePlayInfo(roomInfo, enterRes, playInfo)
+          playUrl = playInfo.playUrl
+          rtsUrl = playInfo.rtsUrl
           // 如果返回了更新的房间信息，使用它
           if (enterRes.room) {
             roomInfo = enterRes.room
+          } else if (enterRes.data && enterRes.data.room) {
+            roomInfo = enterRes.data.room
           }
         }
       } catch (e) {
@@ -389,6 +471,7 @@ Page({
           hasPlayback: roomInfo.enable_playback || !!roomInfo.playback_url,
           playUrl: '',
           rtsUrl: '',
+          playerType: PLAYER_TYPE_VIDEO,
           loading: false,
           videoError: null
         })
@@ -400,6 +483,7 @@ Page({
           roomInfo,
           playUrl: '',
           rtsUrl: '',
+          playerType: PLAYER_TYPE_VIDEO,
           loading: false,
           error: '直播尚未开始',
           videoError: null
@@ -408,6 +492,7 @@ Page({
       }
 
       this.applyRoomState(roomInfo, products, userStatus, playUrl, rtsUrl)
+      this.queuePlayerPlayback(playUrl)
 
       // 如果没有播放地址，显示提示
       if (!playUrl) {
@@ -445,6 +530,7 @@ Page({
         hasPlayback: roomInfo.enable_playback || !!roomInfo.playback_url,
         playUrl: '',
         rtsUrl: '',
+        playerType: PLAYER_TYPE_VIDEO,
         loading: false,
         videoError: null
       })
@@ -456,6 +542,7 @@ Page({
         roomInfo,
         playUrl: '',
         rtsUrl: '',
+        playerType: PLAYER_TYPE_VIDEO,
         loading: false,
         error: '直播尚未开始',
         videoError: null
@@ -466,11 +553,13 @@ Page({
     const features = roomInfo.features || {}
     const marquee = roomInfo.marquee || {}
     const isVerticalMode = (roomInfo.display_mode || roomInfo.displayMode || 'vertical') === 'vertical'
+    const playerType = this.resolvePlayerType(playUrl)
 
     this.setDataOptimized({
       roomInfo,
       playUrl: playUrl,
       rtsUrl: rtsUrl,
+      playerType,
       isVerticalMode: isVerticalMode,
       isMuted: userStatus.is_muted || this.data.isMuted,
       isPlaying: !!playUrl,
@@ -670,17 +759,14 @@ Page({
         setTimeout(async () => {
           try {
             const enterRes = await liveService.enterRoom(this.data.roomId)
-            const nextRoomInfo = (enterRes && enterRes.room) || roomInfo || {}
-            const nextPlayUrl =
-              (enterRes && (enterRes.play_url || enterRes.playUrl)) ||
-              currentPlayUrl ||
-              nextRoomInfo.play_url ||
-              nextRoomInfo.playUrl ||
-              ''
-            const nextRtsUrl =
-              (enterRes && (enterRes.rts_url || enterRes.rtsUrl)) ||
-              currentRtsUrl ||
-              ''
+            const enterPayload = getEnterRoomPayload(enterRes)
+            const nextRoomInfo = (enterPayload && enterPayload.room) || roomInfo || {}
+            const nextPlayInfo = this.resolveLivePlayInfo(nextRoomInfo, enterRes, {
+              playUrl: currentPlayUrl,
+              rtsUrl: currentRtsUrl
+            })
+            const nextPlayUrl = nextPlayInfo.playUrl
+            const nextRtsUrl = nextPlayInfo.rtsUrl
 
             if (nextRoomInfo.status === 'ended') {
               this.setData({
@@ -689,6 +775,7 @@ Page({
                 hasPlayback: nextRoomInfo.enable_playback || !!nextRoomInfo.playback_url,
                 playUrl: '',
                 rtsUrl: '',
+                playerType: PLAYER_TYPE_VIDEO,
                 videoError: null,
                 loading: false
               })
@@ -700,6 +787,7 @@ Page({
                 roomInfo: nextRoomInfo,
                 playUrl: '',
                 rtsUrl: '',
+                playerType: PLAYER_TYPE_VIDEO,
                 videoError: null,
                 error: '直播尚未开始',
                 loading: false
@@ -711,15 +799,19 @@ Page({
               roomInfo: nextRoomInfo,
               playUrl: nextPlayUrl,
               rtsUrl: nextRtsUrl,
+              playerType: this.resolvePlayerType(nextPlayUrl),
               videoError: nextPlayUrl ? null : '暂未获取到直播画面，请稍后重试'
             })
+            this.queuePlayerPlayback(nextPlayUrl)
           } catch (retryError) {
             console.error('重新获取直播地址失败:', retryError)
             this.setData({
               playUrl: currentPlayUrl,
               rtsUrl: currentRtsUrl,
+              playerType: this.resolvePlayerType(currentPlayUrl),
               videoError: currentPlayUrl ? null : errorMsg
             })
+            this.queuePlayerPlayback(currentPlayUrl)
           }
         }, 100)
       }, 1000 * this.retryCount)
@@ -757,6 +849,48 @@ Page({
     return '播放出错，正在重试...'
   },
 
+  queuePlayerPlayback(playUrl) {
+    const nextPlayUrl = playUrl || this.data.playUrl
+    if (!nextPlayUrl) {
+      return
+    }
+
+    this.clearPlayerStartTimer()
+    this.playerStartTimer = setTimeout(() => {
+      this.playerStartTimer = null
+      this.startPlayerPlayback()
+    }, 300)
+  },
+
+  clearPlayerStartTimer() {
+    if (this.playerStartTimer) {
+      clearTimeout(this.playerStartTimer)
+      this.playerStartTimer = null
+    }
+  },
+
+  startPlayerPlayback() {
+    try {
+      const playerType = this.data.playerType || this.resolvePlayerType(this.data.playUrl)
+      if (playerType === PLAYER_TYPE_LIVE && wx.createLivePlayerContext) {
+        const livePlayerContext = wx.createLivePlayerContext('liveVideo', this)
+        if (livePlayerContext && typeof livePlayerContext.play === 'function') {
+          livePlayerContext.play()
+        }
+        return
+      }
+
+      if (wx.createVideoContext) {
+        const videoContext = wx.createVideoContext('liveVideo', this)
+        if (videoContext && typeof videoContext.play === 'function') {
+          videoContext.play()
+        }
+      }
+    } catch (e) {
+      console.warn('启动直播播放器失败:', e)
+    }
+  },
+
   /**
    * 视频缓冲中 - Requirements 10.2, 10.7
    */
@@ -785,12 +919,15 @@ Page({
    * 切换全屏 - Requirements 10.4
    */
   toggleFullscreen() {
-    const videoContext = wx.createVideoContext('liveVideo', this)
+    const playerContext =
+      this.data.playerType === PLAYER_TYPE_LIVE && wx.createLivePlayerContext
+        ? wx.createLivePlayerContext('liveVideo', this)
+        : wx.createVideoContext('liveVideo', this)
 
     if (this.data.isFullscreen) {
-      videoContext.exitFullScreen()
+      playerContext.exitFullScreen()
     } else {
-      videoContext.requestFullScreen({ direction: 0 })
+      playerContext.requestFullScreen({ direction: 0 })
     }
   },
 

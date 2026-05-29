@@ -19,8 +19,12 @@ Page({
   onLoad() {
     // 使用功能守卫检查页面访问权限
     if (!guardPage('/packageLive/pages/playback-list/index')) {
-      this.setData({ featureEnabled: false })
+      this.setData({ featureEnabled: false, loading: false })
       return
+    }
+
+    if (typeof wx.setNavigationBarTitle === 'function') {
+      wx.setNavigationBarTitle({ title: '直播回放' })
     }
 
     this.loadPlaybackList()

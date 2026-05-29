@@ -427,6 +427,28 @@ BEGIN
     EXECUTE format('CREATE INDEX IF NOT EXISTS idx_finance_withdraws_promoter_id ON %I.finance_withdraws(promoter_id)', schema_name);
     EXECUTE format('CREATE INDEX IF NOT EXISTS idx_finance_withdraws_status ON %I.finance_withdraws(status)', schema_name);
     EXECUTE format('CREATE INDEX IF NOT EXISTS idx_finance_withdraws_created_at ON %I.finance_withdraws(created_at DESC)', schema_name);
+
+    -- 041: 商品独立分佣策略表
+    EXECUTE format('
+        CREATE TABLE IF NOT EXISTS %I.product_commission_policy (
+            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            tenant_id UUID NOT NULL,
+            product_id VARCHAR(36) NOT NULL,
+            enabled BOOLEAN DEFAULT false,
+            first_rate DECIMAL(5,2) DEFAULT 0 CHECK (first_rate >= 0 AND first_rate <= 100),
+            second_rate DECIMAL(5,2) DEFAULT 0 CHECK (second_rate >= 0 AND second_rate <= 100),
+            created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+            updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+            CONSTRAINT uk_product_commission_product UNIQUE (tenant_id, product_id)
+        )', schema_name);
+
+    EXECUTE format('ALTER TABLE %I.product_commission_policy ALTER COLUMN product_id TYPE VARCHAR(36) USING product_id::text', schema_name);
+    EXECUTE format('CREATE UNIQUE INDEX IF NOT EXISTS uk_product_commission_product ON %I.product_commission_policy(tenant_id, product_id)', schema_name);
+    EXECUTE format('CREATE INDEX IF NOT EXISTS idx_pcp_tenant_id ON %I.product_commission_policy(tenant_id)', schema_name);
+    EXECUTE format('CREATE INDEX IF NOT EXISTS idx_pcp_product_id ON %I.product_commission_policy(product_id)', schema_name);
+    EXECUTE format('GRANT USAGE ON SCHEMA %I TO live_user', schema_name);
+    EXECUTE format('ALTER TABLE %I.product_commission_policy OWNER TO live_user', schema_name);
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE %I.product_commission_policy TO live_user', schema_name);
     
     RAISE NOTICE 'Migration completed for schema: %', schema_name;
 END;

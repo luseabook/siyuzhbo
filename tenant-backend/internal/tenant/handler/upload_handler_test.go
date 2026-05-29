@@ -119,6 +119,43 @@ func TestUploadImageAcceptsWhitelistedCategory(t *testing.T) {
 	}
 }
 
+func TestUploadImageAcceptsCoverCategory(t *testing.T) {
+	withTempWorkingDir(t)
+
+	e := echo.New()
+	req, _ := newUploadImageRequest(t, "/upload/image?category=cover")
+	rec := httptest.NewRecorder()
+	c := e.NewContext(req, rec)
+
+	h := NewUploadHandler(nil)
+	if err := h.UploadImage(c); err != nil {
+		t.Fatalf("upload image returned error: %v", err)
+	}
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status=%d want=%d body=%s", rec.Code, http.StatusOK, rec.Body.String())
+	}
+	body := decodeBody(t, rec)
+	code := int(body["code"].(float64))
+	if code != 0 {
+		t.Fatalf("code=%d want=0 body=%s", code, rec.Body.String())
+	}
+	data := body["data"].(map[string]interface{})
+	url := data["url"].(string)
+	if !strings.HasPrefix(url, "/uploads/images/cover/") {
+		t.Fatalf("url=%q should start with /uploads/images/cover/", url)
+	}
+}
+
+func TestNormalizeUploadCategoryAcceptsImagesPrefix(t *testing.T) {
+	got, err := NormalizeUploadCategory("images/cover", "images")
+	if err != nil {
+		t.Fatalf("NormalizeUploadCategory returned error: %v", err)
+	}
+	if got != "cover" {
+		t.Fatalf("category=%q want=%q", got, "cover")
+	}
+}
+
 func TestListImagesRejectsInvalidCategory(t *testing.T) {
 	withTempWorkingDir(t)
 

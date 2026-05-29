@@ -56,6 +56,12 @@ Page({
   timelineCheckTimer: null,
 
   onLoad(options) {
+    // 使用功能守卫检查页面访问权限，必须早于参数校验，避免审核模式暴露回放文案
+    if (!guardPage('/packageLive/pages/playback/index')) {
+      this.setData({ featureEnabled: false, loading: false })
+      return
+    }
+
     const playbackId = options.id || options.room_id || options.playback_id
 
     if (!playbackId) {
@@ -68,16 +74,11 @@ Page({
 
     this.setData({ playbackId })
 
-    // 使用功能守卫检查页面访问权限
-    if (!guardPage('/packageLive/pages/playback/index')) {
-      this.setData({ featureEnabled: false })
-      return
-    }
-
     this.initPlayback()
   },
 
   onReady() {
+    if (!this.data.featureEnabled) return
     this.videoContext = wx.createVideoContext('playbackVideo', this)
   },
 

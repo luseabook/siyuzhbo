@@ -66,19 +66,25 @@
 .category-tabs {
   display: flex;
   white-space: nowrap;
-  padding: 20rpx 30rpx;
+  height: 72rpx;
+  padding: 8rpx 24rpx 8rpx 30rpx;
+  box-sizing: border-box;
   background-color: #fff;
   border-bottom: 1rpx solid #eee;
 }
 
 .category-tab {
-  display: inline-block;
-  padding: 12rpx 32rpx;
-  margin-right: 20rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 48rpx;
+  line-height: 48rpx;
+  padding: 0 28rpx;
+  margin-right: 12rpx;
   font-size: 26rpx;
   color: #666;
   background-color: #f5f5f5;
-  border-radius: 30rpx;
+  border-radius: 24rpx;
   transition: all 0.3s;
 }
 

@@ -23,13 +23,20 @@ type UploadHandler struct {
 var (
 	ErrInvalidUploadCategory = errors.New("invalid upload category")
 	allowedUploadCategories  = map[string]struct{}{
-		"common":  {},
-		"images":  {},
-		"files":   {},
-		"videos":  {},
-		"product": {},
-		"live":    {},
-		"avatar":  {},
+		"common":     {},
+		"images":     {},
+		"files":      {},
+		"videos":     {},
+		"product":    {},
+		"live":       {},
+		"avatar":     {},
+		"cover":      {},
+		"background": {},
+		"icon":       {},
+		"logo":       {},
+		"banner":     {},
+		"qrcode":     {},
+		"share":      {},
 	}
 )
 
@@ -41,6 +48,9 @@ func NormalizeUploadCategory(category string, fallback string) (string, error) {
 	normalized := strings.ToLower(strings.TrimSpace(category))
 	if normalized == "" {
 		normalized = strings.ToLower(strings.TrimSpace(fallback))
+	}
+	if strings.HasPrefix(normalized, "images/") {
+		normalized = strings.TrimPrefix(normalized, "images/")
 	}
 	if normalized == "" {
 		return "", ErrInvalidUploadCategory
