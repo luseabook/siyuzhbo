@@ -32,6 +32,17 @@ describe('user-info-modal', () => {
     expect(wxml).toContain('bindtap="onUseWechatProfile"')
   })
 
+  it('lets the native WeChat nickname picker write back into the input field', () => {
+    const wxml = readFileSync(
+      resolve(process.cwd(), 'components/business/user-info-modal/index.wxml'),
+      'utf-8'
+    )
+
+    expect(wxml).toContain('type="nickname"')
+    expect(wxml).toContain('model:value="{{nickname}}"')
+    expect(wxml).not.toContain('bindinput="onNicknameInput"')
+  })
+
   it('avoids selectors that are invalid in component WXSS', () => {
     const wxss = readFileSync(
       resolve(process.cwd(), 'components/business/user-info-modal/index.wxss'),
@@ -123,5 +134,50 @@ describe('user-info-modal', () => {
     await componentOptions.methods.onUseWechatProfile.call(ctx)
 
     expect(ctx.data.nickname).toBe('')
+  })
+
+  it('uploads a chosen temporary avatar before saving user info', async () => {
+    const userService = require('../../services/user')
+    const uploadAvatar = vi.spyOn(userService, 'uploadAvatar').mockResolvedValue({
+      url: 'https://saas.hezechenxiu.cn/uploads/images/avatar/avatar-1.png'
+    })
+    const updateUserInfo = vi.spyOn(userService, 'updateUserInfo').mockResolvedValue({
+      nickname: '罗伯特',
+      avatar: 'https://saas.hezechenxiu.cn/uploads/images/avatar/avatar-1.png'
+    })
+
+    global.wx.showLoading = vi.fn()
+    global.wx.hideLoading = vi.fn()
+    global.wx.showToast = vi.fn()
+    global.wx.getStorageSync = vi.fn(() => '')
+
+    const events = []
+    const ctx = {
+      data: {
+        nickname: '罗伯特',
+        avatar: 'wxfile://tmp/avatar.jpg',
+        phone: '18053376318',
+        saving: false,
+        tempAvatarFile: 'wxfile://tmp/avatar.jpg'
+      },
+      setData(payload) {
+        this.data = {
+          ...this.data,
+          ...payload,
+        }
+      },
+      triggerEvent(name, detail) {
+        events.push({ name, detail })
+      },
+    }
+
+    await componentOptions.methods.onSave.call(ctx)
+
+    expect(uploadAvatar).toHaveBeenCalledWith('wxfile://tmp/avatar.jpg')
+    expect(updateUserInfo).toHaveBeenCalledWith({
+      nickname: '罗伯特',
+      avatar: 'https://saas.hezechenxiu.cn/uploads/images/avatar/avatar-1.png'
+    })
+    expect(events.some(event => event.name === 'complete')).toBe(true)
   })
 })

@@ -138,7 +138,11 @@ const DIY_COMPONENT_DEFAULTS = {
     title: '直播中',
     showTitle: true,
     limit: 2,
-    style: 'card'
+    style: 'card',
+    layout: 'card',
+    source: 'live',
+    showStatus: true,
+    showViewers: true
   },
   // 新增媒体组件默认配置
   'video': {

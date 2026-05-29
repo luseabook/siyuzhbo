@@ -253,21 +253,21 @@ describe('API Endpoint Compatibility', () => {
    */
   describe('Feedback APIs', () => {
     const feedbackEndpoints = {
-      list: '/api/v1/feedbacks',
-      create: '/api/v1/feedbacks',
-      detail: '/api/v1/feedbacks/:id'
+      list: '/api/v1/user/feedbacks',
+      create: '/api/v1/user/feedbacks',
+      detail: '/api/v1/user/feedbacks/:id'
     }
 
     it('should use correct feedback list endpoint', () => {
-      expect(feedbackEndpoints.list).toBe('/api/v1/feedbacks')
+      expect(feedbackEndpoints.list).toBe('/api/v1/user/feedbacks')
     })
 
     it('should use correct feedback create endpoint', () => {
-      expect(feedbackEndpoints.create).toBe('/api/v1/feedbacks')
+      expect(feedbackEndpoints.create).toBe('/api/v1/user/feedbacks')
     })
 
     it('should use correct feedback detail endpoint pattern', () => {
-      expect(feedbackEndpoints.detail).toContain('/api/v1/feedbacks/')
+      expect(feedbackEndpoints.detail).toContain('/api/v1/user/feedbacks/')
     })
   })
 
@@ -313,11 +313,13 @@ describe('API Endpoint Compatibility', () => {
    */
   describe('Customer Service APIs', () => {
     const customerServiceEndpoints = {
-      config: '/api/v1/shop/customer-service'
+      config: '/api/v1/public/shop/customer-service',
+      legacyConfig: '/api/v1/shop/customer-service'
     }
 
     it('should use correct customer service config endpoint', () => {
-      expect(customerServiceEndpoints.config).toBe('/api/v1/shop/customer-service')
+      expect(customerServiceEndpoints.config).toBe('/api/v1/public/shop/customer-service')
+      expect(customerServiceEndpoints.legacyConfig).toBe('/api/v1/shop/customer-service')
     })
   })
 })

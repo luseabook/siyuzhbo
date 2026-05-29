@@ -1,7 +1,7 @@
 /* components/diy/diy-product-list/diy-product-list.wxss */
 
 .diy-product-list {
-  margin: 0 24rpx 20rpx;
+  margin: 0 24rpx 28rpx;
 }
 
 /* 加载状态 */
@@ -17,20 +17,41 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 20rpx;
+  min-height: 60rpx;
+  margin-bottom: 18rpx;
+  padding: 0 4rpx;
+}
+
+.section-title-group {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.section-title-mark {
+  width: 8rpx;
+  height: 30rpx;
+  margin-right: 12rpx;
+  background-color: #ff4d4f;
+  border-radius: 4rpx;
+  box-shadow: 0 6rpx 14rpx rgba(255, 77, 79, 0.28);
+  flex-shrink: 0;
 }
 
 .section-title {
   font-size: 32rpx;
-  font-weight: bold;
-  color: #333333;
+  font-weight: 700;
+  color: #1f1f1f;
+  line-height: 1.25;
 }
 
 .section-more {
   display: flex;
   align-items: center;
+  padding: 8rpx 0;
   font-size: 24rpx;
-  color: #999999;
+  color: #8c8c8c;
+  flex-shrink: 0;
 }
 
 /* 网格布局 */
@@ -57,13 +78,14 @@
   background-color: #ffffff;
   border-radius: 16rpx;
   overflow: hidden;
-  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.05);
+  box-shadow: 0 10rpx 28rpx rgba(31, 35, 41, 0.08);
 }
 
 .product-image-wrapper {
   position: relative;
   width: 100%;
   padding-top: 100%;
+  background-color: #f4f7f5;
 }
 
 .product-image {
@@ -106,14 +128,15 @@
 }
 
 .product-info {
-  padding: 16rpx;
+  padding: 18rpx 18rpx 20rpx;
 }
 
 .product-name {
-  font-size: 26rpx;
-  color: #333333;
+  font-size: 28rpx;
+  color: #222222;
   line-height: 1.4;
   height: 72rpx;
+  font-weight: 500;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -123,7 +146,7 @@
 .product-price-row {
   display: flex;
   align-items: baseline;
-  margin-top: 12rpx;
+  margin-top: 16rpx;
   gap: 12rpx;
 }
 
@@ -136,7 +159,7 @@
 }
 
 .price-integer {
-  font-size: 32rpx;
+  font-size: 36rpx;
   font-weight: bold;
 }
 
@@ -152,8 +175,54 @@
 
 .product-sales {
   font-size: 22rpx;
-  color: #999999;
+  color: #8c8c8c;
   margin-top: 8rpx;
+}
+
+.product-grid.single {
+  margin: 0;
+}
+
+.product-grid.single .product-card {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  margin: 0 0 22rpx;
+  padding: 18rpx;
+  box-sizing: border-box;
+}
+
+.product-grid.single .product-image-wrapper {
+  width: 260rpx;
+  height: 260rpx;
+  padding-top: 0;
+  border-radius: 14rpx;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.product-grid.single .product-info {
+  flex: 1;
+  min-width: 0;
+  padding: 4rpx 0 4rpx 24rpx;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.product-grid.single .product-name {
+  height: auto;
+  max-height: 84rpx;
+  font-size: 30rpx;
+  font-weight: 600;
+}
+
+.product-grid.single .product-price-row {
+  margin-top: 20rpx;
+}
+
+.product-grid.single .product-sales {
+  margin-top: 14rpx;
 }
 
 /* 横向滚动布局 */

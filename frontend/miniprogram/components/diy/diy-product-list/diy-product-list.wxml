@@ -2,7 +2,10 @@
 <view class="diy-product-list">
   <!-- 标题栏 -->
   <view class="section-header" wx:if="{{config.title}}">
-    <text class="section-title">{{config.title}}</text>
+    <view class="section-title-group">
+      <view class="section-title-mark"></view>
+      <text class="section-title">{{config.title}}</text>
+    </view>
     <view class="section-more" wx:if="{{config.showMore !== false}}" bindtap="onMoreTap">
       <text>更多</text>
       <van-icon name="arrow" size="24rpx" />
@@ -18,7 +21,7 @@
   <block wx:elif="{{formattedProducts.length > 0}}">
   <view 
     wx:if="{{config.layout !== 'scroll' && config.layout !== 'list'}}" 
-    class="product-grid columns-{{config.columns || 2}}"
+    class="product-grid columns-{{config.columns || 2}} {{formattedProducts.length === 1 ? 'single' : ''}}"
   >
     <view 
       wx:for="{{formattedProducts}}" 

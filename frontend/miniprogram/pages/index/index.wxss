@@ -3,7 +3,7 @@
 
 .container {
   min-height: 100vh;
-  background-color: #f5f5f5;
+  background-color: #f7f8fa;
 }
 
 .loading-container {
@@ -14,7 +14,7 @@
 }
 
 .home-content {
-  padding-bottom: 120rpx;
+  padding: 16rpx 0 140rpx;
 }
 
 /* 搜索栏 */

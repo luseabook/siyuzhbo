@@ -1,5 +1,6 @@
 // services/user.js - 用户服务
 const { get, post, put, del, upload } = require('./request')
+const { normalizeMediaUrl } = require('../utils/media')
 
 /**
  * 获取用户信息
@@ -31,8 +32,15 @@ async function updateUserInfo(data) {
  * @returns {Promise<Object>} 上传结果，包含url
  */
 async function uploadAvatar(filePath) {
-  const res = await upload('/upload/image', filePath, 'file', { type: 'avatar' })
-  return res.data || res
+  const res = await upload('/upload/image?category=avatar', filePath, 'file', { type: 'avatar' })
+  const data = res.data || res || {}
+  if (data.url) {
+    return {
+      ...data,
+      url: normalizeMediaUrl(data.url)
+    }
+  }
+  return data
 }
 
 /**
@@ -172,8 +180,16 @@ async function checkCollection(productId) {
  * @returns {Promise<Object>} 客服配置
  */
 async function getCustomerServiceConfig() {
-  const res = await get('/shop/customer-service')
-  return res.data || res
+  const res = await get('/public/shop/customer-service')
+  const config = (res && res.data) || res || {}
+  const corpId = config.corpId || config.corp_id || ''
+
+  return {
+    ...config,
+    corpId,
+    corp_id: config.corp_id || corpId,
+    url: config.url || ''
+  }
 }
 
 module.exports = {

@@ -29,13 +29,24 @@ vi.mock('../../store/shop', () => ({
 describe('login page user info prefill', () => {
   let pageOptions
   let originalPage
+  let originalGetCurrentPages
+  let originalNavigateBack
+  let originalSwitchTab
+  let originalShowToast
 
   beforeEach(() => {
     pageOptions = null
     originalPage = global.Page
+    originalGetCurrentPages = global.getCurrentPages
+    originalNavigateBack = global.wx.navigateBack
+    originalSwitchTab = global.wx.switchTab
+    originalShowToast = global.wx.showToast
     global.Page = (options) => {
       pageOptions = options
     }
+    global.wx.navigateBack = vi.fn()
+    global.wx.switchTab = vi.fn()
+    global.wx.showToast = vi.fn()
 
     delete require.cache[require.resolve('../../pages/login/index.js')]
     require('../../pages/login/index.js')
@@ -43,6 +54,10 @@ describe('login page user info prefill', () => {
 
   afterEach(() => {
     global.Page = originalPage
+    global.getCurrentPages = originalGetCurrentPages
+    global.wx.navigateBack = originalNavigateBack
+    global.wx.switchTab = originalSwitchTab
+    global.wx.showToast = originalShowToast
     vi.clearAllMocks()
   })
 
@@ -151,5 +166,29 @@ describe('login page user info prefill', () => {
     })
 
     expect(merged.nickname).toBe('WechatUser')
+  })
+
+  it('does not allow users to skip the required login flow', () => {
+    global.getCurrentPages = () => [{ route: 'pages/login/index', options: {} }]
+
+    expect(pageOptions.data.allowSkip).toBe(false)
+
+    pageOptions.skipLogin()
+
+    expect(global.wx.navigateBack).not.toHaveBeenCalled()
+    expect(global.wx.switchTab).not.toHaveBeenCalled()
+    expect(global.wx.showToast).toHaveBeenCalledWith({
+      title: '请先登录',
+      icon: 'none'
+    })
+  })
+
+  it('hides the skip-login link in markup by default', () => {
+    const { readFileSync } = require('fs')
+    const { resolve } = require('path')
+    const wxml = readFileSync(resolve(process.cwd(), 'pages/login/index.wxml'), 'utf-8')
+
+    expect(wxml).toContain('class="skip-login"')
+    expect(wxml).toContain('wx:if="{{allowSkip}}"')
   })
 })

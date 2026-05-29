@@ -1,7 +1,7 @@
 /* components/diy/diy-title/diy-title.wxss */
 
 .diy-title {
-  background-color: #ffffff;
+  background-color: transparent;
 }
 
 .title-content {
@@ -13,6 +13,7 @@
 .title-text {
   flex: 1;
   line-height: 1.4;
+  letter-spacing: 0;
 }
 
 .title-more {

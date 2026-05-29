@@ -106,7 +106,8 @@
         <diy-live-entry 
           wx:elif="{{item.type === 'live-entry' || item.type === 'liveEntry'}}" 
           config="{{item.config}}"
-          bind:tap="onLiveEntryTap"
+          bind:roomtap="onLiveEntryTap"
+          bind:moretap="goToLive"
         />
 
         <!-- 视频组件 -->
@@ -151,7 +152,7 @@
   </view>
 
   <!-- 直播入口悬浮按钮 - Requirements 28.2, 28.3: 根据功能开关显示/隐藏 -->
-  <view class="live-entry" bindtap="goToLive" wx:if="{{!loading && enableLive}}">
+  <view class="live-entry" bindtap="goToLive" wx:if="{{!loading && enableLive && !hasLiveComponent}}">
     <image class="live-icon" src="/assets/icons/live.png" mode="aspectFit" />
     <text class="live-text">直播</text>
   </view>

@@ -33,8 +33,7 @@
             class="input" 
             type="nickname" 
             placeholder="请输入昵称"
-            value="{{nickname}}"
-            bindinput="onNicknameInput"
+            model:value="{{nickname}}"
             bindblur="onNicknameBlur"
           />
           <view class="nickname-helper" bindtap="onUseWechatProfile">

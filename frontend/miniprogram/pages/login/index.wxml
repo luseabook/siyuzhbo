@@ -34,7 +34,7 @@
       </button>
 
       <!-- 跳过登录 -->
-      <view class="skip-login" bindtap="skipLogin">
+      <view class="skip-login" wx:if="{{allowSkip}}" bindtap="skipLogin">
         <text>暂不登录，先逛逛</text>
       </view>
     </view>

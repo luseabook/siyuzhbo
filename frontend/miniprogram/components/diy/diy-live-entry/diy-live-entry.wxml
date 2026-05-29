@@ -6,7 +6,7 @@
       <view class="live-dot"></view>
       <text class="header-title">{{config.title || '直播中'}}</text>
     </view>
-    <view class="header-more" bindtap="onMoreTap">
+    <view class="header-more" catchtap="onMoreTap">
       <text>更多</text>
       <text class="more-arrow">›</text>
     </view>
@@ -17,34 +17,78 @@
     <text>加载中...</text>
   </view>
 
-  <!-- 直播间列表 -->
-  <scroll-view 
-    class="live-list {{config.style || 'card'}}" 
-    scroll-x
-    wx:elif="{{rooms.length > 0}}"
+  <!-- 悬浮按钮 -->
+  <view
+    class="live-float {{config.floatPosition || 'right-bottom'}}"
+    wx:elif="{{displayStyle === 'float' && rooms.length > 0}}"
+    data-item="{{rooms[0]}}"
+    catchtap="onFloatTap"
   >
-    <view 
-      class="live-item" 
-      wx:for="{{rooms}}" 
+    <view class="float-live-dot"></view>
+    <view class="float-info">
+      <text class="float-title">{{rooms[0].title || rooms[0].name || '直播间'}}</text>
+      <text class="float-subtitle">{{rooms[0].anchor_name || '主播'}}正在直播</text>
+    </view>
+  </view>
+
+  <!-- 列表布局 -->
+  <view class="live-list list" wx:elif="{{displayStyle === 'list' && rooms.length > 0}}">
+    <view
+      class="live-item list-item"
+      wx:for="{{rooms}}"
       wx:key="id"
       data-item="{{item}}"
       data-index="{{index}}"
-      bindtap="onRoomTap"
+      catchtap="onRoomTap"
     >
       <view class="item-cover">
         <image class="cover-image" src="{{item.cover_image || item.cover}}" mode="aspectFill" />
-        <view class="live-status {{item.status}}">
+        <view class="live-status {{item.status}}" wx:if="{{config.showStatus !== false}}">
           <view class="status-dot"></view>
-          <text>{{item.status === 'live' ? '直播中' : '预告'}}</text>
+          <text>{{item.status === 'live' ? '直播中' : item.status === 'ended' ? '回放' : '预告'}}</text>
         </view>
-        <view class="viewer-count" wx:if="{{item.viewer_count}}">
-          <text>{{item.viewer_count}}人观看</text>
+        <view class="viewer-count" wx:if="{{config.showViewers !== false && (item.viewer_count || item.view_count)}}">
+          <text>{{item.viewer_count || item.view_count}}人观看</text>
         </view>
       </view>
       <view class="item-info">
         <text class="item-title">{{item.title || item.name}}</text>
         <view class="item-anchor">
-          <image class="anchor-avatar" src="{{item.anchor_avatar}}" mode="aspectFill" wx:if="{{item.anchor_avatar}}" />
+          <image class="anchor-avatar" src="{{item.anchor_avatar || '/assets/images/default-avatar.png'}}" mode="aspectFill" />
+          <text class="anchor-name">{{item.anchor_name || '主播'}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 卡片布局 -->
+  <scroll-view
+    class="live-list card {{rooms.length === 1 ? 'single' : ''}}"
+    scroll-x="{{rooms.length > 1}}"
+    wx:elif="{{rooms.length > 0}}"
+  >
+    <view
+      class="live-item"
+      wx:for="{{rooms}}"
+      wx:key="id"
+      data-item="{{item}}"
+      data-index="{{index}}"
+      catchtap="onRoomTap"
+    >
+      <view class="item-cover">
+        <image class="cover-image" src="{{item.cover_image || item.cover}}" mode="aspectFill" />
+        <view class="live-status {{item.status}}" wx:if="{{config.showStatus !== false}}">
+          <view class="status-dot"></view>
+          <text>{{item.status === 'live' ? '直播中' : item.status === 'ended' ? '回放' : '预告'}}</text>
+        </view>
+        <view class="viewer-count" wx:if="{{config.showViewers !== false && (item.viewer_count || item.view_count)}}">
+          <text>{{item.viewer_count || item.view_count}}人观看</text>
+        </view>
+      </view>
+      <view class="item-info">
+        <text class="item-title">{{item.title || item.name}}</text>
+        <view class="item-anchor">
+          <image class="anchor-avatar" src="{{item.anchor_avatar || '/assets/images/default-avatar.png'}}" mode="aspectFill" />
           <text class="anchor-name">{{item.anchor_name || '主播'}}</text>
         </view>
       </view>

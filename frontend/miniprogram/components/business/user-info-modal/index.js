@@ -57,11 +57,6 @@ Component({
       }
     },
 
-    // 昵称输入
-    onNicknameInput(e) {
-      this.setData({ nickname: e.detail.value })
-    },
-
     // 昵称失焦（微信会自动填充昵称）
     onNicknameBlur(e) {
       if (e.detail.value) {
@@ -181,12 +176,16 @@ Component({
       try {
         let avatarUrl = avatar
 
-        // 如果有新选择的头像，先上传
-        if (tempAvatarFile && tempAvatarFile !== avatar) {
+        // 微信 chooseAvatar 返回的是本地临时路径，保存前必须先上传成服务端 URL。
+        if (tempAvatarFile) {
           wx.showLoading({ title: '上传头像...' })
           const uploadRes = await userService.uploadAvatar(tempAvatarFile)
           avatarUrl = uploadRes.url
           wx.hideLoading()
+
+          if (!avatarUrl) {
+            throw new Error('头像上传失败')
+          }
         }
 
         // 更新用户信息

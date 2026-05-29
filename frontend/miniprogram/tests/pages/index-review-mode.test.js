@@ -30,6 +30,7 @@ vi.mock('../../utils/performance', () => ({
 
 const { featureSwitchStore } = require('../../store/featureSwitch')
 const { shopStore } = require('../../store/shop')
+const authService = require('../../services/auth')
 
 describe('home page review mode live hiding', () => {
   let pageOptions
@@ -37,6 +38,7 @@ describe('home page review mode live hiding', () => {
   let originalGetApp
   let originalNavigateTo
   let originalShowToast
+  let requireLoginSpy
 
   beforeEach(() => {
     pageOptions = null
@@ -61,6 +63,8 @@ describe('home page review mode live hiding', () => {
     featureSwitchStore.config = null
     featureSwitchStore.loading = false
     featureSwitchStore.loaded = false
+    requireLoginSpy = vi.spyOn(authService, 'requireLogin')
+    requireLoginSpy.mockReturnValue(true)
 
     delete require.cache[require.resolve('../../pages/index/index.js')]
     require('../../pages/index/index.js')
@@ -71,6 +75,7 @@ describe('home page review mode live hiding', () => {
     global.getApp = originalGetApp
     global.wx.navigateTo = originalNavigateTo
     global.wx.showToast = originalShowToast
+    requireLoginSpy.mockRestore()
   })
 
   it('filters both live-entry and liveEntry DIY components in review mode', () => {
@@ -152,5 +157,73 @@ describe('home page review mode live hiding', () => {
     } finally {
       shopStore.config = originalConfig
     }
+  })
+
+  it('requires login before loading homepage data and preserves share query in redirect', () => {
+    requireLoginSpy.mockReturnValue(false)
+
+    const ctx = {
+      _setDataOptimizer: null,
+      handleShareParams: pageOptions.handleShareParams,
+      loadDiyConfig: vi.fn(),
+      waitForFeatureSwitchAndUpdate: vi.fn(),
+      setDataOptimized: vi.fn()
+    }
+
+    pageOptions.onLoad.call(ctx, { spread_id: 'sp-1', scene: 'qr code' })
+
+    expect(requireLoginSpy).toHaveBeenCalledWith('/pages/index/index?spread_id=sp-1&scene=qr%20code')
+    expect(ctx.loadDiyConfig).not.toHaveBeenCalled()
+    expect(ctx.waitForFeatureSwitchAndUpdate).not.toHaveBeenCalled()
+  })
+
+  it('loads homepage data on show after a required-login redirect succeeds', () => {
+    const isLoggedInSpy = vi.spyOn(authService, 'isLoggedIn').mockReturnValue(true)
+    const isTokenValidSpy = vi.spyOn(authService, 'isTokenValid').mockReturnValue(true)
+
+    const ctx = {
+      data: {
+        diyConfig: null,
+        loading: false
+      },
+      getTabBar: vi.fn(() => null),
+      updateFeatureSwitchState: vi.fn(),
+      loadDiyConfig: vi.fn(),
+      waitForFeatureSwitchAndUpdate: vi.fn()
+    }
+
+    try {
+      pageOptions.onShow.call(ctx)
+
+      expect(ctx.loadDiyConfig).toHaveBeenCalled()
+      expect(ctx.waitForFeatureSwitchAndUpdate).toHaveBeenCalled()
+    } finally {
+      isLoggedInSpy.mockRestore()
+      isTokenValidSpy.mockRestore()
+    }
+  })
+
+  it('converts live-entry layout for the mini program renderer', () => {
+    const config = pageOptions.convertComponentConfig('live-entry', {
+      layout: 'list',
+      source: 'all',
+      limit: 3
+    })
+
+    expect(config.layout).toBe('list')
+    expect(config.style).toBe('list')
+    expect(config.source).toBe('all')
+    expect(config.limit).toBe(3)
+  })
+
+  it('binds live component more taps and hides the global live button when DIY live exists', () => {
+    const { readFileSync } = require('fs')
+    const { resolve } = require('path')
+    const wxml = readFileSync(resolve(process.cwd(), 'pages/index/index.wxml'), 'utf-8')
+
+    expect(wxml).toContain('bind:moretap="goToLive"')
+    expect(wxml).toContain('bind:roomtap="onLiveEntryTap"')
+    expect(wxml).not.toContain('bind:tap="onLiveEntryTap"')
+    expect(wxml).toContain('wx:if="{{!loading && enableLive && !hasLiveComponent}}"')
   })
 })

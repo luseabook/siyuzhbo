@@ -268,8 +268,10 @@ Page({
         per_page: perPage
       })
       
-      const list = res.data || res.list || []
-      const total = res.total || 0
+      const list = Array.isArray(res.data)
+        ? res.data
+        : (Array.isArray(res.list) ? res.list : (Array.isArray(res) ? res : []))
+      const total = Number.isFinite(Number(res.total)) ? Number(res.total) : list.length
       
       // 处理列表数据
       const processedList = list.map(item => ({

@@ -18,7 +18,8 @@ Page({
     // 用户信息补全弹窗
     showUserInfoModal: false,
     pendingUserInfo: null,
-    pendingWechatProfile: null
+    pendingWechatProfile: null,
+    allowSkip: false
   },
 
   onLoad(options) {
@@ -414,6 +415,11 @@ Page({
    * 跳过登录（游客模式）
    */
   skipLogin() {
+    if (!this.data.allowSkip) {
+      wx.showToast({ title: '请先登录', icon: 'none' })
+      return
+    }
+
     const pages = getCurrentPages()
     if (pages.length > 1) {
       wx.navigateBack()

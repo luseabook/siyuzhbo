@@ -6,7 +6,7 @@
   <view class="title-content">
     <text 
       class="title-text" 
-      style="font-size: {{config.fontSize || 32}}rpx; font-weight: {{config.fontWeight || 'bold'}}; color: {{config.color || '#333333'}};"
+      style="font-size: {{config.fontSize || 34}}rpx; font-weight: {{config.fontWeight || 'bold'}}; color: {{config.color || '#1f1f1f'}};"
     >{{config.text || '标题文字'}}</text>
     
     <view 

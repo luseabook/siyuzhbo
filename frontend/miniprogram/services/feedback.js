@@ -1,6 +1,47 @@
 // services/feedback.js - 意见反馈服务
 const { get, post, upload } = require('./request')
 
+function toPositiveInteger(value, fallback) {
+  const number = Number(value)
+  return Number.isFinite(number) && number > 0 ? number : fallback
+}
+
+function normalizeFeedbackListResponse(res, params = {}) {
+  const fallbackPage = toPositiveInteger(params.page, 1)
+  const fallbackPerPage = toPositiveInteger(params.per_page || params.perPage, 10)
+
+  if (Array.isArray(res)) {
+    return {
+      total: res.length,
+      page: fallbackPage,
+      per_page: fallbackPerPage,
+      data: res
+    }
+  }
+
+  const raw = res || {}
+  const wrappedData = raw.data
+  const source = wrappedData && typeof wrappedData === 'object' && !Array.isArray(wrappedData)
+    ? wrappedData
+    : raw
+
+  let data = []
+  if (Array.isArray(source.data)) {
+    data = source.data
+  } else if (Array.isArray(source.list)) {
+    data = source.list
+  } else if (Array.isArray(wrappedData)) {
+    data = wrappedData
+  }
+
+  return {
+    total: Number.isFinite(Number(source.total)) ? Number(source.total) : data.length,
+    page: toPositiveInteger(source.page, fallbackPage),
+    per_page: toPositiveInteger(source.per_page || source.perPage, fallbackPerPage),
+    data
+  }
+}
+
 /**
  * 提交反馈
  * @param {Object} data 反馈数据
@@ -25,7 +66,7 @@ async function createFeedback(data) {
  */
 async function getFeedbackList(params = {}) {
   const res = await get('/user/feedbacks', params)
-  return res.data || res || { data: [], total: 0 }
+  return normalizeFeedbackListResponse(res, params)
 }
 
 /**
@@ -89,6 +130,7 @@ function getStatusText(status) {
 module.exports = {
   createFeedback,
   getFeedbackList,
+  normalizeFeedbackListResponse,
   getFeedbackDetail,
   uploadFeedbackImage,
   FEEDBACK_TYPES,

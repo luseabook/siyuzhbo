@@ -6,6 +6,7 @@
 
 const app = getApp()
 const { get } = require('../../services/request')
+const authService = require('../../services/auth')
 const { featureSwitchStore } = require('../../store/featureSwitch')
 const { shopStore } = require('../../store/shop')
 const { 
@@ -57,6 +58,24 @@ function getHomeShareTitle() {
   return isLiveFeatureAvailable() ? '欢迎来到直播商城' : '欢迎来到商城'
 }
 
+function buildHomeRedirectUrl(options = {}) {
+  const query = Object.keys(options)
+    .filter(key => options[key] !== undefined && options[key] !== null && options[key] !== '')
+    .map(key => `${encodeURIComponent(key)}=${encodeURIComponent(String(options[key]))}`)
+    .join('&')
+
+  return query ? `/pages/index/index?${query}` : '/pages/index/index'
+}
+
+function normalizeLiveLayout(layout) {
+  const normalizedLayout = layout || 'card'
+  if (normalizedLayout === 'list' || normalizedLayout === 'float' || normalizedLayout === 'card') {
+    return normalizedLayout
+  }
+
+  return 'card'
+}
+
 Page({
   data: {
     loading: true,
@@ -68,13 +87,14 @@ Page({
     loadingMore: false,
     hasMore: true,
     // 功能开关 - 默认隐藏，等配置加载后再显示（审核安全）
-    enableLive: false
+    enableLive: false,
+    hasLiveComponent: false
   },
 
   // setData优化器
   _setDataOptimizer: null,
 
-  onLoad(options) {
+  onLoad(options = {}) {
     // 标记页面加载开始
     performanceMonitor.mark('index_load_start')
     
@@ -86,6 +106,12 @@ Page({
     
     // 处理分享参数
     this.handleShareParams(options)
+
+    if (!authService.requireLogin(buildHomeRedirectUrl(options))) {
+      this.setDataOptimized({ loading: false })
+      return
+    }
+
     // 加载DIY配置
     this.loadDiyConfig()
     // 等待功能开关加载完成后更新状态
@@ -99,6 +125,11 @@ Page({
     }
     // 每次显示时更新功能开关状态
     this.updateFeatureSwitchState()
+
+    if (authService.isLoggedIn() && authService.isTokenValid() && !this.data.diyConfig && !this.data.loading) {
+      this.loadDiyConfig()
+      this.waitForFeatureSwitchAndUpdate()
+    }
   },
 
   onUnload() {
@@ -239,9 +270,12 @@ Page({
       // 处理组件配置
       const components = this.processComponents(diyConfig.components || [])
       
+      const hasLiveComponent = components.some(component => component.type === 'live-entry')
+
       this.setDataOptimized({
         diyConfig,
         components,
+        hasLiveComponent,
         loading: false
       })
       
@@ -256,7 +290,8 @@ Page({
       console.error('加载首页配置失败:', e)
       this.setDataOptimized({ 
         loading: false,
-        components: []
+        components: [],
+        hasLiveComponent: false
       })
       // 静默失败，不显示错误提示
     }
@@ -434,6 +469,16 @@ Page({
           products: config.products || config.list || [],
           layout: config.layout || 'grid',
           columns: config.columns || 2
+        }
+
+      case 'live-entry':
+        const liveLayout = normalizeLiveLayout(config.layout || config.style)
+        return {
+          ...config,
+          layout: liveLayout,
+          style: liveLayout,
+          source: config.source || 'live',
+          limit: config.limit || (liveLayout === 'float' ? 1 : 2)
         }
         
       case 'rich-text':

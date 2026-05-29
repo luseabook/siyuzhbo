@@ -76,9 +76,9 @@ module.exports = {
     featureSwitch: '/public/feature-switch',
     // 反馈 (需登录)
     feedback: {
-      list: '/member/feedbacks',
-      create: '/member/feedbacks',
-      detail: '/member/feedbacks/:id'
+      list: '/user/feedbacks',
+      create: '/user/feedbacks',
+      detail: '/user/feedbacks/:id'
     },
     // 分销 (需登录)
     distribution: {

@@ -187,8 +187,12 @@ describe('live room page player behavior', () => {
 
     expect(wxml).toContain('class="v-chat-avatar" src="{{item.avatar || \'/assets/images/default-avatar.png\'}}"')
     expect(wxml).not.toContain('wx:if="{{item.avatar}}" class="v-chat-avatar"')
-    expect(wxss).toMatch(/\.v-chat-nickname\s*\{[\s\S]*font-size:\s*24rpx/)
-    expect(wxss).toMatch(/\.v-chat-content\s*\{[\s\S]*font-size:\s*30rpx/)
+    expect(wxss).toMatch(/\.v-chat-avatar\s*\{[\s\S]*width:\s*60rpx[\s\S]*height:\s*60rpx/)
+    expect(wxss).toMatch(/\.v-chat-body\s*\{[\s\S]*padding:\s*16rpx 22rpx/)
+    expect(wxss).toMatch(/\.v-chat-nickname\s*\{[\s\S]*font-size:\s*28rpx/)
+    expect(wxss).toMatch(/\.v-chat-content\s*\{[\s\S]*font-size:\s*36rpx/)
+    expect(wxss).toMatch(/\.v-system-msg\s*\{[\s\S]*font-size:\s*30rpx/)
+    expect(wxss).toMatch(/\.v-order-text\s*\{[\s\S]*font-size:\s*30rpx/)
   })
 
   it('normalizes incoming live comment avatars before rendering', () => {

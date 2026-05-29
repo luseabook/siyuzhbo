@@ -342,12 +342,20 @@ function processGroupBuyConfig(config) {
  * 处理直播入口配置
  */
 function processLiveEntryConfig(config) {
+  const layout = config.layout || config.style || 'card'
+
   return {
     title: '直播中',
     showTitle: true,
     limit: 2,
     style: 'card',
-    ...config
+    layout: 'card',
+    source: 'live',
+    showStatus: true,
+    showViewers: true,
+    ...config,
+    layout,
+    style: layout
   }
 }
 
