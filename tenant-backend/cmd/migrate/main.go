@@ -404,6 +404,14 @@ func migrateSchema(db *sql.DB, schema string) {
 		}
 	}
 	fmt.Println("✓ cart_items table ready")
+
+	for _, statement := range productReviewMigrationStatements(schema) {
+		if _, err := db.Exec(statement); err != nil {
+			log.Printf("Failed to apply product_reviews migration: %v", err)
+			return
+		}
+	}
+	fmt.Println("✓ product_reviews table ready")
 }
 
 func productCommissionPolicyMigrationStatements(schema string) []string {
@@ -483,6 +491,56 @@ func userCartMigrationStatements(schema string) []string {
 		fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_cart_items_user_id ON %s(user_id)`, table),
 		fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_cart_items_product_id ON %s(product_id)`, table),
 		fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_cart_items_user_product_sku ON %s(user_id, product_id, sku_id)`, table),
+		fmt.Sprintf(`GRANT USAGE ON SCHEMA %s TO live_user`, schemaName),
+		fmt.Sprintf(`ALTER TABLE %s OWNER TO live_user`, table),
+		fmt.Sprintf(`GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE %s TO live_user`, table),
+	}
+}
+
+func productReviewMigrationStatements(schema string) []string {
+	schemaName := quoteIdentifier(schema)
+	table := schemaName + ".product_reviews"
+
+	return []string{
+		fmt.Sprintf(`
+		CREATE TABLE IF NOT EXISTS %s (
+			id VARCHAR(36) PRIMARY KEY,
+			product_id VARCHAR(36) NOT NULL,
+			order_id VARCHAR(36),
+			order_item_id VARCHAR(36),
+			member_id VARCHAR(36) NOT NULL,
+			member_nickname VARCHAR(100),
+			member_avatar VARCHAR(500),
+			rating INT NOT NULL DEFAULT 5,
+			content TEXT,
+			images JSONB DEFAULT '[]',
+			spec_text VARCHAR(200),
+			is_anonymous BOOLEAN DEFAULT false,
+			reply_content TEXT,
+			reply_at TIMESTAMP,
+			status VARCHAR(20) DEFAULT 'approved',
+			created_at TIMESTAMP DEFAULT NOW(),
+			updated_at TIMESTAMP DEFAULT NOW()
+		)
+	`, table),
+		fmt.Sprintf(`ALTER TABLE %s ADD COLUMN IF NOT EXISTS order_id VARCHAR(36)`, table),
+		fmt.Sprintf(`ALTER TABLE %s ADD COLUMN IF NOT EXISTS order_item_id VARCHAR(36)`, table),
+		fmt.Sprintf(`ALTER TABLE %s ADD COLUMN IF NOT EXISTS member_nickname VARCHAR(100)`, table),
+		fmt.Sprintf(`ALTER TABLE %s ADD COLUMN IF NOT EXISTS member_avatar VARCHAR(500)`, table),
+		fmt.Sprintf(`ALTER TABLE %s ADD COLUMN IF NOT EXISTS images JSONB DEFAULT '[]'`, table),
+		fmt.Sprintf(`ALTER TABLE %s ADD COLUMN IF NOT EXISTS spec_text VARCHAR(200)`, table),
+		fmt.Sprintf(`ALTER TABLE %s ADD COLUMN IF NOT EXISTS is_anonymous BOOLEAN DEFAULT false`, table),
+		fmt.Sprintf(`ALTER TABLE %s ADD COLUMN IF NOT EXISTS reply_content TEXT`, table),
+		fmt.Sprintf(`ALTER TABLE %s ADD COLUMN IF NOT EXISTS reply_at TIMESTAMP`, table),
+		fmt.Sprintf(`ALTER TABLE %s ADD COLUMN IF NOT EXISTS status VARCHAR(20) DEFAULT 'approved'`, table),
+		fmt.Sprintf(`ALTER TABLE %s ADD COLUMN IF NOT EXISTS created_at TIMESTAMP DEFAULT NOW()`, table),
+		fmt.Sprintf(`ALTER TABLE %s ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP DEFAULT NOW()`, table),
+		fmt.Sprintf(`ALTER TABLE %s ALTER COLUMN product_id TYPE VARCHAR(36) USING product_id::text`, table),
+		fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_product_reviews_product_id ON %s(product_id)`, table),
+		fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_product_reviews_member_id ON %s(member_id)`, table),
+		fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_product_reviews_order_id ON %s(order_id)`, table),
+		fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_product_reviews_status ON %s(status)`, table),
+		fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_product_reviews_created_at ON %s(created_at DESC)`, table),
 		fmt.Sprintf(`GRANT USAGE ON SCHEMA %s TO live_user`, schemaName),
 		fmt.Sprintf(`ALTER TABLE %s OWNER TO live_user`, table),
 		fmt.Sprintf(`GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE %s TO live_user`, table),

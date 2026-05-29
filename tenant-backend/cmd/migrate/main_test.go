@@ -68,3 +68,29 @@ func TestUserCartMigrationStatements(t *testing.T) {
 		t.Fatalf("product_id must match products.id VARCHAR(36), got UUID in:\n%s", sql)
 	}
 }
+
+func TestProductReviewMigrationStatements(t *testing.T) {
+	statements := productReviewMigrationStatements("tenant_test")
+	sql := strings.Join(statements, "\n")
+
+	required := []string{
+		`CREATE TABLE IF NOT EXISTS "tenant_test".product_reviews`,
+		"product_id VARCHAR(36) NOT NULL",
+		"member_avatar VARCHAR(500)",
+		"images JSONB DEFAULT '[]'",
+		"reply_content TEXT",
+		`CREATE INDEX IF NOT EXISTS idx_product_reviews_product_id ON "tenant_test".product_reviews(product_id)`,
+		`CREATE INDEX IF NOT EXISTS idx_product_reviews_status ON "tenant_test".product_reviews(status)`,
+		`ALTER TABLE "tenant_test".product_reviews OWNER TO live_user`,
+		`GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "tenant_test".product_reviews TO live_user`,
+	}
+	for _, fragment := range required {
+		if !strings.Contains(sql, fragment) {
+			t.Fatalf("migration SQL missing %q:\n%s", fragment, sql)
+		}
+	}
+
+	if strings.Contains(sql, "product_id UUID") {
+		t.Fatalf("product_id must match products.id VARCHAR(36), got UUID in:\n%s", sql)
+	}
+}

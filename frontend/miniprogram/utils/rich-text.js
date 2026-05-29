@@ -1,3 +1,5 @@
+const { normalizeMediaUrl } = require('./media')
+
 const PRODUCT_IMAGE_STYLE = {
   'max-width': '100%',
   width: '100%',
@@ -37,8 +39,18 @@ function removeSizeAttributes(attributes) {
   return attributes.replace(/\s(?:width|height)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
 }
 
+function normalizeImageSrcAttribute(attributes) {
+  return attributes.replace(/\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i, (_match, doubleQuoted, singleQuoted, unquoted) => {
+    const rawUrl = doubleQuoted || singleQuoted || unquoted || ''
+    const normalizedUrl = normalizeMediaUrl(rawUrl)
+    const quote = singleQuoted !== undefined ? "'" : '"'
+
+    return ` src=${quote}${normalizedUrl}${quote}`
+  })
+}
+
 function upsertForcedImageStyle(attributes) {
-  const cleanedAttributes = removeSizeAttributes(attributes)
+  const cleanedAttributes = normalizeImageSrcAttribute(removeSizeAttributes(attributes))
   const styleMatch = cleanedAttributes.match(/\sstyle=(['"])(.*?)\1/i)
   const declarations = styleMatch ? parseStyle(styleMatch[2]) : new Map()
 
