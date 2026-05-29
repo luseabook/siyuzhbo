@@ -119,13 +119,25 @@
           <el-form-item label="商品详情" prop="description">
             <div class="rich-editor-container">
               <div class="editor-toolbar">
-                <el-button-group>
-                  <el-button size="small" @click="insertImage">插入图片</el-button>
-                  <el-button size="small" @click="formatBold">加粗</el-button>
-                  <el-button size="small" @click="formatItalic">斜体</el-button>
-                </el-button-group>
+                <div class="editor-toolbar-actions">
+                  <el-upload
+                    class="toolbar-upload"
+                    :show-file-list="false"
+                    :http-request="handleDescriptionImageUpload"
+                    accept="image/*"
+                  >
+                    <el-button size="small" :icon="Upload">上传图片</el-button>
+                  </el-upload>
+                  <el-button size="small" :icon="Picture" @click="openDescriptionImagePicker">素材选择</el-button>
+                  <el-divider direction="vertical" />
+                  <el-button-group>
+                    <el-button size="small" :icon="EditPen" @click="formatBold">加粗</el-button>
+                    <el-button size="small" :icon="MagicStick" @click="formatItalic">斜体</el-button>
+                  </el-button-group>
+                </div>
               </div>
               <el-input
+                ref="descriptionInputRef"
                 v-model="formData.description"
                 type="textarea"
                 :rows="15"
@@ -318,13 +330,19 @@
       </el-button>
     </template>
   </el-dialog>
+
+  <ImagePicker
+    v-model:visible="descriptionImagePickerVisible"
+    category="product"
+    @select="handleDescriptionMaterialSelect"
+  />
 </template>
 
 
 <script setup lang="ts">
-import { ref, reactive, computed, watch, onMounted } from 'vue'
+import { ref, reactive, computed, watch, onMounted, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Plus } from '@element-plus/icons-vue'
+import { EditPen, MagicStick, Picture, Plus, Upload } from '@element-plus/icons-vue'
 import type { FormInstance, FormRules, UploadRequestOptions, UploadFile } from 'element-plus'
 import {
   type Category,
@@ -343,8 +361,11 @@ import {
   updateProductCommission
 } from '@/api/product'
 import { type FreightTemplate, getAllFreightTemplates } from '@/api/freight'
+import { createAttachment } from '@/api/attachment'
+import ImagePicker from '@/components/common/ImagePicker.vue'
 import SkuEditor from './SkuEditor.vue'
 import type { SpecItem, SkuItem } from './SkuEditor.vue'
+import { buildProductDetailImageHtml, insertHtmlAtSelection } from './productDetailHtml'
 
 // Props
 const props = defineProps<{
@@ -372,6 +393,10 @@ const skuEditorRef = ref<InstanceType<typeof SkuEditor>>()
 const activeTab = ref('basic')
 const loading = ref(false)
 const submitting = ref(false)
+const descriptionImagePickerVisible = ref(false)
+const descriptionInputRef = ref<{
+  textarea?: HTMLTextAreaElement | { value?: HTMLTextAreaElement }
+}>()
 
 // Data
 const categories = ref<Category[]>([])
@@ -605,22 +630,93 @@ function handleSpecsChange(specs: SpecItem[]) {
 }
 
 // Rich editor helpers
-function insertImage() {
-  ElMessage.info('请在详情中直接粘贴图片链接或使用HTML img标签')
+function getDescriptionTextarea(): HTMLTextAreaElement | undefined {
+  const textarea = descriptionInputRef.value?.textarea
+  if (!textarea) return undefined
+
+  return textarea instanceof HTMLTextAreaElement ? textarea : textarea.value
+}
+
+function getDescriptionSelection() {
+  const textarea = getDescriptionTextarea()
+  return {
+    start: textarea?.selectionStart ?? formData.description.length,
+    end: textarea?.selectionEnd ?? formData.description.length
+  }
+}
+
+async function focusDescriptionAt(position: number) {
+  await nextTick()
+  const textarea = getDescriptionTextarea()
+  if (!textarea) return
+
+  textarea.focus()
+  textarea.setSelectionRange(position, position)
+}
+
+function insertDescriptionHtml(html: string) {
+  const { start, end } = getDescriptionSelection()
+  formData.description = insertHtmlAtSelection(formData.description, html, start, end)
+  focusDescriptionAt(start + html.length)
+}
+
+function insertDescriptionImage(url: string) {
+  insertDescriptionHtml(buildProductDetailImageHtml(url))
+}
+
+function openDescriptionImagePicker() {
+  descriptionImagePickerVisible.value = true
+}
+
+function handleDescriptionMaterialSelect(url: string) {
+  insertDescriptionImage(url)
+  ElMessage.success('已插入素材图片')
+}
+
+async function handleDescriptionImageUpload(options: UploadRequestOptions) {
+  const file = options.file as File
+
+  try {
+    const res = await uploadImage(file, 'product')
+    insertDescriptionImage(res.url)
+
+    try {
+      await createAttachment({
+        name: file.name,
+        url: res.url,
+        file_size: file.size,
+        mime_type: file.type
+      })
+      ElMessage.success('详情图片已上传并插入')
+    } catch (error) {
+      ElMessage.warning('图片已上传并插入，保存到素材库失败')
+      console.error('Failed to create attachment:', error)
+    }
+  } catch (error) {
+    ElMessage.error('详情图片上传失败')
+    console.error('Description image upload failed:', error)
+  }
+}
+
+function wrapSelectedDescription(tagName: 'strong' | 'em') {
+  const { start, end } = getDescriptionSelection()
+  if (start === end) {
+    ElMessage.info('请先选中需要格式化的文本')
+    return
+  }
+
+  const selected = formData.description.slice(start, end)
+  const html = `<${tagName}>${selected}</${tagName}>`
+  formData.description = insertHtmlAtSelection(formData.description, html, start, end)
+  focusDescriptionAt(start + html.length)
 }
 
 function formatBold() {
-  const selection = window.getSelection()?.toString()
-  if (selection) {
-    formData.description = formData.description.replace(selection, `<strong>${selection}</strong>`)
-  }
+  wrapSelectedDescription('strong')
 }
 
 function formatItalic() {
-  const selection = window.getSelection()?.toString()
-  if (selection) {
-    formData.description = formData.description.replace(selection, `<em>${selection}</em>`)
-  }
+  wrapSelectedDescription('em')
 }
 
 // Form submission
@@ -835,6 +931,17 @@ onMounted(() => {
   padding: 8px;
   background: #f5f7fa;
   border-radius: 4px;
+}
+
+.editor-toolbar-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.toolbar-upload {
+  display: inline-flex;
 }
 
 .editor-tip {

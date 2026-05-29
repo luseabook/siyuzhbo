@@ -3,6 +3,7 @@
     v-model="dialogVisible"
     title="选择图片"
     width="900px"
+    append-to-body
     :close-on-click-modal="false"
     @close="handleClose"
   >
@@ -11,17 +12,17 @@
       <el-tabs v-model="activeTab">
         <el-tab-pane label="图片库" name="library">
           <div class="library-content">
-            <!-- Category Filter -->
             <div class="filter-bar">
               <el-select v-model="currentCategory" placeholder="选择分类" @change="loadImages">
-                <el-option label="全部图片" value="all" />
-                <el-option label="通用" value="common" />
-                <el-option label="头像" value="avatar" />
-                <el-option label="商品" value="product" />
-                <el-option label="直播" value="live" />
-                <el-option label="Banner" value="banner" />
+                <el-option label="全部图片" value="" />
+                <el-option
+                  v-for="cat in categories"
+                  :key="cat.id"
+                  :label="cat.name"
+                  :value="cat.id"
+                />
               </el-select>
-              <span class="image-count">共 {{ images.length }} 张图片</span>
+              <span class="image-count">共 {{ total }} 张图片</span>
             </div>
 
             <div v-if="loading" class="loading-container">
@@ -49,7 +50,7 @@
                     title="确定删除这张图片吗？"
                     confirm-button-text="删除"
                     cancel-button-text="取消"
-                    @confirm="handleDelete(img.url)"
+                    @confirm="handleDelete(img)"
                   >
                     <template #reference>
                       <el-button type="danger" :icon="Delete" circle size="small" />
@@ -62,15 +63,16 @@
         </el-tab-pane>
         <el-tab-pane label="上传新图片" name="upload">
           <div class="upload-content">
-            <!-- Category selector for upload -->
             <div class="upload-category">
-              <span>上传到分类：</span>
+              <span>保存到素材分类：</span>
               <el-select v-model="uploadCategory" placeholder="选择分类">
-                <el-option label="通用" value="common" />
-                <el-option label="头像" value="avatar" />
-                <el-option label="商品" value="product" />
-                <el-option label="直播" value="live" />
-                <el-option label="Banner" value="banner" />
+                <el-option label="未分类" value="" />
+                <el-option
+                  v-for="cat in categories"
+                  :key="cat.id"
+                  :label="cat.name"
+                  :value="cat.id"
+                />
               </el-select>
             </div>
             <el-upload
@@ -110,13 +112,22 @@ import { ref, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Loading, Upload, Check, Delete } from '@element-plus/icons-vue'
 import request from '@/api/request'
+import {
+  createAttachment,
+  deleteAttachment,
+  getAttachmentCategories,
+  getAttachments,
+  type Attachment,
+  type AttachmentCategory
+} from '@/api/attachment'
 
 interface ImageItem {
+  id?: string
   url: string
   name?: string
   size?: number
-  category?: string
-  updatedAt?: string
+  category_id?: string
+  updated_at?: string
 }
 
 const props = defineProps<{
@@ -137,37 +148,84 @@ const dialogVisible = computed({
 const activeTab = ref('library')
 const loading = ref(false)
 const uploading = ref(false)
+const categories = ref<AttachmentCategory[]>([])
 const images = ref<ImageItem[]>([])
+const total = ref(0)
 const selectedUrl = ref('')
-const currentCategory = ref('all')
-const uploadCategory = ref('common')
+const currentCategory = ref('')
+const uploadCategory = ref('')
 
 // Load images when dialog opens
 watch(
   () => props.visible,
   (visible) => {
     if (visible) {
-      // Set default upload category from props
-      uploadCategory.value = props.category || 'common'
+      uploadCategory.value = ''
+      currentCategory.value = ''
+      loadCategories()
       loadImages()
       selectedUrl.value = ''
     }
   }
 )
 
+async function loadCategories() {
+  try {
+    categories.value = await getAttachmentCategories()
+  } catch (err) {
+    console.error('Failed to load attachment categories:', err)
+    categories.value = []
+  }
+}
+
 async function loadImages() {
   loading.value = true
   try {
-    const category = currentCategory.value === 'all' ? 'images' : `images/${currentCategory.value}`
-    const res = await request.get<{ code: number; data: { images: ImageItem[] } }>(
-      `/operator/upload/images?category=${category}`
-    )
-    images.value = res.data?.images || []
+    const res = await getAttachments({
+      category_id: currentCategory.value,
+      file_type: 'image',
+      page: 1,
+      per_page: 60
+    })
+    images.value = res.data.map(toImageItem)
+    total.value = res.total
+
+    if (currentCategory.value === '') {
+      await loadLegacyUploadedImages()
+    }
   } catch (err) {
     console.error('Failed to load images:', err)
     images.value = []
+    total.value = 0
   } finally {
     loading.value = false
+  }
+}
+
+async function loadLegacyUploadedImages() {
+  try {
+    const res = await request.get<{ code: number; data: { images: ImageItem[]; total: number } }>(
+      '/operator/upload/images?category=images'
+    )
+    const legacyImages = res.data?.images || []
+    const seenUrls = new Set(images.value.map((image) => image.url))
+    const uniqueLegacyImages = legacyImages.filter((image) => !seenUrls.has(image.url))
+
+    images.value = [...images.value, ...uniqueLegacyImages]
+    total.value += uniqueLegacyImages.length
+  } catch (err) {
+    console.error('Failed to load legacy uploaded images:', err)
+  }
+}
+
+function toImageItem(attachment: Attachment): ImageItem {
+  return {
+    id: attachment.id,
+    url: attachment.url,
+    name: attachment.name,
+    size: attachment.file_size,
+    category_id: attachment.category_id,
+    updated_at: attachment.created_at
   }
 }
 
@@ -196,15 +254,21 @@ async function handleUpload(options: { file: File }) {
     const formData = new FormData()
     formData.append('file', options.file)
     const res = await request.post<{ code: number; data: { url: string } }>(
-      `/operator/upload/image?category=${uploadCategory.value}`,
+      `/operator/upload/image?category=${encodeURIComponent(props.category || 'common')}`,
       formData,
       { headers: { 'Content-Type': 'multipart/form-data' } }
     )
     const url = res.data?.url
     if (url) {
+      await createAttachment({
+        category_id: uploadCategory.value || undefined,
+        name: options.file.name,
+        url,
+        file_size: options.file.size,
+        mime_type: options.file.type
+      })
       ElMessage.success('上传成功')
       selectedUrl.value = url
-      // Set filter to show uploaded category and reload
       currentCategory.value = uploadCategory.value
       await loadImages()
       activeTab.value = 'library'
@@ -216,15 +280,17 @@ async function handleUpload(options: { file: File }) {
   }
 }
 
-async function handleDelete(url: string) {
+async function handleDelete(image: ImageItem) {
   try {
-    await request.delete('/operator/upload/file', { data: { url } })
+    if (image.id) {
+      await deleteAttachment(image.id)
+    } else {
+      await request.delete('/operator/upload/file', { data: { url: image.url } })
+    }
     ElMessage.success('删除成功')
-    // Clear selection if deleted
-    if (selectedUrl.value === url) {
+    if (selectedUrl.value === image.url) {
       selectedUrl.value = ''
     }
-    // Reload images
     await loadImages()
   } catch {
     ElMessage.error('删除失败')

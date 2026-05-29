@@ -136,7 +136,7 @@
         </view>
         <view class="detail-content">
           <!-- 富文本内容 -->
-          <rich-text wx:if="{{product.description}}" nodes="{{product.description}}" />
+          <rich-text wx:if="{{product.description}}" class="rich-content" nodes="{{product.description}}" />
           <!-- 详情图片 -->
           <block wx:if="{{product.detail_images && product.detail_images.length > 0}}">
             <image 

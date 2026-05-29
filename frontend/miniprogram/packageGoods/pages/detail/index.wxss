@@ -283,6 +283,15 @@
 
 .detail-content {
   padding: 24rpx;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.rich-content {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .detail-image {

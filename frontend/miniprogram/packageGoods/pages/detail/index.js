@@ -5,6 +5,7 @@ const { get, post } = require('../../../services/request')
 const { cartStore } = require('../../../store/cart')
 const { userStore } = require('../../../store/user')
 const { formatNumber } = require('../../../utils/format')
+const { formatProductDescriptionRichText } = require('../../../utils/rich-text')
 const { 
   createSetDataOptimizer, 
   preloadManager,
@@ -208,6 +209,7 @@ Page({
     
     return {
       ...product,
+      description: formatProductDescriptionRichText(product.description || ''),
       images,
       specs,
       skus,

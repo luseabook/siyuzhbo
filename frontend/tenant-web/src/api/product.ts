@@ -394,10 +394,14 @@ export function getAllProductLabels(): Promise<ProductLabel[]> {
  * Upload image file
  * POST /api/v1/operator/upload/image
  */
-export function uploadImage(file: File): Promise<{ url: string }> {
+export function uploadImage(file: File, category?: string): Promise<{ url: string }> {
   const formData = new FormData()
   formData.append('file', file)
-  return request.post<{ code: number; data: { url: string } }>('/operator/upload/image', formData, {
+  const url = category
+    ? `/operator/upload/image?category=${encodeURIComponent(category)}`
+    : '/operator/upload/image'
+
+  return request.post<{ code: number; data: { url: string } }>(url, formData, {
     headers: { 'Content-Type': 'multipart/form-data' }
   }).then(res => res.data)
 }
