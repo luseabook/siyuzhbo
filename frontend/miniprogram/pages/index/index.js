@@ -6,7 +6,6 @@
 
 const app = getApp()
 const { get } = require('../../services/request')
-const authService = require('../../services/auth')
 const { featureSwitchStore } = require('../../store/featureSwitch')
 const { shopStore } = require('../../store/shop')
 const { 
@@ -58,15 +57,6 @@ function getHomeShareTitle() {
   return isLiveFeatureAvailable() ? '欢迎来到直播商城' : '欢迎来到商城'
 }
 
-function buildHomeRedirectUrl(options = {}) {
-  const query = Object.keys(options)
-    .filter(key => options[key] !== undefined && options[key] !== null && options[key] !== '')
-    .map(key => `${encodeURIComponent(key)}=${encodeURIComponent(String(options[key]))}`)
-    .join('&')
-
-  return query ? `/pages/index/index?${query}` : '/pages/index/index'
-}
-
 function normalizeLiveLayout(layout) {
   const normalizedLayout = layout || 'card'
   if (normalizedLayout === 'list' || normalizedLayout === 'float' || normalizedLayout === 'card') {
@@ -107,11 +97,6 @@ Page({
     // 处理分享参数
     this.handleShareParams(options)
 
-    if (!authService.requireLogin(buildHomeRedirectUrl(options))) {
-      this.setDataOptimized({ loading: false })
-      return
-    }
-
     // 加载DIY配置
     this.loadDiyConfig()
     // 等待功能开关加载完成后更新状态
@@ -126,7 +111,7 @@ Page({
     // 每次显示时更新功能开关状态
     this.updateFeatureSwitchState()
 
-    if (authService.isLoggedIn() && authService.isTokenValid() && !this.data.diyConfig && !this.data.loading) {
+    if (!this.data.diyConfig && !this.data.loading) {
       this.loadDiyConfig()
       this.waitForFeatureSwitchAndUpdate()
     }

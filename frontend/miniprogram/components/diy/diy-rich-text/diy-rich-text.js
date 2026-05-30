@@ -1,5 +1,7 @@
 const { featureSwitchStore } = require('../../../store/featureSwitch')
 
+const VIDEO_TAG_PATTERN = /<video\b[^>]*(?:\/>|>[\s\S]*?<\/video>)/gi
+
 /**
  * DIY富文本组件
  * 支持HTML内容渲染，可配置背景和内边距
@@ -72,10 +74,7 @@ Component({
         ? '<p style="color:#999;text-align:center;">[视频内容请在APP中查看]</p>'
         : ''
 
-      processedContent = processedContent.replace(
-        /<video[^>]*>[\s\S]*?<\/video>/gi,
-        videoReplacement
-      )
+      processedContent = processedContent.replace(VIDEO_TAG_PATTERN, videoReplacement)
       
       this.setData({ nodes: processedContent })
     },

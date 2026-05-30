@@ -1,17 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'fs'
+import { resolve } from 'path'
 
 const mockAuthService = {
   isLoggedIn: vi.fn(() => false),
   isTokenValid: vi.fn(() => false),
-  shouldShowUserInfoModal: vi.fn(() => true),
-}
-
-const mockUserService = {
-  updateUserInfo: vi.fn(async (payload) => payload),
+  wxLogin: vi.fn(async () => ({
+    token: 'token',
+    user: { id: 'user-1', nickname: 'WechatUser' },
+  })),
+  wxPhoneLogin: vi.fn(async () => ({
+    token: 'token',
+    user: { id: 'user-1', nickname: 'WechatUser', phone: '18053376318' },
+  })),
+  saveLoginState: vi.fn(),
+  getLoginRedirect: vi.fn(() => null),
 }
 
 vi.mock('../../services/auth', () => mockAuthService)
-vi.mock('../../services/user', () => mockUserService)
 vi.mock('../../store/user', () => ({
   userStore: {
     setToken: vi.fn(),
@@ -26,13 +32,15 @@ vi.mock('../../store/shop', () => ({
   },
 }))
 
-describe('login page user info prefill', () => {
+describe('login page review-safe authorization', () => {
   let pageOptions
   let originalPage
   let originalGetCurrentPages
   let originalNavigateBack
   let originalSwitchTab
   let originalShowToast
+  let originalGetUserProfile
+  let originalSetTimeout
 
   beforeEach(() => {
     pageOptions = null
@@ -41,12 +49,20 @@ describe('login page user info prefill', () => {
     originalNavigateBack = global.wx.navigateBack
     originalSwitchTab = global.wx.switchTab
     originalShowToast = global.wx.showToast
+    originalGetUserProfile = global.wx.getUserProfile
+    originalSetTimeout = global.setTimeout
+
     global.Page = (options) => {
       pageOptions = options
     }
     global.wx.navigateBack = vi.fn()
     global.wx.switchTab = vi.fn()
     global.wx.showToast = vi.fn()
+    global.wx.getUserProfile = vi.fn()
+    global.setTimeout = (callback) => {
+      callback()
+      return 1
+    }
 
     delete require.cache[require.resolve('../../pages/login/index.js')]
     require('../../pages/login/index.js')
@@ -58,137 +74,71 @@ describe('login page user info prefill', () => {
     global.wx.navigateBack = originalNavigateBack
     global.wx.switchTab = originalSwitchTab
     global.wx.showToast = originalShowToast
+    global.wx.getUserProfile = originalGetUserProfile
+    global.setTimeout = originalSetTimeout
     vi.clearAllMocks()
   })
 
-  it('merges captured WeChat nickname and avatar before showing the completion modal', () => {
-    expect(pageOptions).toBeTruthy()
-    expect(typeof pageOptions.checkAndShowUserInfoModal).toBe('function')
-
-    const ctx = {
-      data: {
-        pendingWechatProfile: {
-          nickname: '罗伯特',
-          avatar: 'https://example.com/avatar.png',
-        },
-      },
-      setData(payload) {
-        this.data = {
-          ...this.data,
-          ...payload,
-        }
-      },
-      handleLoginSuccess: vi.fn(),
-      isDefaultNickname: pageOptions.isDefaultNickname,
-      mergePendingWechatProfile: pageOptions.mergePendingWechatProfile,
-    }
-
-    pageOptions.checkAndShowUserInfoModal.call(ctx, {
-      nickname: 'WechatUser',
-      avatar: '',
-      phone: '',
-    })
-
-    expect(ctx.data.showUserInfoModal).toBe(true)
-    expect(ctx.data.pendingUserInfo.nickname).toBe('罗伯特')
-    expect(ctx.data.pendingUserInfo.avatar).toBe('https://example.com/avatar.png')
-  })
-
-  it('skips the modal and persists WeChat profile when the merged user info is already complete', async () => {
-    mockAuthService.shouldShowUserInfoModal.mockReturnValueOnce(false)
-
-    const ctx = {
-      data: {
-        pendingWechatProfile: {
-          nickname: '罗伯特',
-          avatar: 'https://example.com/avatar.png',
-        },
-      },
-      setData(payload) {
-        this.data = {
-          ...this.data,
-          ...payload,
-        }
-      },
-      handleLoginSuccess: vi.fn(),
-      isDefaultNickname: pageOptions.isDefaultNickname,
-      mergePendingWechatProfile: pageOptions.mergePendingWechatProfile,
-      persistAutoFilledUserInfo: pageOptions.persistAutoFilledUserInfo,
-      syncResolvedUserInfo: pageOptions.syncResolvedUserInfo,
-    }
-
-    await pageOptions.checkAndShowUserInfoModal.call(ctx, {
-      nickname: 'WechatUser',
-      avatar: '',
-      phone: '18053376318',
-      id: 'user-1',
-    })
-
-    expect(ctx.handleLoginSuccess).toHaveBeenCalled()
-    expect(ctx.data.showUserInfoModal).not.toBe(true)
-  })
-
-  it('returns merged WeChat profile data for the post-login flow', async () => {
-    const result = await pageOptions.persistAutoFilledUserInfo(
-      {
-        nickname: 'WechatUser',
-        avatar: '',
-        phone: '18053376318',
-        id: 'user-1',
-      },
-      {
-        nickname: '罗伯特',
-        avatar: 'https://example.com/avatar.png',
-        phone: '18053376318',
-        id: 'user-1',
-      }
-    )
-
-    expect(result.nickname).toBe('罗伯特')
-    expect(result.avatar).toBe('https://example.com/avatar.png')
-  })
-
-  it('does not replace the user profile with an anonymous WeChat nickname', () => {
-    const ctx = {
-      data: {
-        pendingWechatProfile: {
-          nickname: '微信用户',
-          avatar: 'https://example.com/anonymous.png',
-        },
-      },
-      isDefaultNickname: pageOptions.isDefaultNickname,
-    }
-
-    const merged = pageOptions.mergePendingWechatProfile.call(ctx, {
-      nickname: 'WechatUser',
-      avatar: '',
-      phone: '18053376318',
-    })
-
-    expect(merged.nickname).toBe('WechatUser')
-  })
-
-  it('does not allow users to skip the required login flow', () => {
+  it('allows users to skip login and browse first', () => {
     global.getCurrentPages = () => [{ route: 'pages/login/index', options: {} }]
 
-    expect(pageOptions.data.allowSkip).toBe(false)
+    expect(pageOptions.data.allowSkip).toBe(true)
 
     pageOptions.skipLogin()
 
-    expect(global.wx.navigateBack).not.toHaveBeenCalled()
-    expect(global.wx.switchTab).not.toHaveBeenCalled()
-    expect(global.wx.showToast).toHaveBeenCalledWith({
+    expect(global.wx.switchTab).toHaveBeenCalledWith({ url: '/pages/index/index' })
+    expect(global.wx.showToast).not.toHaveBeenCalledWith({
       title: '请先登录',
-      icon: 'none'
+      icon: 'none',
     })
   })
 
-  it('hides the skip-login link in markup by default', () => {
-    const { readFileSync } = require('fs')
-    const { resolve } = require('path')
-    const wxml = readFileSync(resolve(process.cwd(), 'pages/login/index.wxml'), 'utf-8')
+  it('does not call getUserProfile during WeChat login', async () => {
+    const ctx = createLoginContext(pageOptions)
 
-    expect(wxml).toContain('class="skip-login"')
-    expect(wxml).toContain('wx:if="{{allowSkip}}"')
+    await pageOptions.wxLogin.call(ctx)
+
+    expect(global.wx.getUserProfile).not.toHaveBeenCalled()
+    expect(ctx.handleLoginSuccess).toHaveBeenCalled()
+  })
+
+  it('does not call getUserProfile during phone login', async () => {
+    const ctx = createLoginContext(pageOptions)
+
+    await pageOptions.getPhoneNumber.call(ctx, {
+      detail: {
+        errMsg: 'getPhoneNumber:ok',
+        code: 'phone-code',
+      },
+    })
+
+    expect(global.wx.getUserProfile).not.toHaveBeenCalled()
+    expect(ctx.handleLoginSuccess).toHaveBeenCalled()
+  })
+
+  it('keeps avatar and nickname collection out of login markup', () => {
+    const wxml = readFileSync(resolve(process.cwd(), 'pages/login/index.wxml'), 'utf-8')
+    const json = readFileSync(resolve(process.cwd(), 'pages/login/index.json'), 'utf-8')
+
+    expect(wxml).not.toContain('user-info-modal')
+    expect(json).not.toContain('user-info-modal')
   })
 })
+
+function createLoginContext(pageOptions) {
+  return {
+    data: {
+      loading: false,
+      agreed: true,
+    },
+    setData(payload) {
+      this.data = {
+        ...this.data,
+        ...payload,
+      }
+    },
+    checkAgreement: pageOptions.checkAgreement,
+    saveLoginState: vi.fn(),
+    handleLoginSuccess: vi.fn(),
+  }
+}

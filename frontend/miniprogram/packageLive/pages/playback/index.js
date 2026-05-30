@@ -38,7 +38,7 @@ Page({
     showProductList: false,
 
     // 功能开关
-    featureEnabled: true,
+    featureEnabled: false,
 
     // 播放速度
     playbackRate: 1.0,
@@ -61,6 +61,7 @@ Page({
       this.setData({ featureEnabled: false, loading: false })
       return
     }
+    this.setData({ featureEnabled: true })
 
     const playbackId = options.id || options.room_id || options.playback_id
 

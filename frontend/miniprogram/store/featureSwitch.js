@@ -132,14 +132,14 @@ const featureSwitchStore = {
       this.setConfig(res.data || res)
     } catch (e) {
       console.error('加载功能开关失败:', e)
-      // 默认配置
+      // 默认配置：审核敏感能力在配置失败时保持关闭，避免异常路径露出直播/视频界面
       this.setConfig({
         review_mode: false,
-        enable_live: true,
+        enable_live: false,
         enable_distribution: true,
         enable_coupon: true,
         enable_red_packet: true,
-        enable_video: true,
+        enable_video: false,
         enable_seckill: false,
         enable_combination: false,
         enable_integral: true,

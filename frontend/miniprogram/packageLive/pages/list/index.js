@@ -20,7 +20,7 @@ Page({
       { key: 'playback', name: '回放' }
     ],
     subscribedRooms: {}, // 已预约的直播间
-    featureEnabled: true
+    featureEnabled: false
   },
 
   onLoad() {
@@ -29,6 +29,7 @@ Page({
       this.setData({ featureEnabled: false, loading: false })
       return
     }
+    this.setData({ featureEnabled: true })
 
     if (typeof wx.setNavigationBarTitle === 'function') {
       wx.setNavigationBarTitle({ title: '直播列表' })

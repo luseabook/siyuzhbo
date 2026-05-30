@@ -13,7 +13,7 @@ Page({
     page: 1,
     perPage: 10,
     hasMore: true,
-    featureEnabled: true
+    featureEnabled: false
   },
 
   onLoad() {
@@ -22,6 +22,7 @@ Page({
       this.setData({ featureEnabled: false, loading: false })
       return
     }
+    this.setData({ featureEnabled: true })
 
     if (typeof wx.setNavigationBarTitle === 'function') {
       wx.setNavigationBarTitle({ title: '直播回放' })

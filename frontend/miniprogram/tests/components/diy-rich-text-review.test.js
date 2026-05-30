@@ -51,4 +51,28 @@ describe('diy rich text review-mode video hiding', () => {
     expect(ctx.data.nodes).not.toContain('<video')
     expect(ctx.data.nodes).not.toContain('视频')
   })
+
+  it('removes self-closing video tags in review mode', () => {
+    featureSwitchStore.setConfig({
+      review_mode: true,
+      enable_live: true
+    })
+
+    const ctx = {
+      data: {},
+      setData(payload) {
+        this.data = { ...this.data, ...payload }
+      }
+    }
+
+    componentOptions.methods.processContent.call(
+      ctx,
+      '<p>商品介绍</p><video src="https://cdn.example.com/demo.mp4" /><p>更多内容</p>'
+    )
+
+    expect(ctx.data.nodes).toContain('商品介绍')
+    expect(ctx.data.nodes).toContain('更多内容')
+    expect(ctx.data.nodes).not.toContain('<video')
+    expect(ctx.data.nodes).not.toContain('demo.mp4')
+  })
 })

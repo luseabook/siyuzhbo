@@ -12,6 +12,7 @@
     <view class="login-section">
       <!-- 手机号快捷登录 -->
       <button 
+        wx:if="{{agreed}}"
         class="login-btn primary"
         open-type="getPhoneNumber"
         bindgetphonenumber="getPhoneNumber"
@@ -19,6 +20,15 @@
         disabled="{{loading}}"
       >
         <van-icon wx:if="{{!(loading && loginType === 'phone')}}" name="phone-o" size="36rpx" color="#fff" />
+        <text>手机号快捷登录</text>
+      </button>
+      <button 
+        wx:else
+        class="login-btn primary"
+        bindtap="checkAgreement"
+        disabled="{{loading}}"
+      >
+        <van-icon name="phone-o" size="36rpx" color="#fff" />
         <text>手机号快捷登录</text>
       </button>
 
@@ -30,7 +40,7 @@
         disabled="{{loading}}"
       >
         <van-icon wx:if="{{!(loading && loginType === 'wechat')}}" name="wechat" size="36rpx" color="#07c160" />
-        <text>微信授权登录</text>
+        <text>微信登录</text>
       </button>
 
       <!-- 跳过登录 -->
@@ -59,11 +69,3 @@
   </view>
 </view>
 
-<!-- 用户信息补全弹窗 -->
-<user-info-modal 
-  visible="{{showUserInfoModal}}"
-  userInfo="{{pendingUserInfo}}"
-  bind:close="onUserInfoModalClose"
-  bind:complete="onUserInfoComplete"
-  bind:skip="onUserInfoModalClose"
-/>

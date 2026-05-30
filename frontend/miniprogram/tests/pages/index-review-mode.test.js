@@ -177,9 +177,7 @@ describe('home page review mode live hiding', () => {
     }
   })
 
-  it('requires login before loading homepage data and preserves share query in redirect', () => {
-    requireLoginSpy.mockReturnValue(false)
-
+  it('loads homepage data without requiring login', () => {
     const ctx = {
       _setDataOptimizer: null,
       handleShareParams: pageOptions.handleShareParams,
@@ -190,15 +188,12 @@ describe('home page review mode live hiding', () => {
 
     pageOptions.onLoad.call(ctx, { spread_id: 'sp-1', scene: 'qr code' })
 
-    expect(requireLoginSpy).toHaveBeenCalledWith('/pages/index/index?spread_id=sp-1&scene=qr%20code')
-    expect(ctx.loadDiyConfig).not.toHaveBeenCalled()
-    expect(ctx.waitForFeatureSwitchAndUpdate).not.toHaveBeenCalled()
+    expect(requireLoginSpy).not.toHaveBeenCalled()
+    expect(ctx.loadDiyConfig).toHaveBeenCalled()
+    expect(ctx.waitForFeatureSwitchAndUpdate).toHaveBeenCalled()
   })
 
-  it('loads homepage data on show after a required-login redirect succeeds', () => {
-    const isLoggedInSpy = vi.spyOn(authService, 'isLoggedIn').mockReturnValue(true)
-    const isTokenValidSpy = vi.spyOn(authService, 'isTokenValid').mockReturnValue(true)
-
+  it('reloads homepage data on show when config is missing without requiring login', () => {
     const ctx = {
       data: {
         diyConfig: null,
@@ -210,15 +205,11 @@ describe('home page review mode live hiding', () => {
       waitForFeatureSwitchAndUpdate: vi.fn()
     }
 
-    try {
-      pageOptions.onShow.call(ctx)
+    pageOptions.onShow.call(ctx)
 
-      expect(ctx.loadDiyConfig).toHaveBeenCalled()
-      expect(ctx.waitForFeatureSwitchAndUpdate).toHaveBeenCalled()
-    } finally {
-      isLoggedInSpy.mockRestore()
-      isTokenValidSpy.mockRestore()
-    }
+    expect(requireLoginSpy).not.toHaveBeenCalled()
+    expect(ctx.loadDiyConfig).toHaveBeenCalled()
+    expect(ctx.waitForFeatureSwitchAndUpdate).toHaveBeenCalled()
   })
 
   it('converts live-entry layout for the mini program renderer', () => {

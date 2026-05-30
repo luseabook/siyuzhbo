@@ -175,7 +175,7 @@ Page({
     marqueeSpeed: 10,             // 跑马灯速度（秒）
 
     // 功能开关
-    featureEnabled: true,
+    featureEnabled: false,
 
     // WebSocket状态
     wsConnected: false,
@@ -251,6 +251,7 @@ Page({
       this.setData({ featureEnabled: false, loading: false })
       return
     }
+    this.setData({ featureEnabled: true })
 
     if (!roomId) {
       this.setData({

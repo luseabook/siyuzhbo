@@ -28,6 +28,28 @@ describe('live package review-mode page safety', () => {
   })
 
   it.each([
+    '../../packageLive/pages/room/index.js',
+    '../../packageLive/pages/playback/index.js',
+    '../../packageLive/pages/list/index.js',
+    '../../packageLive/pages/playback-list/index.js'
+  ])('%s keeps live UI hidden before the feature guard passes', (modulePath) => {
+    const originalPage = global.Page
+    let pageOptions
+
+    try {
+      global.Page = (options) => {
+        pageOptions = options
+      }
+      delete require.cache[require.resolve(modulePath)]
+      require(modulePath)
+
+      expect(pageOptions.data.featureEnabled).toBe(false)
+    } finally {
+      global.Page = originalPage
+    }
+  })
+
+  it.each([
     'packageLive/pages/room/index.json',
     'packageLive/pages/playback/index.json',
     'packageLive/pages/list/index.json',
