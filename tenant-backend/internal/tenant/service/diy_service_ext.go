@@ -4,12 +4,45 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 )
 
 // featureSwitchConfigHelper for internal use
 type featureSwitchConfigHelper struct {
 	ReviewMode bool `json:"review_mode"`
 	EnableLive bool `json:"enable_live"`
+}
+
+func isLiveComponentType(componentType string) bool {
+	return componentType == "live-entry" || componentType == "liveEntry"
+}
+
+func isReviewSensitiveComponentType(componentType string) bool {
+	return isLiveComponentType(componentType) || componentType == "video"
+}
+
+func isLiveNavigationItem(name, link string) bool {
+	normalizedLink := link
+	if normalizedLink != "" && !strings.HasPrefix(normalizedLink, "/") {
+		normalizedLink = "/" + normalizedLink
+	}
+
+	return name == "直播" ||
+		normalizedLink == "/packageLive" ||
+		strings.HasPrefix(normalizedLink, "/packageLive/")
+}
+
+func isReviewSensitiveNavigationItem(name, link string) bool {
+	if isLiveNavigationItem(name, link) {
+		return true
+	}
+
+	lowerLink := strings.ToLower(strings.Split(strings.Split(link, "?")[0], "#")[0])
+	return name == "视频" ||
+		strings.HasSuffix(lowerLink, ".mp4") ||
+		strings.HasSuffix(lowerLink, ".m3u8") ||
+		strings.HasSuffix(lowerLink, ".mov") ||
+		strings.HasSuffix(lowerLink, ".webm")
 }
 
 // loadFeatureSwitchConfig loads feature switch config from database
@@ -42,6 +75,13 @@ func (s *DIYService) filterComponents(components []DIYComponent, fs *featureSwit
 
 	var filtered []DIYComponent
 	for _, comp := range components {
+		if fs.ReviewMode && isReviewSensitiveComponentType(comp.Type) {
+			continue
+		}
+		if !fs.EnableLive && isLiveComponentType(comp.Type) {
+			continue
+		}
+
 		// Process category-nav component (金刚区)
 		if comp.Type == "category-nav" {
 			// Start with a shallow copy of the component
@@ -63,7 +103,8 @@ func (s *DIYService) filterComponents(components []DIYComponent, fs *featureSwit
 						// If (ReviewMode is ON) OR (Live is OFF)
 						// AND (Item is related to Live)
 						// Then -> SKIP
-						if (fs.ReviewMode || !fs.EnableLive) && (name == "直播" || link == "/packageLive/pages/list/index") {
+						if (fs.ReviewMode && isReviewSensitiveNavigationItem(name, link)) ||
+							(!fs.EnableLive && isLiveNavigationItem(name, link)) {
 							continue
 						}
 						newList = append(newList, item)

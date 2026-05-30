@@ -7,7 +7,8 @@ const REVIEW_HIDDEN_FEATURES = {
   seckill: true,
   combination: true,
   coupon: true,
-  red_packet: true
+  red_packet: true,
+  video: true
 }
 
 function isReviewHiddenFeature(feature) {
@@ -52,6 +53,13 @@ const featureSwitchStore = {
     if (!this.loaded || !this.config) return false
     if (this.reviewMode) return false
     return this.config.enable_red_packet !== false
+  },
+
+  get enableVideo() {
+    // 配置未加载完成时，默认隐藏审核敏感能力
+    if (!this.loaded || !this.config) return false
+    if (this.reviewMode) return false
+    return this.config.enable_video !== false
   },
 
   // 新增：秒杀功能开关
@@ -104,7 +112,7 @@ const featureSwitchStore = {
       return !isReviewHiddenFeature(feature)
     }
 
-    // 审核模式下隐藏直播、分销、秒杀、拼团、优惠券、红包
+    // 审核模式下隐藏直播、分销、秒杀、拼团、优惠券、红包、视频播放
     if (this.reviewMode && isReviewHiddenFeature(feature)) {
       return false
     }
@@ -131,6 +139,7 @@ const featureSwitchStore = {
         enable_distribution: true,
         enable_coupon: true,
         enable_red_packet: true,
+        enable_video: true,
         enable_seckill: false,
         enable_combination: false,
         enable_integral: true,

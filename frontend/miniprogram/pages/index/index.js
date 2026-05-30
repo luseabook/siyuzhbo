@@ -328,7 +328,8 @@ Page({
       'group-buy': 'combination',
       'groupBuy': 'combination',
       'live-entry': 'live',
-      'liveEntry': 'live'
+      'liveEntry': 'live',
+      'video': 'video'
     }
     
     return components

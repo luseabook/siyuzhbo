@@ -173,7 +173,8 @@ const FEATURE_CONTROLLED_COMPONENTS = {
   'coupon': 'coupon',
   'seckill': 'seckill',
   'group-buy': 'combination',
-  'live-entry': 'live'
+  'live-entry': 'live',
+  'video': 'video'
 }
 
 /**

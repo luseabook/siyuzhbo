@@ -31,4 +31,13 @@ describe('feature switch runtime review safety', () => {
     expect(featureSwitchStore.isEnabled('live')).toBe(false)
     expect(featureSwitchStore.enableLive).toBe(false)
   })
+
+  it('hides standalone video playback surfaces in review mode', () => {
+    featureSwitchStore.setConfig({
+      review_mode: true,
+      enable_live: true
+    })
+
+    expect(featureSwitchStore.isEnabled('video')).toBe(false)
+  })
 })

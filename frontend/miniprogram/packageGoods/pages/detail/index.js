@@ -3,6 +3,7 @@
 // **Validates: Requirements 27.1, 27.2, 27.3, 27.4, 27.5 (Performance optimization)**
 const { get, post } = require('../../../services/request')
 const { cartStore } = require('../../../store/cart')
+const { featureSwitchStore } = require('../../../store/featureSwitch')
 const { userStore } = require('../../../store/user')
 const { formatNumber } = require('../../../utils/format')
 const { formatProductDescriptionRichText } = require('../../../utils/rich-text')
@@ -11,6 +12,45 @@ const {
   preloadManager,
   performanceMonitor 
 } = require('../../../utils/performance')
+
+const DEFAULT_PRODUCT_IMAGE = '/assets/images/default-product.png'
+const VIDEO_URL_PATTERN = /\.(mp4|m3u8|mov|avi|webm|flv|mkv|mpeg|mpg|3gp)(?:[?#].*)?$/i
+const VIDEO_TAG_PATTERN = /<video\b[^>]*(?:\/>|>[\s\S]*?<\/video>)/gi
+
+function isVideoUrl(url) {
+  if (!url || typeof url !== 'string') return false
+  return url.startsWith('data:video/') || VIDEO_URL_PATTERN.test(url)
+}
+
+function stripVideoTags(content) {
+  if (!content || typeof content !== 'string') return content
+  return content.replace(VIDEO_TAG_PATTERN, '')
+}
+
+function stripProductVideoForReview(product) {
+  if (featureSwitchStore.isEnabled('video')) {
+    return product
+  }
+
+  const nonVideoImages = Array.isArray(product.images)
+    ? product.images.filter(image => !isVideoUrl(image))
+    : []
+  const primaryImage = nonVideoImages[0] ||
+    (!isVideoUrl(product.image) && product.image) ||
+    (!isVideoUrl(product.main_image) && product.main_image) ||
+    DEFAULT_PRODUCT_IMAGE
+
+  return {
+    ...product,
+    video: '',
+    video_url: '',
+    videoUrl: '',
+    description: stripVideoTags(product.description),
+    main_image: isVideoUrl(product.main_image) ? primaryImage : (product.main_image || primaryImage),
+    image: isVideoUrl(product.image) ? primaryImage : (product.image || primaryImage),
+    images: nonVideoImages.length > 0 ? nonVideoImages : [primaryImage]
+  }
+}
 
 Page({
   data: {
@@ -207,14 +247,14 @@ Page({
       })
     }
     
-    return {
+    return stripProductVideoForReview({
       ...product,
       description: formatProductDescriptionRichText(product.description || ''),
       images,
       specs,
       skus,
       formattedSales: formatNumber(product.sales || 0)
-    }
+    })
   },
 
   /**

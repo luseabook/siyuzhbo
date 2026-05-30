@@ -130,11 +130,9 @@ App({
     const config = this.globalData.featureSwitch
     if (!config) return !isReviewHiddenFeature(feature)
     
-    // 审核模式下隐藏直播、分销、秒杀、拼团、优惠券、红包
+    // 审核模式下隐藏直播、分销、秒杀、拼团、优惠券、红包、视频播放
     if (config.review_mode) {
-      if (feature === 'live' || feature === 'distribution' || 
-          feature === 'seckill' || feature === 'combination' ||
-          feature === 'coupon' || feature === 'red_packet') {
+      if (isReviewHiddenFeature(feature)) {
         return false
       }
     }

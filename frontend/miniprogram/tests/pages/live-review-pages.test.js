@@ -35,7 +35,7 @@ describe('live package review-mode page safety', () => {
   ])('%s uses a neutral static navigation title', (filePath) => {
     const pageConfig = JSON.parse(readFileSync(resolve(process.cwd(), filePath), 'utf-8'))
 
-    expect(pageConfig.navigationBarTitleText || '').not.toMatch(/直播|回放|弹幕|聊天/)
+    expect(pageConfig.navigationBarTitleText || '').not.toMatch(/直播|回放|弹幕|聊天|视频|播放|观看/)
   })
 
   describe('playback direct route guard', () => {

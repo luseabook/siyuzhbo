@@ -97,6 +97,24 @@ describe('home page review mode live hiding', () => {
     expect(components.map(item => item.type)).toEqual(['banner'])
   })
 
+  it('filters DIY video components in review mode', () => {
+    featureSwitchStore.setConfig({
+      review_mode: true,
+      enable_live: true
+    })
+
+    const ctx = {
+      convertComponentConfig: pageOptions.convertComponentConfig
+    }
+
+    const components = pageOptions.processComponents.call(ctx, [
+      { id: 'banner-1', type: 'banner', props: { list: [] } },
+      { id: 'video-1', type: 'video', props: { src: 'https://cdn.example.com/demo.mp4' } }
+    ])
+
+    expect(components.map(item => item.type)).toEqual(['banner'])
+  })
+
   it('blocks live room navigation from hidden live-entry data in review mode', () => {
     featureSwitchStore.setConfig({
       review_mode: true,

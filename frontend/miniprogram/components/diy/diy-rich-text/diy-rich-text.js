@@ -1,3 +1,5 @@
+const { featureSwitchStore } = require('../../../store/featureSwitch')
+
 /**
  * DIY富文本组件
  * 支持HTML内容渲染，可配置背景和内边距
@@ -65,11 +67,14 @@ Component({
         '<img$1 style="max-width:100%;height:auto;display:block;">'
       )
       
-      // 处理视频标签（小程序rich-text不支持video，需要特殊处理）
-      // 这里简单移除video标签，实际项目中可能需要更复杂的处理
+      // 审核安全：审核模式或配置未加载时，不渲染任何视频相关文案
+      const videoReplacement = featureSwitchStore.isEnabled('video')
+        ? '<p style="color:#999;text-align:center;">[视频内容请在APP中查看]</p>'
+        : ''
+
       processedContent = processedContent.replace(
         /<video[^>]*>[\s\S]*?<\/video>/gi,
-        '<p style="color:#999;text-align:center;">[视频内容请在APP中查看]</p>'
+        videoReplacement
       )
       
       this.setData({ nodes: processedContent })
