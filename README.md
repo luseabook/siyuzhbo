@@ -10,7 +10,8 @@
 ├── frontend/
 │   ├── admin-web/          # 平台管理端前端 (Vue 3 + Element Plus)
 │   ├── tenant-web/         # 租户管理端前端 (Vue 3 + Element Plus)
-│   └── h5-web/             # H5/小程序端 (uni-app + Vue 3)
+│   ├── h5-web/             # H5/多端用户前端 (uni-app + Vue 3)
+│   └── miniprogram/        # 原生微信小程序端
 ├── database/               # 数据库脚本
 ├── deploy/                 # 部署配置 (Nginx, K8s, Prometheus, Grafana)
 ├── docs/                   # 项目文档
@@ -23,7 +24,7 @@
 |------|------|
 | 后端框架 | Go 1.21+ / Echo / GORM |
 | 前端框架 | Vue 3 + TypeScript + Vite |
-| UI组件库 | Element Plus (管理端) / uni-ui (移动端) |
+| UI组件库 | Element Plus (管理端) / uni-ui、Vant Weapp (用户端) |
 | 数据库 | PostgreSQL 14+ |
 | 缓存 | Redis 7+ |
 | 消息队列 | RabbitMQ |
@@ -38,12 +39,22 @@
 - Node.js 18+
 - PostgreSQL 14+
 - Redis 7+
+- RabbitMQ 3.x
+- Docker / Docker Compose（本地基础设施或生产部署）
 
 ### 配置环境变量
 
 ```bash
 cp .env.example .env
 # 编辑 .env 文件配置数据库、Redis等连接信息
+```
+
+### 启动本地基础设施
+
+本地开发推荐只用 Compose 启动依赖服务，应用服务仍在本机运行，日志和调试更直接：
+
+```bash
+docker compose up -d postgres redis rabbitmq
 ```
 
 ### 启动后端
@@ -55,6 +66,7 @@ go run cmd/admin/main.go
 
 # 租户端 (端口 8081)
 cd tenant-backend
+go run cmd/migrate/main.go   # 首次启动或有迁移时执行
 go run cmd/tenant/main.go
 ```
 
@@ -69,16 +81,52 @@ npm install && npm run dev
 cd frontend/tenant-web
 npm install && npm run dev
 
-# H5移动端 (端口 5173)
+# H5用户端 (端口 5174)
 cd frontend/h5-web
 npm install && npm run dev:h5
+
+# 原生微信小程序端测试
+cd frontend/miniprogram
+npm install && npm run test
 ```
 
-### Docker部署
+原生小程序需要用微信开发者工具打开 `frontend/miniprogram` 上传体验版或提交审核。
+
+## 部署方式
+
+当前仓库支持三种部署入口，按场景选择：
+
+| 场景 | 入口 | 说明 |
+|------|------|------|
+| 本地开发 | `docker compose up -d postgres redis rabbitmq` + 本机运行 Go/Vite | 推荐日常开发，便于调试 |
+| 单机生产 | `docker-compose.prod.yml` | Nginx 暴露 80/443，后端和依赖服务仅内网访问 |
+| K8s/托管资源 | `deploy/k8s/` + `DEPLOYMENT_GUIDE.md` | 适合多实例、SLB、RDS、托管 Redis/RabbitMQ |
+
+### 单机生产部署
 
 ```bash
-docker-compose up -d
+# 1. 配置生产环境变量，必须填强密码和密钥
+cp .env.example .env
+
+# 2. 构建前端静态资源
+cd frontend/admin-web && npm install && npm run build
+cd ../tenant-web && npm install && npm run build
+cd ../h5-web && npm install && npm run build:h5
+cp -R dist/build/h5/. dist/
+cd ../..
+
+# 3. 启动生产栈
+docker compose -f docker-compose.prod.yml up -d --build
 ```
+
+生产 Compose 使用 `deploy/nginx-production.conf`，会挂载：
+
+- `frontend/admin-web/dist` 到管理端静态目录
+- `frontend/tenant-web/dist` 到租户管理端静态目录
+- `frontend/h5-web/dist` 到 H5 静态目录（`npm run build:h5` 默认产物在 `dist/build/h5`，所以上面会先同步到 `dist` 根目录）
+- `deploy/ssl` 到 Nginx 证书目录
+
+如果只做本地联调，可以使用默认 `docker-compose.yml`；它面向开发环境，直接暴露 PostgreSQL、Redis、RabbitMQ 端口，并把后端端口绑定到 `127.0.0.1`。
 
 ## 功能模块
 
@@ -112,7 +160,7 @@ docker-compose up -d
 | 数据统计 | 销售统计、用户统计、直播统计 |
 | 系统设置 | 店铺配置、支付配置、功能开关 |
 
-### H5/小程序端 (User)
+### H5/原生小程序端 (User)
 
 | 模块 | 功能 |
 |------|------|
@@ -125,6 +173,8 @@ docker-compose up -d
 | 分销中心 | 推广员申请、佣金、团队、提现 |
 | 营销活动 | 秒杀、拼团 |
 
+小程序提审时需要开启 `review_mode=true`。审核模式会隐藏直播、分销、营销敏感能力，以及独立视频播放入口和商品视频内容。提审细节见 [小程序设计文档](docs/小程序设计文档.md#81-小程序审核)。
+
 ## API文档
 
 后端服务启动后访问：
@@ -135,6 +185,10 @@ docker-compose up -d
 
 | 文档 | 说明 |
 |------|------|
+| [部署指南](DEPLOYMENT_GUIDE.md) | 生产部署架构、阿里云托管资源和扩容方案 |
+| [租户端单机部署教程](docs/租户端单机部署教程.md) | 单租户/单机部署步骤 |
+| [管理端独立部署教程](docs/管理端独立部署教程.md) | 管理端独立部署步骤 |
+| [独立部署弹性伸缩完整教程](docs/独立部署弹性伸缩完整教程.md) | 弹性伸缩与多实例部署 |
 | [功能完善计划](docs/功能完善计划.md) | 待完善功能及实施计划 |
 | [小程序设计文档](docs/小程序设计文档.md) | H5/小程序技术设计 |
 | [CDN配置指南](docs/cdn-configuration-guide.md) | 阿里云CDN配置 |
@@ -161,29 +215,31 @@ docker-compose up -d
 ## 部署架构
 
 ```
-                    ┌─────────────┐
-                    │   Nginx     │
-                    │  (反向代理)  │
-                    └──────┬──────┘
-           ┌───────────────┼───────────────┐
-           │               │               │
-    ┌──────▼──────┐ ┌──────▼──────┐ ┌──────▼──────┐
-    │ Admin Web   │ │ Tenant Web  │ │   H5 Web    │
-    │  (Vue 3)    │ │  (Vue 3)    │ │  (uni-app)  │
-    └──────┬──────┘ └──────┬──────┘ └──────┬──────┘
-           │               │               │
-    ┌──────▼──────┐ ┌──────▼───────────────▼──────┐
-    │Admin Backend│ │      Tenant Backend         │
-    │  (Go:8080)  │ │        (Go:8081)            │
-    └──────┬──────┘ └──────┬──────────────────────┘
-           │               │
-           └───────┬───────┘
-                   │
-    ┌──────────────┼──────────────┐
-    │              │              │
-┌───▼───┐    ┌─────▼─────┐   ┌────▼────┐
-│  PG   │    │   Redis   │   │ RabbitMQ│
-└───────┘    └───────────┘   └─────────┘
+                          ┌──────────────────┐
+                          │ Nginx / SLB / CDN │
+                          └─────────┬────────┘
+                 ┌──────────────────┼──────────────────┐
+                 │                  │                  │
+          ┌──────▼──────┐   ┌───────▼──────┐   ┌───────▼──────┐
+          │ Admin Web   │   │ Tenant Web   │   │ H5 Web        │
+          │ /admin      │   │ /tenant      │   │ / 或独立域名  │
+          └──────┬──────┘   └───────┬──────┘   └───────┬──────┘
+                 │                  │                  │
+          ┌──────▼──────┐   ┌───────▼──────────────────▼──────┐
+          │Admin Backend│   │ Tenant Backend                   │
+          │ Go :8080    │   │ Go :8081                         │
+          └──────┬──────┘   └───────┬──────────────────────────┘
+                 │                  │
+                 └──────────┬───────┘
+                            │
+       ┌────────────────────┼────────────────────┐
+       │                    │                    │
+┌──────▼──────┐      ┌──────▼──────┐      ┌──────▼──────┐
+│ PostgreSQL  │      │ Redis       │      │ RabbitMQ    │
+│ 14+/15      │      │ 7.x         │      │ 3.x         │
+└─────────────┘      └─────────────┘      └─────────────┘
+
+原生微信小程序不由 Nginx 托管静态页面。它通过微信开发者工具上传包，运行时访问租户端 API。
 ```
 
 ## License
