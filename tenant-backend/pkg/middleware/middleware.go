@@ -65,7 +65,7 @@ func LoggerMiddleware(log *logger.Logger) echo.MiddlewareFunc {
 
 // CORSMiddleware creates a CORS middleware
 func CORSMiddleware() echo.MiddlewareFunc {
-	origins := []string{"http://localhost:3001", "http://localhost:5173"}
+	origins := []string{"http://localhost:3001", "http://localhost:5173", "http://localhost:5174"}
 	if env := os.Getenv("CORS_ALLOWED_ORIGINS"); env != "" {
 		origins = strings.Split(env, ",")
 	}
