@@ -158,12 +158,11 @@ func TestGetSettings_SQLInjectionPrevention(t *testing.T) {
 ### 1. Verify No Secrets in Git History
 
 ```bash
-# Check current files
-git grep -i "***REMOVED***" || echo "✓ No exposed Aliyun key"
-git grep -i "***REMOVED***" -- '*.go' '*.js' '*.ts' || echo "✓ No hardcoded password in code"
+# Check current files for common credential shapes
+git grep -I -E "LTAI[0-9A-Za-z]{16,}|postgres(ql)?://[^:@[:space:]]+:[^@[:space:]]+@" -- '*.go' '*.js' '*.ts' '*.yml' '*.yaml' '*.md' || echo "✓ No obvious credentials"
 
 # Check git history (WARNING: This may take time)
-git log -p | grep -i "***REMOVED***" && echo "⚠ Found in history - consider git filter-branch"
+git log -p | grep -E "LTAI[0-9A-Za-z]{16,}|postgres(ql)?://[^:@[:space:]]+:[^@[:space:]]+@" && echo "⚠ Found possible secrets in history - consider history cleanup"
 ```
 
 ### 2. Verify Environment Variable Usage
@@ -173,8 +172,8 @@ git log -p | grep -i "***REMOVED***" && echo "⚠ Found in history - consider gi
 grep -n "os.Getenv" tenant-backend/cmd/migrate/main.go
 # Expected: Should see DB_PASSWORD, DB_HOST, etc.
 
-# Check no hardcoded credentials
-grep -n "***REMOVED***" tenant-backend/cmd/migrate/main.go
+# Check no hardcoded DSN with password
+grep -nE "postgres(ql)?://[^:@[:space:]]+:[^@[:space:]]+@" tenant-backend/cmd/migrate/main.go
 # Expected: (no output)
 ```
 
@@ -207,8 +206,7 @@ jobs:
 
       - name: Check for secrets
         run: |
-          ! git grep -i "***REMOVED***"
-          ! git grep -i "***REMOVED***" -- '*.go' '*.js' '*.ts'
+          ! git grep -I -E "LTAI[0-9A-Za-z]{16,}|postgres(ql)?://[^:@[:space:]]+:[^@[:space:]]+@" -- '*.go' '*.js' '*.ts' '*.yml' '*.yaml' '*.md'
 
       - name: Run Go security tests
         run: |

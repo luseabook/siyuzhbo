@@ -5,7 +5,7 @@
 ### 1. 启动后端服务
 ```bash
 cd tenant-backend
-go run cmd/server/main.go
+go run cmd/tenant/main.go
 ```
 
 ### 2. 启动租户中控台
@@ -393,4 +393,4 @@ function testWebSocketConnection() {
 4. ✅ 无明显性能问题
 5. ✅ 错误处理机制完善
 
-如有问题,请参考修复文档 `websocket-fix-summary.md` 或联系开发团队。
+如有问题，请先检查 `tenant-backend/internal/tenant/websocket/`、`tenant-backend/internal/tenant/router/router.go` 和前端 WebSocket 调用日志，再联系开发团队。

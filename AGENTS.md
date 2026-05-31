@@ -7,14 +7,15 @@ This file provides guidance for AI coding agents working in this multi-tenant li
 **Tech Stack:**
 - Backend: Go 1.21+ / Echo / GORM / PostgreSQL 14+ / Redis 7+ / RabbitMQ
 - Frontend: Vue 3 + TypeScript + Vite + Element Plus
-- Mobile: uni-app (H5 + WeChat Mini Program)
+- Mobile: uni-app (H5/mp-weixin build) + native WeChat Mini Program
 
 **Architecture:**
 - `admin-backend/` - Platform admin backend (Go, port 8080)
 - `tenant-backend/` - Tenant backend (Go, port 8081)
 - `frontend/admin-web/` - Platform admin frontend (Vue 3, port 3000)
 - `frontend/tenant-web/` - Tenant admin frontend (Vue 3, port 3001)
-- `frontend/h5-web/` - H5/Mobile frontend (uni-app, port 5173)
+- `frontend/h5-web/` - H5/Mobile frontend (uni-app, port 5174)
+- `frontend/miniprogram/` - Native WeChat Mini Program
 
 ---
 
@@ -55,7 +56,9 @@ go run cmd/migrate/main.go            # Run migrations
 cd frontend/admin-web
 npm install                           # Install dependencies
 npm run dev                           # Start dev server on :3000
+npm run typecheck                     # TypeScript check
 npm run build                         # Build for production
+npm run test                          # Run tests with vitest
 npm run lint                          # Lint and fix code
 ```
 
@@ -74,10 +77,21 @@ npm run lint                          # Lint and fix code
 ```bash
 cd frontend/h5-web
 npm install
-npm run dev:h5                        # Start H5 dev server on :5173
+npm run dev:h5                        # Start H5 dev server on :5174
 npm run dev:mp-weixin                 # Start WeChat mini program dev
+npm run typecheck                     # TypeScript check
+npm run lint                          # Lint and fix code
+npm run test                          # Run tests with vitest
 npm run build:h5                      # Build H5 for production
 npm run build:mp-weixin               # Build WeChat mini program
+```
+
+**Native Mini Program:**
+```bash
+cd frontend/miniprogram
+npm install
+npm run test                          # Run tests with vitest
+npm run test:watch                    # Run tests in watch mode
 ```
 
 ---

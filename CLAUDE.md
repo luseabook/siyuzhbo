@@ -9,7 +9,7 @@ A multi-tenant live streaming e-commerce SaaS platform built with Go + Vue 3, su
 **Tech Stack:**
 - Backend: Go 1.21+ / Echo / GORM / PostgreSQL 14+ / Redis 7+ / RabbitMQ
 - Frontend: Vue 3 + TypeScript + Vite + Element Plus
-- Mobile: uni-app (H5 + WeChat Mini Program)
+- Mobile: uni-app (H5/mp-weixin build) + native WeChat Mini Program
 - Cloud Services: Alibaba Cloud (Live Streaming, OSS, SMS)
 
 ## Repository Structure
@@ -34,7 +34,8 @@ A multi-tenant live streaming e-commerce SaaS platform built with Go + Vue 3, su
 ├── frontend/
 │   ├── admin-web/          # Platform admin frontend (Vue 3, port 3000)
 │   ├── tenant-web/         # Tenant admin frontend (Vue 3, port 3001)
-│   └── h5-web/             # H5/Mobile frontend (uni-app, port 5173)
+│   ├── h5-web/             # H5/Mobile frontend (uni-app, port 5174)
+│   └── miniprogram/        # Native WeChat Mini Program
 │
 ├── database/               # Database initialization and migration scripts
 │   ├── init.sql            # Initial schema
@@ -81,8 +82,10 @@ go test -cover ./...                  # Run with coverage
 cd frontend/admin-web
 npm install                           # Install dependencies
 npm run dev                           # Start dev server on :3000
+npm run typecheck                     # TypeScript check
 npm run build                         # Build for production
 npm run lint                          # Lint code
+npm run test                          # Run tests with vitest
 ```
 
 **Tenant Web:**
@@ -100,10 +103,21 @@ npm run lint                          # Lint code
 ```bash
 cd frontend/h5-web
 npm install
-npm run dev:h5                        # Start H5 dev server on :5173
+npm run dev:h5                        # Start H5 dev server on :5174
 npm run dev:mp-weixin                 # Start WeChat mini program dev
+npm run typecheck                     # TypeScript check
+npm run lint                          # Lint code
+npm run test                          # Run tests with vitest
 npm run build:h5                      # Build H5 for production
 npm run build:mp-weixin               # Build WeChat mini program
+```
+
+**Native Mini Program:**
+```bash
+cd frontend/miniprogram
+npm install
+npm run test                          # Run tests with vitest
+npm run test:watch                    # Run tests in watch mode
 ```
 
 ### Docker
@@ -290,10 +304,10 @@ After starting the backend services, access Swagger documentation:
 - Property-based testing with gopter (see tenant-backend tests)
 - Test coverage target: 80%+
 
-**Frontend (tenant-web):**
-- Unit tests with Vitest and Vue Test Utils
-- Property-based testing with fast-check
-- Run: `npm run test` or `npm run test:watch`
+**Frontend:**
+- Admin Web, Tenant Web, H5 Web, and native Mini Program use Vitest.
+- Tenant Web and Mini Program include property-based tests with fast-check.
+- Run `npm run test` in the affected frontend package. Tenant Web and Mini Program also support `npm run test:watch`.
 
 ## Common Development Workflows
 

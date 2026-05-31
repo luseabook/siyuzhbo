@@ -56,14 +56,14 @@ rsync -avz --delete dist/ root@你的服务器IP:/path/to/web/root/
 - ✅ 移除了"汇付天下（单商户）"tab  
 - ✅ 简化为只有"微信支付"和"汇付天下"两个多商户tab
 - ✅ 删除了旧的 `payment.vue` 文件
-- 详细说明见 `FRONTEND_CLEANUP_SUMMARY.md`
+- 以当前支付配置页面为准，不再依赖已清理的历史汇总文档。
 
 ### 步骤3: 重新编译后端服务
 
 ```bash
 # 在服务器上执行
 cd /path/to/tenant-backend
-go build -o tenant-backend ./cmd/server
+go build -o tenant-backend ./cmd/tenant
 ```
 
 ### 步骤4: 上传并执行数据库优化脚本
@@ -162,9 +162,15 @@ tail -n 100 /www/wwwlogs/tenant-backend.log | grep -i "error\|panic\|fatal"
 
 ```bash
 # 手动设置随机金额配置
-export PGPASSWORD='***REMOVED***'
-psql -h pgm-bp1srt41c0ppoe1kqo.pg.rds.aliyuncs.com -U live_user -d live_commerce << 'EOF'
-UPDATE tenant_4a77e4f78bac30fe161dcb2d50936567.payment_router_config
+export DB_HOST="your-db-host"
+export DB_USER="live_user"
+export DB_NAME="live_commerce"
+export DB_PASSWORD="***REMOVED***"
+export TENANT_ID="your_tenant_id"
+export PGPASSWORD="$DB_PASSWORD"
+
+psql -h "$DB_HOST" -U "$DB_USER" -d "$DB_NAME" << EOF
+UPDATE tenant_${TENANT_ID}.payment_router_config
 SET random_amount_enabled = true,
     random_amount_min = 1,
     random_amount_max = 50,
@@ -172,7 +178,7 @@ SET random_amount_enabled = true,
     updated_at = NOW();
 
 SELECT random_amount_enabled, random_amount_min, random_amount_max, random_amount_mode
-FROM tenant_4a77e4f78bac30fe161dcb2d50936567.payment_router_config;
+FROM tenant_${TENANT_ID}.payment_router_config;
 EOF
 unset PGPASSWORD
 ```
@@ -217,9 +223,15 @@ ls -la /path/to/web/root/
 
 ```bash
 # 1. 查看数据库中的实际值
-export PGPASSWORD='***REMOVED***'
-psql -h pgm-bp1srt41c0ppoe1kqo.pg.rds.aliyuncs.com -U live_user -d live_commerce << 'EOF'
-SET search_path TO tenant_4a77e4f78bac30fe161dcb2d50936567;
+export DB_HOST="your-db-host"
+export DB_USER="live_user"
+export DB_NAME="live_commerce"
+export DB_PASSWORD="***REMOVED***"
+export TENANT_ID="your_tenant_id"
+export PGPASSWORD="$DB_PASSWORD"
+
+psql -h "$DB_HOST" -U "$DB_USER" -d "$DB_NAME" << EOF
+SET search_path TO tenant_${TENANT_ID};
 
 -- 查看微信商户账号状态
 SELECT id, name, mch_id, enabled FROM wechat_merchant_accounts WHERE is_deleted = false;
@@ -250,24 +262,30 @@ tail -n 200 /www/wwwlogs/tenant-backend.log | grep -i "merchant.*enabled\|router
 tail -n 100 /www/wwwlogs/tenant-backend.log | grep -i "payment\|支付"
 
 # 2. 查看最近的支付记录
-export PGPASSWORD='***REMOVED***'
-psql -h pgm-bp1srt41c0ppoe1kqo.pg.rds.aliyuncs.com -U live_user -d live_commerce << 'EOF'
+export DB_HOST="your-db-host"
+export DB_USER="live_user"
+export DB_NAME="live_commerce"
+export DB_PASSWORD="***REMOVED***"
+export TENANT_ID="your_tenant_id"
+export PGPASSWORD="$DB_PASSWORD"
+
+psql -h "$DB_HOST" -U "$DB_USER" -d "$DB_NAME" << EOF
 SELECT order_no, amount, status, payment_method, created_at
-FROM tenant_4a77e4f78bac30fe161dcb2d50936567.payment_records
+FROM tenant_${TENANT_ID}.payment_records
 ORDER BY created_at DESC LIMIT 5;
 EOF
 unset PGPASSWORD
 
 # 3. 检查微信商户配置
-export PGPASSWORD='***REMOVED***'
-psql -h pgm-bp1srt41c0ppoe1kqo.pg.rds.aliyuncs.com -U live_user -d live_commerce << 'EOF'
+export PGPASSWORD="$DB_PASSWORD"
+psql -h "$DB_HOST" -U "$DB_USER" -d "$DB_NAME" << EOF
 SELECT 
     id, name, mch_id, app_id, enabled,
     CASE WHEN api_key IS NULL OR api_key = '' THEN 'MISSING' ELSE 'OK' END as api_key,
     CASE WHEN api_key_v3 IS NULL OR api_key_v3 = '' THEN 'MISSING' ELSE 'OK' END as api_key_v3,
     CASE WHEN serial_no IS NULL OR serial_no = '' THEN 'MISSING' ELSE 'OK' END as serial_no,
     CASE WHEN private_key IS NULL OR private_key = '' THEN 'MISSING' ELSE 'OK' END as private_key
-FROM tenant_4a77e4f78bac30fe161dcb2d50936567.wechat_merchant_accounts
+FROM tenant_${TENANT_ID}.wechat_merchant_accounts
 WHERE is_deleted = false;
 EOF
 unset PGPASSWORD
@@ -281,10 +299,16 @@ unset PGPASSWORD
 
 ```bash
 # 1. 确认配置已保存
-export PGPASSWORD='***REMOVED***'
-psql -h pgm-bp1srt41c0ppoe1kqo.pg.rds.aliyuncs.com -U live_user -d live_commerce -c "
+export DB_HOST="your-db-host"
+export DB_USER="live_user"
+export DB_NAME="live_commerce"
+export DB_PASSWORD="***REMOVED***"
+export TENANT_ID="your_tenant_id"
+export PGPASSWORD="$DB_PASSWORD"
+
+psql -h "$DB_HOST" -U "$DB_USER" -d "$DB_NAME" -c "
 SELECT random_amount_enabled, random_amount_min, random_amount_max, random_amount_mode
-FROM tenant_4a77e4f78bac30fe161dcb2d50936567.payment_router_config;
+FROM tenant_${TENANT_ID}.payment_router_config;
 "
 unset PGPASSWORD
 
@@ -303,10 +327,15 @@ tail -f /www/wwwlogs/tenant-backend.log | grep -i "amount\|金额"
 
 ```bash
 # 一键验证脚本
-export PGPASSWORD='***REMOVED***'
+export DB_HOST="your-db-host"
+export DB_USER="live_user"
+export DB_NAME="live_commerce"
+export DB_PASSWORD="***REMOVED***"
+export TENANT_ID="your_tenant_id"
+export PGPASSWORD="$DB_PASSWORD"
 
-cat > /tmp/verify_payment.sql << 'EOF'
-SET search_path TO tenant_4a77e4f78bac30fe161dcb2d50936567;
+cat > /tmp/verify_payment.sql << EOF
+SET search_path TO tenant_${TENANT_ID};
 
 \echo '=== 1. 微信商户账号 ==='
 SELECT id, name, mch_id, enabled, weight 
@@ -341,7 +370,7 @@ FROM payment_records
 ORDER BY created_at DESC LIMIT 5;
 EOF
 
-psql -h pgm-bp1srt41c0ppoe1kqo.pg.rds.aliyuncs.com -U live_user -d live_commerce -f /tmp/verify_payment.sql
+psql -h "$DB_HOST" -U "$DB_USER" -d "$DB_NAME" -f /tmp/verify_payment.sql
 
 unset PGPASSWORD
 ```
@@ -386,8 +415,6 @@ unset PGPASSWORD
 
 ## 📚 相关文档
 
-- `PAYMENT_OPTIMIZATION_SUMMARY.md` - 后端优化详细说明
-- `FRONTEND_CLEANUP_SUMMARY.md` - 前端清理详细说明
 - `scripts/optimize_payment_config.sh` - 数据库优化脚本
 - `scripts/check_random_amount.sh` - 随机金额检查脚本
 - `scripts/test_frontend_api.md` - 前端API测试指南
