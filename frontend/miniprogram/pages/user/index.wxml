@@ -157,4 +157,12 @@
   <view class="version-info">
     <text>版本 1.0.0</text>
   </view>
+
+  <user-info-modal
+    visible="{{showUserInfoModal}}"
+    user-info="{{userInfo}}"
+    bind:complete="onUserInfoModalComplete"
+    bind:skip="onUserInfoModalClose"
+    bind:close="onUserInfoModalClose"
+  />
 </view>

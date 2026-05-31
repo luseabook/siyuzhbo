@@ -10,37 +10,37 @@
 
     <!-- 登录按钮 -->
     <view class="login-section">
+      <!-- 微信授权登录 -->
+      <button
+        class="login-btn primary"
+        bindtap="wxLogin"
+        loading="{{loading && loginType === 'wechat'}}"
+        disabled="{{loading}}"
+      >
+        <van-icon wx:if="{{!(loading && loginType === 'wechat')}}" name="wechat" size="36rpx" color="#fff" />
+        <text>微信授权登录</text>
+      </button>
+
       <!-- 手机号快捷登录 -->
       <button 
         wx:if="{{agreed}}"
-        class="login-btn primary"
+        class="login-btn secondary"
         open-type="getPhoneNumber"
         bindgetphonenumber="getPhoneNumber"
         loading="{{loading && loginType === 'phone'}}"
         disabled="{{loading}}"
       >
-        <van-icon wx:if="{{!(loading && loginType === 'phone')}}" name="phone-o" size="36rpx" color="#fff" />
+        <van-icon wx:if="{{!(loading && loginType === 'phone')}}" name="phone-o" size="36rpx" color="#666" />
         <text>手机号快捷登录</text>
       </button>
       <button 
         wx:else
-        class="login-btn primary"
+        class="login-btn secondary"
         bindtap="checkAgreement"
         disabled="{{loading}}"
       >
-        <van-icon name="phone-o" size="36rpx" color="#fff" />
+        <van-icon name="phone-o" size="36rpx" color="#666" />
         <text>手机号快捷登录</text>
-      </button>
-
-      <!-- 微信登录 -->
-      <button 
-        class="login-btn secondary"
-        bindtap="wxLogin"
-        loading="{{loading && loginType === 'wechat'}}"
-        disabled="{{loading}}"
-      >
-        <van-icon wx:if="{{!(loading && loginType === 'wechat')}}" name="wechat" size="36rpx" color="#07c160" />
-        <text>微信登录</text>
       </button>
 
       <!-- 跳过登录 -->

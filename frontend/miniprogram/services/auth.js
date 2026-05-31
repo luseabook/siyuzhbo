@@ -2,6 +2,9 @@
 const { post, get, setToken, clearToken, getToken } = require('./request')
 const apiConfig = require('../config/api')
 
+const USER_INFO_MODAL_SKIP_KEY = 'user_info_modal_skip_time'
+const PENDING_USER_INFO_PROMPT_KEY = 'pending_user_info_prompt'
+
 /**
  * 获取微信登录code
  * @returns {Promise<{code: string}>}
@@ -260,13 +263,39 @@ function shouldShowUserInfoModal(userInfo) {
   if (isUserInfoComplete(userInfo)) return false
   
   // 检查是否在24小时内跳过过
-  const skipTime = wx.getStorageSync('user_info_modal_skip_time')
+  const skipTime = wx.getStorageSync(USER_INFO_MODAL_SKIP_KEY)
   if (skipTime) {
     const hoursPassed = (Date.now() - skipTime) / (1000 * 60 * 60)
     if (hoursPassed < 24) return false
   }
   
   return true
+}
+
+/**
+ * 标记登录后需要在非交易页面提示完善资料
+ * @param {object} userInfo - 用户信息
+ */
+function markPendingUserInfoPrompt(userInfo) {
+  if (shouldShowUserInfoModal(userInfo)) {
+    wx.setStorageSync(PENDING_USER_INFO_PROMPT_KEY, true)
+    return
+  }
+
+  wx.removeStorageSync(PENDING_USER_INFO_PROMPT_KEY)
+}
+
+/**
+ * 消费待完善资料提示，只允许展示一次
+ * @param {object} userInfo - 用户信息
+ * @returns {boolean}
+ */
+function consumePendingUserInfoPrompt(userInfo) {
+  const pending = wx.getStorageSync(PENDING_USER_INFO_PROMPT_KEY)
+  if (!pending) return false
+
+  wx.removeStorageSync(PENDING_USER_INFO_PROMPT_KEY)
+  return shouldShowUserInfoModal(userInfo)
 }
 
 /**
@@ -331,5 +360,7 @@ module.exports = {
   getOpenId,
   bindPhone,
   isUserInfoComplete,
-  shouldShowUserInfoModal
+  shouldShowUserInfoModal,
+  markPendingUserInfoPrompt,
+  consumePendingUserInfoPrompt
 }

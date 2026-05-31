@@ -114,6 +114,7 @@ Page({
       
       // 保存登录状态
       this.saveLoginState(token, user)
+      authService.markPendingUserInfoPrompt(user)
       
       wx.showToast({ title: '登录成功', icon: 'success' })
       
@@ -168,6 +169,7 @@ Page({
       
       // 保存登录状态
       this.saveLoginState(token, user)
+      authService.markPendingUserInfoPrompt(user)
       
       wx.showToast({ title: '登录成功', icon: 'success' })
       

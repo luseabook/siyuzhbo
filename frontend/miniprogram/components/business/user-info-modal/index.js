@@ -64,46 +64,6 @@ Component({
       }
     },
 
-    // 显式使用微信资料，避免完全依赖底部系统昵称条
-    onUseWechatProfile() {
-      if (typeof wx.getUserProfile !== 'function') {
-        wx.showToast({ title: '当前环境不支持获取微信昵称', icon: 'none' })
-        return Promise.resolve()
-      }
-
-      return new Promise((resolve) => {
-        wx.getUserProfile({
-          desc: '用于完善个人资料',
-          success: (res) => {
-          const nextData = {}
-          const profile = res.userInfo || {}
-
-          if (profile.nickName && !this.isDefaultNickname(profile.nickName)) {
-            nextData.nickname = profile.nickName
-          }
-
-          if (profile.avatarUrl && !this.data.avatar) {
-            nextData.avatar = profile.avatarUrl
-            }
-
-            if (Object.keys(nextData).length > 0) {
-              this.setData(nextData)
-            } else if (this.isDefaultNickname(profile.nickName)) {
-              wx.showToast({ title: '微信当前不会直接返回真实昵称，请手动填写', icon: 'none' })
-            }
-
-            resolve(nextData)
-          },
-          fail: (err) => {
-            if (!err || !err.errMsg || (!err.errMsg.includes('deny') && !err.errMsg.includes('cancel'))) {
-              wx.showToast({ title: '获取微信昵称失败', icon: 'none' })
-            }
-            resolve(null)
-          }
-        })
-      })
-    },
-
     // 获取手机号
     async onGetPhoneNumber(e) {
       if (e.detail.errMsg !== 'getPhoneNumber:ok') {
