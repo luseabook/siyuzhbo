@@ -36,10 +36,6 @@
             model:value="{{nickname}}"
             bindblur="onNicknameBlur"
           />
-          <view class="nickname-helper" bindtap="onUseWechatProfile">
-            <van-icon name="wechat" size="24rpx" color="#07c160" />
-            <text>使用微信昵称</text>
-          </view>
         </view>
       </view>
 

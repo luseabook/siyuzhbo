@@ -21,6 +21,7 @@
     "diy-video": "/components/diy/diy-video/diy-video",
     "diy-magic-cube": "/components/diy/diy-magic-cube/diy-magic-cube",
     "diy-nav-menu": "/components/diy/diy-nav-menu/diy-nav-menu",
-    "custom-empty": "/components/common/empty/empty"
+    "custom-empty": "/components/common/empty/empty",
+    "user-info-modal": "/components/business/user-info-modal/index"
   }
 }

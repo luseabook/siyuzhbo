@@ -15,6 +15,7 @@ const mockAuthService = {
   })),
   saveLoginState: vi.fn(),
   getLoginRedirect: vi.fn(() => null),
+  markPendingUserInfoPrompt: vi.fn(),
 }
 
 vi.mock('../../services/auth', () => mockAuthService)

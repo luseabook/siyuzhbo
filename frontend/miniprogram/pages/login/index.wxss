@@ -67,12 +67,12 @@
 }
 
 .login-btn.primary {
-  background: linear-gradient(135deg, #ff4d4f, #ff7875);
+  background: #07c160;
   color: #ffffff;
 }
 
 .login-btn.primary[disabled] {
-  background: linear-gradient(135deg, #ffb3b3, #ffc9c9);
+  background: #8bdcaf;
   color: #ffffff;
 }
 

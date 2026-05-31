@@ -1,5 +1,6 @@
 // pages/user/index.js - 用户中心页面
 const app = getApp()
+const authService = require('../../services/auth')
 const userService = require('../../services/user')
 
 Page({
@@ -25,6 +26,7 @@ Page({
     enableCustomerService: true,
     enableFeedback: true,
     enableDistribution: true,
+    showUserInfoModal: false,
     
     // 订单快捷入口 - 与后端状态保持一致
     orderTabs: [
@@ -74,11 +76,12 @@ Page({
         this.setData({ loading: false })
       }
     } else {
-      this.setData({ loading: false })
+      this.setData({ loading: false, showUserInfoModal: false })
     }
     
     // 更新菜单列表（根据功能开关）
     this.initMenuList()
+    this.maybeShowUserInfoModal()
   },
 
   // 检查登录状态
@@ -145,6 +148,31 @@ Page({
     } catch (e) {
       console.error('获取用户信息失败:', e)
     }
+  },
+
+  maybeShowUserInfoModal() {
+    if (!this.data.isLoggedIn || !this.data.userInfo) return
+    if (!authService.consumePendingUserInfoPrompt(this.data.userInfo)) return
+
+    this.setData({ showUserInfoModal: true })
+  },
+
+  onUserInfoModalClose() {
+    this.setData({ showUserInfoModal: false })
+  },
+
+  onUserInfoModalComplete(e) {
+    const nextUserInfo = {
+      ...(this.data.userInfo || {}),
+      ...(e.detail || {})
+    }
+
+    app.globalData.userInfo = nextUserInfo
+    wx.setStorageSync('userInfo', nextUserInfo)
+    this.setData({
+      userInfo: nextUserInfo,
+      showUserInfoModal: false
+    })
   },
 
   // 加载订单统计

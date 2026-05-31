@@ -156,4 +156,12 @@
     <image class="live-icon" src="/assets/icons/live.png" mode="aspectFit" />
     <text class="live-text">直播</text>
   </view>
+
+  <user-info-modal
+    visible="{{showUserInfoModal}}"
+    user-info="{{userInfo}}"
+    bind:complete="onUserInfoModalComplete"
+    bind:skip="onUserInfoModalClose"
+    bind:close="onUserInfoModalClose"
+  />
 </view>

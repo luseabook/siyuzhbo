@@ -6,6 +6,7 @@
 
 const app = getApp()
 const { get } = require('../../services/request')
+const authService = require('../../services/auth')
 const { featureSwitchStore } = require('../../store/featureSwitch')
 const { shopStore } = require('../../store/shop')
 const { 
@@ -78,7 +79,9 @@ Page({
     hasMore: true,
     // 功能开关 - 默认隐藏，等配置加载后再显示（审核安全）
     enableLive: false,
-    hasLiveComponent: false
+    hasLiveComponent: false,
+    userInfo: null,
+    showUserInfoModal: false
   },
 
   // setData优化器
@@ -114,6 +117,10 @@ Page({
     if (!this.data.diyConfig && !this.data.loading) {
       this.loadDiyConfig()
       this.waitForFeatureSwitchAndUpdate()
+    }
+
+    if (typeof this.maybeShowUserInfoModal === 'function') {
+      this.maybeShowUserInfoModal()
     }
   },
 
@@ -177,6 +184,46 @@ Page({
   updateFeatureSwitchState() {
     const enableLive = featureSwitchStore.enableLive
     this.setDataOptimized({ enableLive })
+  },
+
+  maybeShowUserInfoModal() {
+    const userInfo = (app.globalData && app.globalData.userInfo) || wx.getStorageSync('userInfo')
+    const isLoggedIn = !!(app.globalData && app.globalData.isLoggedIn)
+
+    if (!isLoggedIn || !userInfo) return
+    if (!authService.consumePendingUserInfoPrompt(userInfo)) return
+
+    this.setHomeData({
+      userInfo,
+      showUserInfoModal: true
+    })
+  },
+
+  onUserInfoModalClose() {
+    this.setHomeData({ showUserInfoModal: false })
+  },
+
+  onUserInfoModalComplete(e) {
+    const nextUserInfo = {
+      ...(this.data.userInfo || wx.getStorageSync('userInfo') || {}),
+      ...(e.detail || {})
+    }
+
+    app.globalData.userInfo = nextUserInfo
+    wx.setStorageSync('userInfo', nextUserInfo)
+    this.setHomeData({
+      userInfo: nextUserInfo,
+      showUserInfoModal: false
+    })
+  },
+
+  setHomeData(data) {
+    if (typeof this.setDataOptimized === 'function') {
+      this.setDataOptimized(data)
+      return
+    }
+
+    this.setData(data)
   },
 
   /**

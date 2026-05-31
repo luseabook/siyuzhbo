@@ -195,6 +195,114 @@ describe('live room page player behavior', () => {
     expect(wxss).toMatch(/\.v-order-text\s*\{[\s\S]*font-size:\s*30rpx/)
   })
 
+  it('keeps the vertical live comment input from shifting the native player on each keystroke', () => {
+    const wxml = readFileSync(
+      resolve(process.cwd(), 'packageLive/pages/room/index.wxml'),
+      'utf-8'
+    )
+
+    expect(wxml).toContain('data-input-mode="vertical"')
+    expect(wxml).toContain('adjust-position="{{false}}"')
+    expect(wxml).toContain('wx:if="{{hasInputMessage}}" class="v-send-btn-inline"')
+    expect(wxml).not.toContain('value="{{inputMessage}}" \n          bindinput="onInputMessage"')
+    expect(wxml).not.toContain('adjust-position="{{true}}"')
+  })
+
+  it('caches vertical live comment typing without setData on every character', () => {
+    expect(typeof pageOptions.onInputMessage).toBe('function')
+
+    const ctx = {
+      data: {
+        hasInputMessage: false,
+      },
+      setData: vi.fn(function setData(payload) {
+        this.data = { ...this.data, ...payload }
+      }),
+    }
+
+    pageOptions.onInputMessage.call(ctx, {
+      detail: { value: '你' },
+      currentTarget: { dataset: { inputMode: 'vertical' } },
+    })
+    pageOptions.onInputMessage.call(ctx, {
+      detail: { value: '你好' },
+      currentTarget: { dataset: { inputMode: 'vertical' } },
+    })
+
+    expect(ctx.inputMessageValue).toBe('你好')
+    expect(ctx.setData).toHaveBeenCalledTimes(1)
+    expect(ctx.setData).toHaveBeenCalledWith({ hasInputMessage: true })
+    expect(ctx.data.inputMessage).toBeUndefined()
+  })
+
+  it('sends cached vertical live comment text and clears the direct input state', () => {
+    expect(typeof pageOptions.sendDanmaku).toBe('function')
+
+    const ctx = {
+      data: {
+        roomId: 'room-1',
+        inputMessage: '',
+        hasInputMessage: true,
+        inputResetToggle: false,
+        isMuted: false,
+        canSendMessage: true,
+      },
+      inputMessageValue: '  你好直播间  ',
+      ws: {
+        isConnected: true,
+        send: vi.fn(),
+      },
+      checkLogin: vi.fn(() => true),
+      startSendCooldown: vi.fn(),
+      setData(payload) {
+        this.data = { ...this.data, ...payload }
+      },
+    }
+
+    pageOptions.sendDanmaku.call(ctx)
+
+    expect(ctx.ws.send).toHaveBeenCalledWith('danmaku', {
+      content: '你好直播间',
+      room_id: 'room-1',
+    })
+    expect(ctx.inputMessageValue).toBe('')
+    expect(ctx.data.hasInputMessage).toBe(false)
+    expect(ctx.data.inputResetToggle).toBe(true)
+    expect(ctx.startSendCooldown).toHaveBeenCalled()
+  })
+
+  it('uses the confirm event value when sending from the keyboard action', () => {
+    const ctx = {
+      data: {
+        roomId: 'room-1',
+        inputMessage: '',
+        hasInputMessage: true,
+        inputResetToggle: false,
+        isMuted: false,
+        canSendMessage: true,
+      },
+      inputMessageValue: '',
+      ws: {
+        isConnected: true,
+        send: vi.fn(),
+      },
+      checkLogin: vi.fn(() => true),
+      startSendCooldown: vi.fn(),
+      setData(payload) {
+        this.data = { ...this.data, ...payload }
+      },
+    }
+
+    pageOptions.sendDanmaku.call(ctx, {
+      detail: { value: '键盘发送' },
+    })
+
+    expect(ctx.ws.send).toHaveBeenCalledWith('danmaku', {
+      content: '键盘发送',
+      room_id: 'room-1',
+    })
+  })
+
   it('normalizes incoming live comment avatars before rendering', () => {
     const ctx = {
       data: { danmakuList: [] },

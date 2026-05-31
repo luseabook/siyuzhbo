@@ -2,22 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'fs'
 import { resolve } from 'path'
 
-const mockAuthService = {
-  isLoggedIn: vi.fn(() => false),
-  isTokenValid: vi.fn(() => false),
-  wxLogin: vi.fn(async () => ({
-    token: 'token',
-    user: { id: 'user-1', nickname: 'WechatUser' },
-  })),
-  wxPhoneLogin: vi.fn(async () => ({
-    token: 'token',
-    user: { id: 'user-1', nickname: 'WechatUser', phone: '18053376318' },
-  })),
-  saveLoginState: vi.fn(),
-  getLoginRedirect: vi.fn(() => null),
-}
-
-vi.mock('../../services/auth', () => mockAuthService)
 vi.mock('../../store/user', () => ({
   userStore: {
     setToken: vi.fn(),
@@ -32,6 +16,8 @@ vi.mock('../../store/shop', () => ({
   },
 }))
 
+const authService = require('../../services/auth')
+
 describe('login page review-safe authorization', () => {
   let pageOptions
   let originalPage
@@ -41,6 +27,7 @@ describe('login page review-safe authorization', () => {
   let originalShowToast
   let originalGetUserProfile
   let originalSetTimeout
+  let markPendingUserInfoPromptSpy
 
   beforeEach(() => {
     pageOptions = null
@@ -63,6 +50,20 @@ describe('login page review-safe authorization', () => {
       callback()
       return 1
     }
+    vi.spyOn(authService, 'isLoggedIn').mockReturnValue(false)
+    vi.spyOn(authService, 'isTokenValid').mockReturnValue(false)
+    vi.spyOn(authService, 'wxLogin').mockResolvedValue({
+      token: 'token',
+      user: { id: 'user-1', nickname: 'WechatUser' },
+    })
+    vi.spyOn(authService, 'wxPhoneLogin').mockResolvedValue({
+      token: 'token',
+      user: { id: 'user-1', nickname: 'WechatUser', phone: '18053376318' },
+    })
+    vi.spyOn(authService, 'getLoginRedirect').mockReturnValue(null)
+    markPendingUserInfoPromptSpy = vi
+      .spyOn(authService, 'markPendingUserInfoPrompt')
+      .mockImplementation(() => {})
 
     delete require.cache[require.resolve('../../pages/login/index.js')]
     require('../../pages/login/index.js')
@@ -76,7 +77,7 @@ describe('login page review-safe authorization', () => {
     global.wx.showToast = originalShowToast
     global.wx.getUserProfile = originalGetUserProfile
     global.setTimeout = originalSetTimeout
-    vi.clearAllMocks()
+    vi.restoreAllMocks()
   })
 
   it('allows users to skip login and browse first', () => {
@@ -102,6 +103,17 @@ describe('login page review-safe authorization', () => {
     expect(ctx.handleLoginSuccess).toHaveBeenCalled()
   })
 
+  it('records a pending profile prompt after WeChat login succeeds', async () => {
+    const ctx = createLoginContext(pageOptions)
+
+    await pageOptions.wxLogin.call(ctx)
+
+    expect(markPendingUserInfoPromptSpy).toHaveBeenCalledWith({
+      id: 'user-1',
+      nickname: 'WechatUser',
+    })
+  })
+
   it('does not call getUserProfile during phone login', async () => {
     const ctx = createLoginContext(pageOptions)
 
@@ -122,6 +134,17 @@ describe('login page review-safe authorization', () => {
 
     expect(wxml).not.toContain('user-info-modal')
     expect(json).not.toContain('user-info-modal')
+  })
+
+  it('makes WeChat authorization login the primary action before phone login', () => {
+    const wxml = readFileSync(resolve(process.cwd(), 'pages/login/index.wxml'), 'utf-8')
+    const wechatLoginIndex = wxml.indexOf('bindtap="wxLogin"')
+    const phoneLoginIndex = wxml.indexOf('open-type="getPhoneNumber"')
+
+    expect(wxml).toMatch(/class="login-btn primary"[\s\S]*bindtap="wxLogin"[\s\S]*微信授权登录/)
+    expect(wechatLoginIndex).toBeGreaterThanOrEqual(0)
+    expect(phoneLoginIndex).toBeGreaterThanOrEqual(0)
+    expect(wechatLoginIndex).toBeLessThan(phoneLoginIndex)
   })
 })
 
