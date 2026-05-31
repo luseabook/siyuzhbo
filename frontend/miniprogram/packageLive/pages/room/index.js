@@ -166,6 +166,7 @@ Page({
     watchRewardEnabled: false,    // 观看奖励是否启用
     watchRewardAvailable: false,  // 观看奖励是否可领取
     watchDuration: 0,             // 观看时长（秒）
+    activeWatchRewardId: '',      // 当前可领取观看奖励ID
     watchRewardThreshold: 300,    // 奖励阈值（秒）
     signInEnabled: false,         // 签到是否启用
     hasSignedIn: false,           // 是否已签到
@@ -755,16 +756,60 @@ Page({
   /**
    * 视频播放结束 - Requirements 10.5
    */
-  onVideoEnded() {
+  async onVideoEnded() {
     this.setData({
-      isPlaying: false,
-      isLiveEnded: true
+      isPlaying: false
     })
 
-    // 检查是否有回放
-    const roomInfo = this.data.roomInfo
-    if ((roomInfo && roomInfo.enable_playback) || (roomInfo && roomInfo.playback_url)) {
-      this.setData({ hasPlayback: true })
+    const applyEndedState = (roomInfo = this.data.roomInfo) => {
+      const hasPlayback = !!(roomInfo && (roomInfo.enable_playback || roomInfo.playback_url))
+      this.setData({
+        isLiveEnded: true,
+        hasPlayback
+      })
+    }
+
+    try {
+      const latestRoomInfo = await liveService.getRoomDetail(this.data.roomId)
+      if (latestRoomInfo && latestRoomInfo.status !== 'ended') {
+        const playInfo = this.resolveLivePlayInfo(latestRoomInfo, null, {
+          playUrl: this.data.playUrl,
+          rtsUrl: this.data.rtsUrl
+        })
+        const playUrl = playInfo.playUrl
+        const rtsUrl = playInfo.rtsUrl
+
+        this.setData({
+          roomInfo: latestRoomInfo,
+          isLiveEnded: false,
+          hasPlayback: false,
+          playUrl,
+          rtsUrl,
+          playerType: this.resolvePlayerType(playUrl),
+          videoError: null
+        })
+
+        if (playUrl) {
+          this.queuePlayerPlayback(playUrl)
+        }
+        return
+      }
+
+      applyEndedState(latestRoomInfo || this.data.roomInfo)
+    } catch (e) {
+      console.error('确认直播结束状态失败:', e)
+      if (this.data.roomInfo && this.data.roomInfo.status === 'ended') {
+        applyEndedState()
+        return
+      }
+
+      this.setData({
+        isLiveEnded: false,
+        videoError: '直播画面中断，正在重连'
+      })
+      if (this.data.playUrl) {
+        this.queuePlayerPlayback(this.data.playUrl)
+      }
     }
   },
 
@@ -1086,6 +1131,15 @@ Page({
     this.ws.on('user_unmuted', () => {
       this.setData({ isMuted: false })
       wx.showToast({ title: '您已被解除禁言', icon: 'none' })
+    })
+
+    // 用户被拉黑
+    this.ws.on('user_banned', () => {
+      if (this.ws) {
+        this.ws.destroy()
+        this.ws = null
+      }
+      this.handleBannedUser()
     })
 
     // 连接
@@ -2514,7 +2568,11 @@ Page({
     }
 
     try {
-      const result = await liveService.claimWatchReward(this.data.roomId)
+      const result = await liveService.claimWatchReward(
+        this.data.roomId,
+        this.data.activeWatchRewardId,
+        this.data.watchDuration
+      )
 
       wx.showToast({
         title: result.message || '领取成功！',

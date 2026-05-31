@@ -1,4 +1,4 @@
-﻿package handler
+package handler
 
 import (
 	"context"
@@ -70,6 +70,15 @@ func (h *WebSocketHandler) HandleDanmaku(c echo.Context) error {
 	token := c.QueryParam("token")
 	if token != "" {
 		userID, nickname, avatar = h.parseUserFromToken(token, tenantSchema)
+	}
+
+	if userID != "" {
+		if canConnect, reason := h.hub.CanUserConnect(tenantID, userID); !canConnect {
+			if reason == "" {
+				reason = "user is banned"
+			}
+			return echo.NewHTTPError(http.StatusForbidden, reason)
+		}
 	}
 
 	// Upgrade HTTP connection to WebSocket
@@ -146,23 +155,23 @@ func (h *WebSocketHandler) parseUserFromToken(tokenString, tenantSchema string) 
 	if h.jwtSecret == "" {
 		return
 	}
-	
+
 	token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
 		return []byte(h.jwtSecret), nil
 	})
 	if err != nil || !token.Valid {
 		return
 	}
-	
+
 	claims, ok := token.Claims.(jwt.MapClaims)
 	if !ok {
 		return
 	}
-	
+
 	if id, ok := claims["user_id"].(string); ok {
 		userID = id
 	}
-	
+
 	// 从数据库查询用户昵称和头像
 	if userID != "" && h.db != nil && tenantSchema != "" {
 		query := `SELECT nickname, avatar FROM ` + tenantSchema + `.members WHERE id = $1`
@@ -172,7 +181,7 @@ func (h *WebSocketHandler) parseUserFromToken(tokenString, tenantSchema string) 
 			nickname = "用户"
 		}
 	}
-	
+
 	return
 }
 

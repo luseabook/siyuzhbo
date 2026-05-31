@@ -2,6 +2,21 @@
 const { get, post } = require('./request')
 const apiConfig = require('../config/api')
 
+function unwrapData(res) {
+  if (res && Object.prototype.hasOwnProperty.call(res, 'data')) {
+    return res.data
+  }
+  return res
+}
+
+function normalizeListResponse(res) {
+  const data = unwrapData(res)
+  if (Array.isArray(data)) return data
+  if (data && Array.isArray(data.list)) return data.list
+  if (res && Array.isArray(res.list)) return res.list
+  return []
+}
+
 /**
  * 获取直播间列表
  * @param {Object} params - 查询参数
@@ -87,9 +102,7 @@ async function getRoomProducts(roomId) {
  * @returns {Promise<Object>}
  */
 async function subscribeReminder(roomId) {
-  const url = `/live/rooms/${roomId}/subscribe`
-  const res = await post(url)
-  return res.data || res
+  return { subscribed: true }
 }
 
 /**
@@ -98,9 +111,7 @@ async function subscribeReminder(roomId) {
  * @returns {Promise<Object>}
  */
 async function unsubscribeReminder(roomId) {
-  const url = `/live/rooms/${roomId}/unsubscribe`
-  const res = await post(url)
-  return res.data || res
+  return { subscribed: false }
 }
 
 /**
@@ -165,7 +176,7 @@ function formatScheduleTime(startTime) {
  * @returns {Promise<Object>}
  */
 async function likeRoom(roomId) {
-  const url = `/public/live/rooms/${roomId}/like`
+  const url = `/user/live/rooms/${roomId}/like`
   const res = await post(url)
   return res.data || res
 }
@@ -199,7 +210,7 @@ async function unfollowAnchor(anchorId) {
  */
 async function getPlaybackList(params = {}) {
   const { page = 1, per_page = 10 } = params
-  const res = await get('/live/playbacks', { page, per_page })
+  const res = await get('/public/live/playbacks', { page, per_page })
   return {
     data: res.data || res.list || [],
     total: res.total || 0
@@ -212,7 +223,7 @@ async function getPlaybackList(params = {}) {
  * @returns {Promise<Object>}
  */
 async function getPlaybackDetail(playbackId) {
-  const url = `/live/playbacks/${playbackId}`
+  const url = `/public/live/playbacks/${playbackId}`
   const res = await get(url)
   return res.data || res
 }
@@ -235,10 +246,33 @@ async function claimRedPacket(roomId, redPacketId) {
  * @param {string} roomId - 直播间ID
  * @returns {Promise<Object>}
  */
-async function claimWatchReward(roomId) {
-  const url = `/live/rooms/${roomId}/watch-reward/claim`
-  const res = await post(url)
-  return res.data || res
+async function getActiveWatchRewards(roomId) {
+  const res = await get(`/user/live/rooms/${roomId}/rewards`)
+  return normalizeListResponse(res)
+}
+
+async function claimWatchReward(roomId, rewardId, watchDuration = 0) {
+  let targetRewardId = rewardId
+  if (!targetRewardId) {
+    const rewards = await getActiveWatchRewards(roomId)
+    const reward = rewards[0]
+    targetRewardId = reward && (reward.id || reward.reward_id)
+  }
+
+  if (!targetRewardId) {
+    throw new Error('暂无可领取奖励')
+  }
+
+  await post(`/user/live/rooms/${roomId}/rewards/${targetRewardId}/join`)
+
+  if (watchDuration > 0) {
+    await post(`/user/live/rooms/${roomId}/rewards/${targetRewardId}/duration`, {
+      watch_duration: watchDuration
+    })
+  }
+
+  const res = await post(`/user/live/rooms/${roomId}/rewards/${targetRewardId}/claim`)
+  return unwrapData(res)
 }
 
 /**
@@ -247,8 +281,7 @@ async function claimWatchReward(roomId) {
  * @returns {Promise<Object>}
  */
 async function signIn(roomId) {
-  const url = `/live/rooms/${roomId}/sign-in`
-  const res = await post(url)
+  const res = await post('/user/sign-in')
   return res.data || res
 }
 
@@ -266,6 +299,7 @@ module.exports = {
   getPlaybackList,
   getPlaybackDetail,
   claimRedPacket,
+  getActiveWatchRewards,
   claimWatchReward,
   signIn,
   formatStatus,

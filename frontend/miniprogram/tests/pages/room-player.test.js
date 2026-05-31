@@ -444,4 +444,45 @@ describe('live room page player behavior', () => {
     expect(ctx.data.hasPlayback).toBe(true)
     expect(ctx.data.loading).toBe(false)
   })
+
+  it('does not mark an HLS live stream ended until the latest room status confirms it', async () => {
+    const liveServiceModule = require('../../services/live')
+    const originalGetRoomDetail = liveServiceModule.getRoomDetail
+    liveServiceModule.getRoomDetail = mockLiveService.getRoomDetail
+    mockLiveService.getRoomDetail.mockResolvedValue({
+      id: 'room-1',
+      status: 'live',
+      play_url: 'https://play.example.com/live/room.m3u8',
+    })
+
+    const ctx = {
+      data: {
+        roomId: 'room-1',
+        roomInfo: {
+          id: 'room-1',
+          status: 'live',
+          enable_playback: false,
+        },
+        isLiveEnded: false,
+      },
+      resolveLivePlayInfo: pageOptions.resolveLivePlayInfo,
+      resolvePlayerType: pageOptions.resolvePlayerType,
+      queuePlayerPlayback: vi.fn(),
+      setData(payload) {
+        this.data = { ...this.data, ...payload }
+      },
+    }
+
+    try {
+      await pageOptions.onVideoEnded.call(ctx)
+
+      expect(mockLiveService.getRoomDetail).toHaveBeenCalledWith('room-1')
+      expect(ctx.data.isPlaying).toBe(false)
+      expect(ctx.data.isLiveEnded).toBe(false)
+      expect(ctx.data.playerType).toBe('video')
+      expect(ctx.queuePlayerPlayback).toHaveBeenCalledWith('https://play.example.com/live/room.m3u8')
+    } finally {
+      liveServiceModule.getRoomDetail = originalGetRoomDetail
+    }
+  })
 })

@@ -1,4 +1,4 @@
-﻿package websocket
+package websocket
 
 import (
 	"context"
@@ -28,9 +28,21 @@ type UserStatusChecker interface {
 	CanUserSendMessage(ctx context.Context, tenantID, memberID string) (bool, string, int64)
 }
 
+// DanmakuHandler persists and pushes danmaku messages received from clients.
+type DanmakuHandler interface {
+	HandleDanmaku(ctx context.Context, tenantID, roomID, content, userID, nickname, avatar string) error
+}
+
+// DanmakuHandlerFunc adapts a function to DanmakuHandler.
+type DanmakuHandlerFunc func(ctx context.Context, tenantID, roomID, content, userID, nickname, avatar string) error
+
+func (f DanmakuHandlerFunc) HandleDanmaku(ctx context.Context, tenantID, roomID, content, userID, nickname, avatar string) error {
+	return f(ctx, tenantID, roomID, content, userID, nickname, avatar)
+}
+
 // Message represents a WebSocket message
 type Message struct {
-	Type      string      `json:"type"`       // Message type: realtime_data, statistics, danmaku, etc.
+	Type      string      `json:"type"` // Message type: realtime_data, statistics, danmaku, etc.
 	RoomID    string      `json:"room_id"`
 	Data      interface{} `json:"data"`
 	Timestamp time.Time   `json:"timestamp"`
@@ -85,6 +97,9 @@ type Hub struct {
 
 	// User status checker for ban/mute checks
 	statusChecker UserStatusChecker
+
+	// Danmaku handler for persistence, filtering, and canonical broadcast
+	danmakuHandler DanmakuHandler
 }
 
 // NewHub creates a new Hub instance
@@ -107,6 +122,11 @@ func (h *Hub) SetUserConnectionCallback(callback UserConnectionCallback) {
 // SetUserStatusChecker sets the checker for user ban/mute status
 func (h *Hub) SetUserStatusChecker(checker UserStatusChecker) {
 	h.statusChecker = checker
+}
+
+// SetDanmakuHandler sets the handler used for client-sent danmaku.
+func (h *Hub) SetDanmakuHandler(handler DanmakuHandler) {
+	h.danmakuHandler = handler
 }
 
 // CanUserConnect checks if a user can connect (not banned)
@@ -146,7 +166,6 @@ func (h *Hub) Run() {
 		}
 	}
 }
-
 
 // registerClient adds a client to a room
 func (h *Hub) registerClient(client *Client) {
@@ -377,12 +396,14 @@ func (h *Hub) SendToUser(tenantID, userID string, msgType string, data interface
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 
+	prefix := tenantID + ":"
+
 	// Search all rooms for the user
 	for roomKey, clients := range h.rooms {
 		// Check if this room belongs to the tenant
-		if len(roomKey) > len(tenantID) && roomKey[:len(tenantID)] == tenantID {
+		if len(roomKey) > len(prefix) && roomKey[:len(prefix)] == prefix {
 			for client := range clients {
-				if client.ID == userID {
+				if client.UserID == userID {
 					select {
 					case client.Send <- msgData:
 					default:
@@ -441,7 +462,7 @@ func (h *Hub) DisconnectUser(tenantID, roomID, userID string) {
 			// Close the client's send channel to trigger disconnect
 			delete(clients, client)
 			close(client.Send)
-			
+
 			h.log.Info("User forcefully disconnected",
 				"tenant_id", tenantID,
 				"room_id", roomID,
@@ -470,7 +491,7 @@ func (h *Hub) DisconnectUserFromAllRooms(tenantID, userID string) {
 				if client.UserID == userID {
 					delete(clients, client)
 					close(client.Send)
-					
+
 					h.log.Info("User forcefully disconnected from room",
 						"tenant_id", tenantID,
 						"room_id", client.RoomID,

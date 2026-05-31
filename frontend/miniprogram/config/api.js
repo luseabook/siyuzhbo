@@ -60,9 +60,9 @@ module.exports = {
     // 直播 (公开)
     live: {
       list: '/public/live/rooms',
-      detail: '/public/live/rooms/:id',
-      enter: '/public/live/rooms/:id/enter',
-      products: '/public/live/rooms/:id/products',
+      detail: '/user/live/rooms/:id',
+      enter: '/user/live/rooms/:id/enter',
+      products: '/user/live/rooms/:id/products',
       userStatus: '/user/live/rooms/:id/user-status'
     },
     // DIY页面 (公开)

@@ -42,6 +42,12 @@ func skipLargeUploadBodyLimit(c echo.Context) bool {
 	return isLargeUploadRequestPath(c.Request().URL.Path)
 }
 
+func authenticatedPublicLiveGroup(publicLive *echo.Group, provider middleware.JWTSecretProvider, userJWTSecret string) *echo.Group {
+	authenticated := publicLive.Group("")
+	authenticated.Use(middleware.DynamicUserAuthMiddleware(provider, userJWTSecret))
+	return authenticated
+}
+
 func registerPublicShopConfigRoutes(api *echo.Group, public *echo.Group, shopConfigHandler *handler.ShopConfigHandler) {
 	public.GET("/shop/config", shopConfigHandler.GetConfig)                          // Get shop config for mini program
 	public.GET("/shop/customer-service", shopConfigHandler.GetCustomerServiceConfig) // Get customer service config (21.3)
@@ -119,6 +125,7 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 	playbackService := service.NewPlaybackService(db, log)
 	memberService := service.NewMemberService(db, log)
 	watchRewardService := service.NewWatchRewardService(db, log)
+	signInService := service.NewSignInService(db, log)
 	userTagService := service.NewUserTagService(db, log)
 	userGroupService := service.NewUserGroupService(db, log)
 	operatorAuthService := service.NewOperatorAuthServiceWithJWTProvider(db, log, jwtConfigService, jwtSecret)
@@ -156,6 +163,7 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 	playbackHandler := handler.NewPlaybackHandler(playbackService)
 	memberHandler := handler.NewMemberHandler(memberService)
 	watchRewardHandler := handler.NewWatchRewardHandler(watchRewardService)
+	signInHandler := handler.NewSignInHandler(signInService)
 	userTagHandler := handler.NewUserTagHandler(userTagService)
 	userGroupHandler := handler.NewUserGroupHandler(userGroupService)
 	operatorAuthHandler := handler.NewOperatorAuthHandler(operatorAuthService)
@@ -219,22 +227,21 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 	reviewHandler := handler.NewReviewHandler(reviewService)
 	publicShop.GET("/products/:id/reviews", reviewHandler.ListByProduct) // Get product reviews
 
-	// Public live routes (no auth required for GET, optional auth for POST)
+	// Public live routes expose room cards only; viewing actions below require auth.
 	publicLive := public.Group("/live")
-	publicLive.GET("/rooms", liveRoomHandler.UserListRooms)   // List live rooms
-	publicLive.GET("/rooms/:id", liveRoomHandler.UserGetRoom) // Get live room detail
+	publicLive.GET("/rooms", liveRoomHandler.UserListRooms) // List live rooms
 	publicLive.GET("/rooms/:id/external-product", liveRoomHandler.GetExternalProduct)
-	publicLive.GET("/rooms/:id/products", roomProductHandler.UserListProducts) // Get room products
-	publicLive.GET("/playbacks", playbackHandler.UserList)                     // List playbacks
-	publicLive.GET("/playbacks/:id", playbackHandler.UserGetByID)              // Get playback detail
+	publicLive.GET("/playbacks", playbackHandler.UserList)        // List playbacks
+	publicLive.GET("/playbacks/:id", playbackHandler.UserGetByID) // Get playback detail
 
-	// Live routes with optional auth (guests can enter free rooms, auth needed for whitelist)
+	// Live viewing actions require auth; guests cannot enter/watch live rooms.
 	// Using dynamic JWT middleware for SaaS multi-tenant support
-	publicLiveOptionalAuth := publicLive.Group("")
-	publicLiveOptionalAuth.Use(middleware.DynamicUserAuthMiddlewareOptional(jwtConfigService, userJWTSecret))
-	publicLiveOptionalAuth.POST("/rooms/:id/enter", liveRoomHandler.UserEnterRoom) // Enter room
-	publicLiveOptionalAuth.POST("/rooms/:id/leave", liveRoomHandler.UserLeaveRoom) // Leave room
-	publicLiveOptionalAuth.POST("/rooms/:id/like", liveRoomHandler.UserLikeRoom)   // Like room
+	publicLiveAuth := authenticatedPublicLiveGroup(publicLive, jwtConfigService, userJWTSecret)
+	publicLiveAuth.GET("/rooms/:id", liveRoomHandler.UserGetRoom)                  // Get live room detail
+	publicLiveAuth.GET("/rooms/:id/products", roomProductHandler.UserListProducts) // Get room products
+	publicLiveAuth.POST("/rooms/:id/enter", liveRoomHandler.UserEnterRoom)         // Enter room
+	publicLiveAuth.POST("/rooms/:id/leave", liveRoomHandler.UserLeaveRoom)         // Leave room
+	publicLiveAuth.POST("/rooms/:id/like", liveRoomHandler.UserLikeRoom)           // Like room
 
 	// Public DIY routes (no auth required)
 	publicDiy := public.Group("/diy")
@@ -608,6 +615,12 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 	// Set pusher to handlers for real-time WebSocket broadcasting
 	liveRoomService.SetPusher(dataPusher)
 	liveScreenHandler.SetDataPusher(dataPusher)
+	wsHub.SetDanmakuHandler(websocket.DanmakuHandlerFunc(func(ctx context.Context, tenantID, roomID, content, userID, nickname, avatar string) error {
+		_, err := liveRoomService.SendDanmaku(ctx, tenantID, roomID, &models.SendDanmakuRequest{
+			Content: content,
+		}, userID, nickname, avatar)
+		return err
+	}))
 
 	// Set payment success callback for sales data push and order broadcast
 	// Requirements 2.2: Push sales data update via WebSocket after payment
@@ -837,6 +850,7 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 	// User profile (Requirements 1.1, 2.1)
 	user.GET("/profile", userProfileHandler.GetProfile)    // Get profile
 	user.PUT("/profile", userProfileHandler.UpdateProfile) // Update profile
+	user.POST("/sign-in", signInHandler.UserSignIn)        // Daily sign-in
 
 	// Address management
 	user.GET("/addresses", userAddressHandler.List)               // Get addresses
