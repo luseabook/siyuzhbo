@@ -7,8 +7,13 @@
 
 set -e
 
-DB_URL="postgresql://live_user:***REMOVED***@pgm-bp1srt41c0ppoe1kqo.pg.rds.aliyuncs.com:5432/live_commerce"
-SOURCE_SCHEMA="tenant_69947e17bf10cf53de12a6082a1fe610"
+DB_HOST="${DB_HOST:?DB_HOST is required}"
+DB_PORT="${DB_PORT:-5432}"
+DB_USER="${DB_USER:-live_user}"
+DB_PASSWORD="${DB_PASSWORD:?DB_PASSWORD is required}"
+DB_NAME="${DB_NAME:-live_commerce}"
+DB_URL="postgresql://${DB_USER}:${DB_PASSWORD}@${DB_HOST}:${DB_PORT}/${DB_NAME}"
+SOURCE_SCHEMA="${SOURCE_SCHEMA:?SOURCE_SCHEMA is required}"
 OUTPUT_FILE="tenant_template.sql"
 
 echo "=========================================="

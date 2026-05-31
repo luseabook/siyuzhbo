@@ -9,7 +9,7 @@ param(
     [string]$TenantID = "",
     
     [Parameter(Mandatory=$false)]
-    [string]$DBHost = "pgm-bp1srt41c0ppoe1kqo.pg.rds.aliyuncs.com",
+    [string]$DBHost = $env:DB_HOST,
     
     [Parameter(Mandatory=$false)]
     [string]$DBUser = "live_user",
@@ -20,6 +20,11 @@ param(
 
 Write-Host "=== 小程序支付状态检查工具 ===" -ForegroundColor Cyan
 Write-Host ""
+
+if (-not $DBHost) {
+    Write-Host "请通过 -DBHost 或 DB_HOST 环境变量提供数据库地址" -ForegroundColor Red
+    exit 1
+}
 
 if (-not $TenantID) {
     Write-Host "请输入租户ID (例如: 4a77e4f78bac30fe161dcb2d50936567):" -ForegroundColor Yellow

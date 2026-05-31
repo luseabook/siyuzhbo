@@ -54,7 +54,7 @@ Get-Content "日志文件路径" | Select-String -Pattern "payment|支付" | Sel
 或手动连接数据库：
 
 ```bash
-psql -h pgm-bp1srt41c0ppoe1kqo.pg.rds.aliyuncs.com -U live_user -d live_commerce
+psql -h "$DB_HOST" -U "${DB_USER:-live_user}" -d "${DB_NAME:-live_commerce}"
 ```
 
 然后执行：

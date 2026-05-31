@@ -6,14 +6,14 @@
 # ============================================
 
 # 配置 - 源数据库（现有环境）
-SRC_HOST="pgm-bp1srt41c0ppoe1k.pg.rds.aliyuncs.com"
-SRC_PORT="5432"
-SRC_USER="live_user"
-SRC_PASS="***REMOVED***"
-SRC_DB="live_commerce"
+SRC_HOST="${SRC_HOST:?SRC_HOST is required}"
+SRC_PORT="${SRC_PORT:-5432}"
+SRC_USER="${SRC_USER:-live_user}"
+SRC_PASS="${SRC_PASS:?SRC_PASS is required}"
+SRC_DB="${SRC_DB:-live_commerce}"
 
 # 要导出的租户ID
-TENANT_ID="69947e17bf10cf53de12a6082a1fe610"
+TENANT_ID="${TENANT_ID:?TENANT_ID is required}"
 SCHEMA_NAME="tenant_${TENANT_ID}"
 
 # 导出目录

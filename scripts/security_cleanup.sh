@@ -11,13 +11,17 @@ FILES_TO_CLEAN=(
     "database/migrations/add_invite_code_to_members.sql"
     "DEPLOYMENT_STEPS.md"
     "docs/租户端单机部署教程.md"
-    "PAYMENT_DEBUG_COMMANDS.md"
-    "PAYMENT_OPTIMIZATION_SUMMARY.md"
+    "docs/管理端独立部署教程.md"
+    "scripts/README_payment_debug.md"
+    "scripts/quick_payment_check.md"
+    "scripts/test_frontend_api.md"
+    "scripts/export_tenant_simple.md"
     "scripts/check_random_amount.sh"
     "scripts/create_tenant_template.sh"
     "scripts/export_tenant_data.sh"
-    "scripts/export_tenant_simple.md"
     "scripts/export_tenant_template.sql"
+    "scripts/generate_tenant_template.sh"
+    "scripts/optimize_payment_config.sh"
 )
 
 # Backup directory
@@ -37,8 +41,8 @@ clean_file() {
 
         # Replace hardcoded credentials with environment variables
         sed -i.tmp \
-            -e 's/***REMOVED***/${DB_PASSWORD}/g' \
-            -e 's/pgm-bp1srt41c0ppoe1k[a-z0-9]*\.pg\.rds\.aliyuncs\.com/${DB_HOST}/g' \
+            -e 's#postgresql://[^:@/]\+:[^@/]\+@[^/]\+/#postgresql://${DB_USER}:${DB_PASSWORD}@${DB_HOST}/#g' \
+            -e 's/[A-Za-z0-9.-]*\.pg\.rds\.aliyuncs\.com/${DB_HOST}/g' \
             -e 's/live_user/${DB_USER}/g' \
             -e "s/PGPASSWORD='[^']*'/PGPASSWORD=\${DB_PASSWORD}/g" \
             -e 's/password: "[^"]*"/password: "${DB_PASSWORD}"/g' \

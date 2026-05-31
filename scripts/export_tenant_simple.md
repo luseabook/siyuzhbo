@@ -6,10 +6,10 @@
 
 ```bash
 export PGPASSWORD='***REMOVED***'
-export DB_HOST='pgm-bp1srt41c0ppoe1k.pg.rds.aliyuncs.com'
+export DB_HOST='your-db-host'
 export DB_USER='live_user'
 export DB_NAME='live_commerce'
-export TENANT_ID='69947e17bf10cf53de12a6082a1fe610'
+export TENANT_ID='your_tenant_id'
 
 # 创建导出目录
 mkdir -p /tmp/tenant_export
@@ -70,8 +70,8 @@ cd /tmp
 tar -xzvf tenant_export.tar.gz
 cd tenant_export
 
-export PGPASSWORD='新数据库密码'
-export NEW_DB_HOST='新数据库地址'
+export PGPASSWORD='new-db-password'
+export NEW_DB_HOST='new-db-host'
 export DB_USER='live_user'
 export DB_NAME='live_commerce'
 
@@ -104,7 +104,7 @@ CREATE TABLE IF NOT EXISTS public.tenants (
 
 -- 插入租户记录
 INSERT INTO public.tenants (id, name, status, created_at)
-VALUES ('69947e17bf10cf53de12a6082a1fe610', '商户名称', 'active', NOW());
+VALUES ('your_tenant_id', '商户名称', 'active', NOW());
 ```
 
 ---
@@ -118,17 +118,17 @@ psql -h $NEW_DB_HOST -U $DB_USER -d $DB_NAME -c \
 
 # 检查表数量
 psql -h $NEW_DB_HOST -U $DB_USER -d $DB_NAME -c \
-    "SELECT COUNT(*) as table_count FROM information_schema.tables WHERE table_schema = 'tenant_69947e17bf10cf53de12a6082a1fe610';"
+    "SELECT COUNT(*) as table_count FROM information_schema.tables WHERE table_schema = 'tenant_your_tenant_id';"
 
 # 检查关键表数据
 psql -h $NEW_DB_HOST -U $DB_USER -d $DB_NAME -c \
-    "SELECT COUNT(*) as members FROM tenant_69947e17bf10cf53de12a6082a1fe610.members;"
+    "SELECT COUNT(*) as members FROM tenant_your_tenant_id.members;"
 
 psql -h $NEW_DB_HOST -U $DB_USER -d $DB_NAME -c \
-    "SELECT COUNT(*) as products FROM tenant_69947e17bf10cf53de12a6082a1fe610.products;"
+    "SELECT COUNT(*) as products FROM tenant_your_tenant_id.products;"
 
 psql -h $NEW_DB_HOST -U $DB_USER -d $DB_NAME -c \
-    "SELECT COUNT(*) as orders FROM tenant_69947e17bf10cf53de12a6082a1fe610.orders;"
+    "SELECT COUNT(*) as orders FROM tenant_your_tenant_id.orders;"
 ```
 
 ---
@@ -141,11 +141,11 @@ psql -h $NEW_DB_HOST -U $DB_USER -d $DB_NAME -c \
 ### Q: 导入时报错 "schema already exists"
 先删除旧 schema：
 ```sql
-DROP SCHEMA IF EXISTS tenant_69947e17bf10cf53de12a6082a1fe610 CASCADE;
+DROP SCHEMA IF EXISTS tenant_your_tenant_id CASCADE;
 ```
 
 ### Q: 独立部署需要改租户ID吗？
 不需要！保持原来的 `tenant_id` 即可，只需要在新服务器的 `config.yaml` 中配置：
 ```yaml
-tenant_id: "69947e17bf10cf53de12a6082a1fe610"
+tenant_id: "your_tenant_id"
 ```

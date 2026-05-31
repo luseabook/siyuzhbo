@@ -1,6 +1,6 @@
 -- 添加邀请码和推广时间字段到 members 表
 -- 执行命令 (在宝塔终端运行):
--- PGPASSWORD='***REMOVED***' psql -h pgm-bp1srt41c0ppoe1k.pg.rds.aliyuncs.com -p 5432 -U live_user -d live_commerce -c "SET search_path TO tenant_69947e17bf10cf53de12a6082a1fe610; ALTER TABLE members ADD COLUMN IF NOT EXISTS invite_code VARCHAR(20); ALTER TABLE members ADD COLUMN IF NOT EXISTS spread_time TIMESTAMP; ALTER TABLE members ADD COLUMN IF NOT EXISTS promoter_time TIMESTAMP; ALTER TABLE members ADD COLUMN IF NOT EXISTS is_promoter INT DEFAULT 0; ALTER TABLE members ADD COLUMN IF NOT EXISTS agent_level VARCHAR(36); ALTER TABLE members ADD COLUMN IF NOT EXISTS brokerage_price DECIMAL(10,2) DEFAULT 0; CREATE UNIQUE INDEX IF NOT EXISTS idx_members_invite_code ON members(invite_code) WHERE invite_code IS NOT NULL;"
+-- PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p 5432 -U "${DB_USER:-live_user}" -d "${DB_NAME:-live_commerce}" -c "SET search_path TO tenant_${TENANT_ID}; ALTER TABLE members ADD COLUMN IF NOT EXISTS invite_code VARCHAR(20); ALTER TABLE members ADD COLUMN IF NOT EXISTS spread_time TIMESTAMP; ALTER TABLE members ADD COLUMN IF NOT EXISTS promoter_time TIMESTAMP; ALTER TABLE members ADD COLUMN IF NOT EXISTS is_promoter INT DEFAULT 0; ALTER TABLE members ADD COLUMN IF NOT EXISTS agent_level VARCHAR(36); ALTER TABLE members ADD COLUMN IF NOT EXISTS brokerage_price DECIMAL(10,2) DEFAULT 0; CREATE UNIQUE INDEX IF NOT EXISTS idx_members_invite_code ON members(invite_code) WHERE invite_code IS NOT NULL;"
 
 -- 或者分步执行:
 SET search_path TO tenant_69947e17bf10cf53de12a6082a1fe610;

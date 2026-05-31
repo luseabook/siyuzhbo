@@ -201,10 +201,15 @@ tail -n 200 /www/wwwlogs/tenant-backend.log | grep -i "UpdateWechatConfig\|Updat
 #!/bin/bash
 # 手动启用所有支付配置
 
-export PGPASSWORD='***REMOVED***'
+export DB_HOST="your-db-host"
+export DB_USER="live_user"
+export DB_NAME="live_commerce"
+export DB_PASSWORD="***REMOVED***"
+export TENANT_ID="your_tenant_id"
+export PGPASSWORD="$DB_PASSWORD"
 
-psql -h pgm-bp1srt41c0ppoe1kqo.pg.rds.aliyuncs.com -U live_user -d live_commerce << 'EOF'
-SET search_path TO tenant_4a77e4f78bac30fe161dcb2d50936567;
+psql -h "$DB_HOST" -U "$DB_USER" -d "$DB_NAME" << EOF
+SET search_path TO tenant_${TENANT_ID};
 
 -- 启用所有微信商户
 UPDATE wechat_merchant_accounts 

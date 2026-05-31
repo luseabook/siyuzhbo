@@ -9,13 +9,13 @@ CREATE SCHEMA tenant_template;
 
 -- 步骤 2: 从测试租户复制表结构（不含数据）
 -- 使用 pg_dump 命令导出：
--- pg_dump "postgresql://live_user:***REMOVED***@pgm-bp1srt41c0ppoe1kqo.pg.rds.aliyuncs.com:5432/live_commerce" \
+-- pg_dump "postgresql://${DB_USER}:${DB_PASSWORD}@${DB_HOST}:5432/${DB_NAME}" \
 --   --schema=tenant_69947e17bf10cf53de12a6082a1fe610 \
 --   --schema-only \
 --   -f tenant_schema.sql
 
 -- 步骤 3: 导出基础配置数据（排除用户/订单相关）
--- pg_dump "postgresql://live_user:***REMOVED***@pgm-bp1srt41c0ppoe1kqo.pg.rds.aliyuncs.com:5432/live_commerce" \
+-- pg_dump "postgresql://${DB_USER}:${DB_PASSWORD}@${DB_HOST}:5432/${DB_NAME}" \
 --   --schema=tenant_69947e17bf10cf53de12a6082a1fe610 \
 --   --data-only \
 --   --table=tenant_69947e17bf10cf53de12a6082a1fe610.categories \

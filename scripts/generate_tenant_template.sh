@@ -5,11 +5,11 @@
 # 排除用户数据和订单数据
 # ============================================
 
-DB_HOST="pgm-bp1srt41c0ppoe1kqo.pg.rds.aliyuncs.com"
-DB_PORT="5432"
-DB_USER="live_user"
-DB_NAME="live_commerce"
-SOURCE_SCHEMA="tenant_69947e17bf10cf53de12a6082a1fe610"
+DB_HOST="${DB_HOST:?DB_HOST is required}"
+DB_PORT="${DB_PORT:-5432}"
+DB_USER="${DB_USER:-live_user}"
+DB_NAME="${DB_NAME:-live_commerce}"
+SOURCE_SCHEMA="${SOURCE_SCHEMA:?SOURCE_SCHEMA is required}"
 OUTPUT_FILE="tenant_template.sql"
 
 echo "正在从 $SOURCE_SCHEMA 导出模板..."

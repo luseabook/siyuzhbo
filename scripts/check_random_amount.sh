@@ -3,11 +3,12 @@
 
 set -e
 
-DB_HOST="pgm-bp1srt41c0ppoe1kqo.pg.rds.aliyuncs.com"
-DB_USER="live_user"
-DB_NAME="live_commerce"
-DB_PASSWORD="***REMOVED***"
-TENANT_SCHEMA="tenant_4a77e4f78bac30fe161dcb2d50936567"
+DB_HOST="${DB_HOST:?DB_HOST is required}"
+DB_USER="${DB_USER:-live_user}"
+DB_NAME="${DB_NAME:-live_commerce}"
+DB_PASSWORD="${DB_PASSWORD:?DB_PASSWORD is required}"
+TENANT_ID="${TENANT_ID:?TENANT_ID is required}"
+TENANT_SCHEMA="tenant_${TENANT_ID}"
 
 echo "=== 随机金额配置检查 ==="
 echo ""

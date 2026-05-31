@@ -38,7 +38,7 @@ grep -i "huifu\|汇付" /www/wwwlogs/tenant-backend.log | tail -n 50
 
 ```bash
 # 连接数据库
-psql -h pgm-bp1srt41c0ppoe1kqo.pg.rds.aliyuncs.com -U live_user -d live_commerce
+psql -h "$DB_HOST" -U "${DB_USER:-live_user}" -d "${DB_NAME:-live_commerce}"
 
 # 执行检查脚本（将 tenant_xxx 替换为实际租户schema）
 \i scripts/check_payment_config.sql

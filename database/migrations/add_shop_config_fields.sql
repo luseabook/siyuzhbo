@@ -1,5 +1,5 @@
 -- 添加 shop_configs 表缺失的字段
--- 执行方式: psql -h pgm-bp1srt41c0ppoe1kqo.pg.rds.aliyuncs.com -U live_user -d live_commerce -f add_shop_config_fields.sql
+-- 执行方式: psql -h "$DB_HOST" -U "${DB_USER:-live_user}" -d "${DB_NAME:-live_commerce}" -f add_shop_config_fields.sql
 
 -- 添加客服配置字段
 ALTER TABLE tenant_69947e17bf10cf53de12a6082a1fe610.shop_configs 
