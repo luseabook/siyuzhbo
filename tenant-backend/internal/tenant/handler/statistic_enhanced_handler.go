@@ -51,25 +51,16 @@ func (h *StatisticHandler) GetProductTrendData(c echo.Context) error {
 	})
 }
 
-
 // GetProductRankingList returns product ranking list
 // GET /api/v1/operator/statistic/product/ranking
 func (h *StatisticHandler) GetProductRankingList(c echo.Context) error {
 	tenantSchema := middleware.GetSchema(c)
 	data := c.QueryParam("data")
-	sort := c.QueryParam("sort")
+	sort := normalizeProductRankSort(c.QueryParam("sort"))
 	limit, _ := strconv.Atoi(c.QueryParam("limit"))
-	
+
 	// Parse cate_id
-	var cateID []int
-	cateIDStr := c.QueryParam("cate_id")
-	if cateIDStr != "" {
-		for _, id := range strings.Split(cateIDStr, ",") {
-			if i, err := strconv.Atoi(id); err == nil {
-				cateID = append(cateID, i)
-			}
-		}
-	}
+	cateID := parseProductCateIDs(c.QueryParam("cate_id"))
 
 	ranking, err := h.service.GetProductRankingList(c.Request().Context(), tenantSchema, data, sort, cateID, limit)
 	if err != nil {
@@ -93,16 +84,120 @@ func (h *StatisticHandler) GetProductRankingList(c echo.Context) error {
 // GetProductExport exports product statistics
 // GET /api/v1/operator/statistic/product/export
 func (h *StatisticHandler) GetProductExport(c echo.Context) error {
-	// TODO: Implement export functionality
+	tenantSchema := middleware.GetSchema(c)
+	data := c.QueryParam("data")
+	sort := normalizeProductRankSort(c.QueryParam("sort"))
+	limit, _ := strconv.Atoi(c.QueryParam("limit"))
+	if limit <= 0 {
+		limit = 10000
+	}
+	cateID := parseProductCateIDs(c.QueryParam("cate_id"))
+
+	ranking, err := h.service.GetProductRankingList(c.Request().Context(), tenantSchema, data, sort, cateID, limit)
+	if err != nil {
+		return c.JSON(http.StatusInternalServerError, map[string]interface{}{
+			"code":    1,
+			"message": "failed to export product stats: " + err.Error(),
+		})
+	}
+	if ranking == nil {
+		ranking = []service.ProductRankItemEnhanced{}
+	}
+
 	return c.JSON(http.StatusOK, map[string]interface{}{
 		"code": 0,
-		"data": map[string]interface{}{
-			"filename": "product_stats.xlsx",
-			"filekey":  []string{},
-			"header":   []string{},
-			"export":   []interface{}{},
-		},
+		"data": buildProductExport(ranking),
 	})
+}
+
+type productExportData struct {
+	Filename string                   `json:"filename"`
+	FileKey  []string                 `json:"filekey"`
+	Header   []string                 `json:"header"`
+	Export   []map[string]interface{} `json:"export"`
+}
+
+func buildProductExport(rows []service.ProductRankItemEnhanced) productExportData {
+	data := productExportData{
+		Filename: "product_stats.csv",
+		FileKey: []string{
+			"product_id",
+			"store_name",
+			"visit",
+			"user",
+			"cart",
+			"orders",
+			"pay",
+			"price",
+			"profit",
+			"collect",
+			"changes",
+		},
+		Header: []string{
+			"商品ID",
+			"商品名称",
+			"浏览量",
+			"访客数",
+			"加购件数",
+			"下单件数",
+			"支付件数",
+			"支付金额",
+			"毛利率",
+			"收藏数",
+			"访客-支付转化率",
+		},
+		Export: []map[string]interface{}{},
+	}
+
+	for _, item := range rows {
+		data.Export = append(data.Export, map[string]interface{}{
+			"product_id": item.ProductID,
+			"store_name": item.StoreName,
+			"visit":      item.Visit,
+			"user":       item.User,
+			"cart":       item.Cart,
+			"orders":     item.Orders,
+			"pay":        item.Pay,
+			"price":      item.Price,
+			"profit":     item.Profit,
+			"collect":    item.Collect,
+			"changes":    item.Changes,
+		})
+	}
+
+	return data
+}
+
+func parseProductCateIDs(cateIDStr string) []int {
+	if cateIDStr == "" {
+		return nil
+	}
+
+	var cateID []int
+	for _, id := range strings.Split(cateIDStr, ",") {
+		if i, err := strconv.Atoi(id); err == nil {
+			cateID = append(cateID, i)
+		}
+	}
+	return cateID
+}
+
+func normalizeProductRankSort(sort string) string {
+	allowedSorts := map[string]string{
+		"visit":   "visit",
+		"user":    "user_count",
+		"cart":    "cart",
+		"orders":  "orders",
+		"pay":     "pay",
+		"price":   "price",
+		"profit":  "profit",
+		"collect": "collect",
+		"changes": "changes",
+	}
+	if field, ok := allowedSorts[sort]; ok {
+		return field
+	}
+	return "pay"
 }
 
 // GetTradeTopData returns trade top data (today's overview)
@@ -143,7 +238,6 @@ func (h *StatisticHandler) GetTradeBottomData(c echo.Context) error {
 		"data": result,
 	})
 }
-
 
 // GetOrderBasicStats returns order basic statistics
 // GET /api/v1/operator/statistic/order/basic

@@ -169,9 +169,23 @@ func (h *CouponHandler) Distribute(c echo.Context) error {
 
 // GetRecords returns coupon receive/use records
 func (h *CouponHandler) GetRecords(c echo.Context) error {
-	// TODO: Implement coupon records
+	tenantID := c.Get("tenant_id").(string)
+	id := c.Param("id")
+	page := 1
+	pageSize := 20
+	if v, err := strconv.Atoi(c.QueryParam("page")); err == nil && v > 0 {
+		page = v
+	}
+	if v, err := strconv.Atoi(c.QueryParam("page_size")); err == nil && v > 0 {
+		pageSize = v
+	}
+
+	records, total, err := h.service.GetRecords(c.Request().Context(), tenantID, id, page, pageSize)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+	}
 	return c.JSON(http.StatusOK, map[string]interface{}{
-		"list":  []interface{}{},
-		"total": 0,
+		"list":  records,
+		"total": total,
 	})
 }

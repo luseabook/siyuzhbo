@@ -344,14 +344,18 @@ export async function getProductRankingList(params: {
  * GET /api/v1/operator/statistic/product/export
  * @param data - 时间范围
  */
-export async function exportProductStats(data: string): Promise<{
+export async function exportProductStats(data: string, params: {
+  sort?: string
+  cate_id?: number[]
+  limit?: number
+} = {}): Promise<{
   filename: string
   filekey: string[]
   header: string[]
-  export: any[]
+  export: Record<string, unknown>[]
 }> {
   const res = await request.get(`${BASE_PATH}/product/export`, {
-    params: { data }
+    params: { data, ...params }
   })
   return (res as any).data ?? res
 }

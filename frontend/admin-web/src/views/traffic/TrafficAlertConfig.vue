@@ -324,8 +324,8 @@ async function loadAlertRules() {
     alertRules.value = res.data || []
   } catch (error) {
     console.error('Failed to load alert rules:', error)
-    // Use mock data for demo
-    alertRules.value = getMockAlertRules()
+    alertRules.value = []
+    ElMessage.error('告警规则加载失败')
   } finally {
     loading.value = false
   }
@@ -522,53 +522,6 @@ function getChannelPlaceholder(type: string): string {
     dingtalk: '请输入钉钉机器人 Webhook'
   }
   return placeholders[type] || '请输入'
-}
-
-// Mock data for demo
-function getMockAlertRules(): TrafficAlertRule[] {
-  return [
-    {
-      id: 1,
-      name: '日流量超限告警',
-      rule_type: 'threshold',
-      threshold_bytes: gbToBytes(100),
-      time_window_minutes: 60,
-      alert_level: 'warning',
-      notify_channels: [
-        { type: 'email', target: 'admin@example.com', enabled: true },
-        { type: 'dingtalk', target: 'https://oapi.dingtalk.com/robot/send?access_token=xxx', enabled: true }
-      ],
-      is_enabled: true,
-      created_at: '2026-01-01T00:00:00Z',
-      updated_at: '2026-01-01T00:00:00Z'
-    },
-    {
-      id: 2,
-      name: '流量突增告警',
-      rule_type: 'rate_change',
-      threshold_percentage: 200,
-      time_window_minutes: 5,
-      alert_level: 'critical',
-      notify_channels: [
-        { type: 'sms', target: '13800138000', enabled: true }
-      ],
-      is_enabled: true,
-      created_at: '2026-01-02T00:00:00Z',
-      updated_at: '2026-01-02T00:00:00Z'
-    },
-    {
-      id: 3,
-      name: '月度流量预警',
-      rule_type: 'threshold',
-      threshold_bytes: gbToBytes(500),
-      time_window_minutes: 60,
-      alert_level: 'info',
-      notify_channels: [],
-      is_enabled: false,
-      created_at: '2026-01-03T00:00:00Z',
-      updated_at: '2026-01-03T00:00:00Z'
-    }
-  ]
 }
 
 // Initialize

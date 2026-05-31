@@ -204,6 +204,7 @@ import { ElMessage } from 'element-plus'
 import { User, UserFilled, Promotion, Share, Download } from '@element-plus/icons-vue'
 import * as echarts from 'echarts'
 import { getUserStatistics, type DailyStatistic } from '@/api/statistic'
+import { exportRowsToCsv } from '@/utils/csvExport'
 
 // Extended daily statistic with cumulative and active
 interface ExtendedDailyStatistic extends DailyStatistic {
@@ -531,7 +532,33 @@ const getGrowthText = (row: ExtendedDailyStatistic, index: number): string => {
  * Handle export
  */
 const handleExport = () => {
-  ElMessage.success('导出功能开发中')
+  if (trendData.value.length === 0) {
+    ElMessage.warning('暂无可导出数据')
+    return
+  }
+
+  const rows = trendData.value.map((row, index) => ({
+    date: row.date,
+    new_users: row.value,
+    cumulative_users: row.cumulative || 0,
+    active_users: row.active || 0,
+    active_rate: row.cumulative ? `${(((row.active || 0) / row.cumulative) * 100).toFixed(1)}%` : '0.0%',
+    growth: getGrowthText(row, index)
+  }))
+
+  exportRowsToCsv(
+    `user_statistics_${dateRange.value}.csv`,
+    [
+      { header: '日期', key: 'date' },
+      { header: '新增用户', key: 'new_users' },
+      { header: '累计用户', key: 'cumulative_users' },
+      { header: '活跃用户', key: 'active_users' },
+      { header: '活跃率', key: 'active_rate' },
+      { header: '环比增长', key: 'growth' }
+    ],
+    rows
+  )
+  ElMessage.success('导出成功')
 }
 
 /**

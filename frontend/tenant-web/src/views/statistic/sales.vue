@@ -213,6 +213,7 @@ import {
   type ProductRanking,
   type DailyStatistic
 } from '@/api/statistic'
+import { exportRowsToCsv } from '@/utils/csvExport'
 
 
 // Date range selection
@@ -486,7 +487,31 @@ const getGrowthText = (row: DailyStatistic, index: number): string => {
  * Handle export
  */
 const handleExport = () => {
-  ElMessage.success('导出功能开发中')
+  if (trendData.value.length === 0) {
+    ElMessage.warning('暂无可导出数据')
+    return
+  }
+
+  const rows = trendData.value.map((row, index) => ({
+    date: row.date,
+    sales: Number(row.value || 0).toFixed(2),
+    orders: row.count,
+    avg_order_amount: row.count > 0 ? (Number(row.value || 0) / row.count).toFixed(2) : '0.00',
+    growth: getGrowthText(row, index)
+  }))
+
+  exportRowsToCsv(
+    `sales_statistics_${dateRange.value}.csv`,
+    [
+      { header: '日期', key: 'date' },
+      { header: '销售额', key: 'sales' },
+      { header: '订单数', key: 'orders' },
+      { header: '客单价', key: 'avg_order_amount' },
+      { header: '环比', key: 'growth' }
+    ],
+    rows
+  )
+  ElMessage.success('导出成功')
 }
 
 /**

@@ -243,41 +243,11 @@ const loadCoupons = async (isRefresh = false) => {
     }
   } catch (e) {
     console.error('Failed to load coupons:', e)
-    // Use mock data for development
-    if (currentTab.value === 'unused') {
-      couponList.value = [
-        {
-          id: '1',
-          coupon_id: 'c1',
-          coupon_name: '新人专享券',
-          coupon_type: 'full_reduce',
-          type_name: '满减券',
-          coupon_value: 10,
-          min_price: 100,
-          use_start_time: '2024-01-01',
-          use_end_time: '2024-12-31',
-          status: 'unused',
-          status_name: '未使用',
-          received_at: '2024-01-01'
-        },
-        {
-          id: '2',
-          coupon_id: 'c2',
-          coupon_name: '满减优惠券',
-          coupon_type: 'full_reduce',
-          type_name: '满减券',
-          coupon_value: 20,
-          min_price: 200,
-          use_start_time: '2024-01-01',
-          use_end_time: '2024-12-31',
-          status: 'unused',
-          status_name: '未使用',
-          received_at: '2024-01-01'
-        }
-      ]
-    } else {
+    if (isRefresh) {
       couponList.value = []
+      total.value = 0
     }
+    uni.showToast({ title: '优惠券加载失败', icon: 'none' })
     hasMore.value = false
   }
 }

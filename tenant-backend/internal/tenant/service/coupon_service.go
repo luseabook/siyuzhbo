@@ -85,6 +85,25 @@ type CouponStatistics struct {
 	TotalValue    float64 `json:"total_value"`
 }
 
+// CouponRecord represents one user's receive/use record for an operator coupon.
+type CouponRecord struct {
+	ID           string          `json:"id"`
+	CouponID     string          `json:"coupon_id"`
+	CouponName   string          `json:"coupon_name"`
+	CouponType   CouponType      `json:"coupon_type"`
+	CouponValue  decimal.Decimal `json:"coupon_value"`
+	MinPrice     decimal.Decimal `json:"min_price"`
+	UserID       string          `json:"user_id"`
+	UserNickname string          `json:"user_nickname"`
+	UserPhone    string          `json:"user_phone"`
+	Status       string          `json:"status"`
+	StatusName   string          `json:"status_name"`
+	OrderID      string          `json:"order_id"`
+	OrderNo      string          `json:"order_no"`
+	ReceivedAt   time.Time       `json:"received_at"`
+	UsedAt       *time.Time      `json:"used_at"`
+}
+
 // CreateCouponRequest represents request to create a coupon
 type CreateCouponRequest struct {
 	Name         string            `json:"name"`
@@ -166,6 +185,18 @@ func (s *CouponService) getStatusName(status CouponStatus) string {
 	}
 }
 
+func (s *CouponService) getUserCouponStatusName(status string) string {
+	switch status {
+	case "unused":
+		return "未使用"
+	case "used":
+		return "已使用"
+	case "expired":
+		return "已过期"
+	default:
+		return status
+	}
+}
 
 // List returns coupons with filtering and pagination
 func (s *CouponService) List(ctx context.Context, tenantID string, filter *CouponFilter) ([]*CouponDetail, int64, *CouponStatistics, error) {
@@ -436,4 +467,87 @@ func (s *CouponService) DistributeCoupons(ctx context.Context, tenantID, couponI
 	}
 
 	return successCount, failedCount, failedUsers, nil
+}
+
+// GetRecords returns receive/use records for a coupon.
+func (s *CouponService) GetRecords(ctx context.Context, tenantID, couponID string, page, pageSize int) ([]*CouponRecord, int64, error) {
+	schema := database.GetSchemaName(tenantID)
+	if page < 1 {
+		page = 1
+	}
+	if pageSize < 1 {
+		pageSize = 20
+	}
+	offset := (page - 1) * pageSize
+
+	countQuery := fmt.Sprintf(`
+		SELECT COUNT(*)
+		FROM %s.user_coupons uc
+		WHERE uc.coupon_id = $1
+	`, schema)
+	var total int64
+	if err := s.db.Pool().QueryRow(ctx, countQuery, couponID).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+
+	query := fmt.Sprintf(`
+		SELECT
+			uc.id,
+			uc.coupon_id,
+			c.name,
+			c.type,
+			c.value,
+			COALESCE(c.min_price, c.min_amount, 0),
+			uc.user_id,
+			COALESCE(m.nickname, ''),
+			COALESCE(m.phone, ''),
+			uc.status,
+			COALESCE(uc.used_order_id, uc.order_id, ''),
+			COALESCE(o.order_no, ''),
+			uc.created_at,
+			uc.used_at
+		FROM %s.user_coupons uc
+		JOIN %s.coupons c ON uc.coupon_id = c.id
+		LEFT JOIN %s.members m ON uc.user_id = m.id
+		LEFT JOIN %s.orders o ON COALESCE(uc.used_order_id, uc.order_id) = o.id
+		WHERE uc.coupon_id = $1
+		ORDER BY uc.created_at DESC
+		LIMIT $2 OFFSET $3
+	`, schema, schema, schema, schema)
+
+	rows, err := s.db.Pool().Query(ctx, query, couponID, pageSize, offset)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+
+	records := make([]*CouponRecord, 0)
+	for rows.Next() {
+		var record CouponRecord
+		if err := rows.Scan(
+			&record.ID,
+			&record.CouponID,
+			&record.CouponName,
+			&record.CouponType,
+			&record.CouponValue,
+			&record.MinPrice,
+			&record.UserID,
+			&record.UserNickname,
+			&record.UserPhone,
+			&record.Status,
+			&record.OrderID,
+			&record.OrderNo,
+			&record.ReceivedAt,
+			&record.UsedAt,
+		); err != nil {
+			return nil, 0, err
+		}
+		record.StatusName = s.getUserCouponStatusName(record.Status)
+		records = append(records, &record)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+
+	return records, total, nil
 }

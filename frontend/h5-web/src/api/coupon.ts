@@ -73,6 +73,71 @@ export interface UserCouponListResponse {
   total: number
 }
 
+interface PageParams {
+  page?: number
+  page_size?: number
+}
+
+interface BackendUserCoupon {
+  id: string
+  user_id?: string
+  coupon_id: string
+  status: UserCouponStatus
+  used_at?: string
+  used_order_id?: string
+  created_at?: string
+  name?: string
+  coupon_name?: string
+  type?: string
+  coupon_type?: string
+  amount?: number | string
+  value?: number | string
+  coupon_value?: number | string
+  minAmount?: number | string
+  min_amount?: number | string
+  min_price?: number | string
+  startTime?: string
+  start_time?: string
+  use_start_time?: string
+  endTime?: string
+  end_time?: string
+  use_end_time?: string
+}
+
+interface BackendCenterCoupon {
+  id: string
+  name: string
+  type?: string
+  amount?: number | string
+  value?: number | string
+  minAmount?: number | string
+  min_amount?: number | string
+  min_price?: number | string
+  startTime?: string
+  start_time?: string
+  use_start_time?: string
+  endTime?: string
+  end_time?: string
+  use_end_time?: string
+  totalCount?: number
+  total_count?: number
+  total?: number
+  usedCount?: number
+  used_count?: number
+  receive_count?: number
+  remain?: number
+  perLimit?: number
+  per_limit?: number
+  scope?: CouponScope
+  description?: string
+  received?: boolean
+}
+
+interface BackendListResponse<T> {
+  list?: T[]
+  total?: number
+}
+
 // Helper functions
 export function getCouponTypeLabel(type: CouponType): string {
   const labels: Record<CouponType, string> = {
@@ -99,6 +164,107 @@ export function getUserCouponStatusLabel(status: UserCouponStatus): string {
     expired: '已过期'
   }
   return labels[status] || status
+}
+
+function normalizePageParams(params?: PageParams) {
+  if (!params) return undefined
+  return {
+    ...(params.page ? { page: params.page } : {}),
+    ...(params.page_size ? { pageSize: params.page_size } : {})
+  }
+}
+
+function toNumber(value: number | string | undefined): number {
+  if (value === undefined || value === null || value === '') return 0
+  const parsed = typeof value === 'number' ? value : Number.parseFloat(value)
+  return Number.isFinite(parsed) ? parsed : 0
+}
+
+function normalizeCouponType(type?: string): CouponType {
+  switch (type) {
+    case 'discount':
+    case 'percent':
+      return 'discount'
+    case 'product':
+      return 'product'
+    default:
+      return 'full_reduce'
+  }
+}
+
+function normalizeTime(...values: Array<string | undefined>): string {
+  return values.find(Boolean) || ''
+}
+
+function normalizeUserCoupon(raw: BackendUserCoupon): UserCoupon {
+  const couponType = normalizeCouponType(raw.coupon_type || raw.type)
+  return {
+    id: raw.id,
+    coupon_id: raw.coupon_id,
+    coupon_name: raw.coupon_name || raw.name || '',
+    coupon_type: couponType,
+    type_name: getCouponTypeLabel(couponType),
+    coupon_value: toNumber(raw.coupon_value ?? raw.value ?? raw.amount),
+    min_price: toNumber(raw.min_price ?? raw.minAmount ?? raw.min_amount),
+    use_start_time: normalizeTime(raw.use_start_time, raw.startTime, raw.start_time),
+    use_end_time: normalizeTime(raw.use_end_time, raw.endTime, raw.end_time),
+    status: raw.status,
+    status_name: getUserCouponStatusLabel(raw.status),
+    order_id: raw.used_order_id,
+    used_at: raw.used_at,
+    received_at: raw.created_at || ''
+  }
+}
+
+function normalizeCenterCoupon(raw: BackendCenterCoupon): AvailableCoupon {
+  const couponType = normalizeCouponType(raw.type)
+  const total = raw.total ?? raw.totalCount ?? raw.total_count ?? 0
+  const used = raw.receive_count ?? raw.usedCount ?? raw.used_count ?? 0
+  return {
+    id: raw.id,
+    name: raw.name,
+    type: couponType,
+    type_name: getCouponTypeLabel(couponType),
+    value: toNumber(raw.value ?? raw.amount),
+    min_price: toNumber(raw.min_price ?? raw.minAmount ?? raw.min_amount),
+    use_start_time: normalizeTime(raw.use_start_time, raw.startTime, raw.start_time),
+    use_end_time: normalizeTime(raw.use_end_time, raw.endTime, raw.end_time),
+    total,
+    remain: raw.remain ?? (total > 0 ? Math.max(total - used, 0) : 0),
+    per_limit: raw.perLimit ?? raw.per_limit ?? 1,
+    scope: raw.scope || 'all',
+    scope_name: '全场通用',
+    description: raw.description || '',
+    received: !!raw.received
+  }
+}
+
+function normalizeOrderCoupon(raw: BackendUserCoupon): OrderCoupon {
+  const couponType = normalizeCouponType(raw.coupon_type || raw.type)
+  const value = toNumber(raw.coupon_value ?? raw.value ?? raw.amount)
+  return {
+    id: raw.id,
+    coupon_id: raw.coupon_id,
+    name: raw.coupon_name || raw.name || '',
+    type: couponType,
+    value,
+    min_price: toNumber(raw.min_price ?? raw.minAmount ?? raw.min_amount),
+    use_start_time: normalizeTime(raw.use_start_time, raw.startTime, raw.start_time),
+    use_end_time: normalizeTime(raw.use_end_time, raw.endTime, raw.end_time),
+    available: true,
+    discount_amount: value
+  }
+}
+
+function normalizeListResponse<TInput, TOutput>(
+  response: BackendListResponse<TInput> | TInput[],
+  mapper: (item: TInput) => TOutput
+): { list: TOutput[]; total: number } {
+  const list = Array.isArray(response) ? response : response?.list || []
+  return {
+    list: list.map(mapper),
+    total: Array.isArray(response) ? list.length : response?.total || list.length
+  }
 }
 
 // Format coupon value display
@@ -141,26 +307,32 @@ export function isExpiringSoon(endTime: string): boolean {
 
 /**
  * Get available coupons for claiming (领券中心)
- * GET /api/v1/user/coupons/available
+ * GET /api/v1/user/coupons/center
  */
-export function getAvailableCoupons(params?: { page?: number; page_size?: number }): Promise<CouponListResponse> {
-  return get('/coupons/available', params)
+export async function getAvailableCoupons(params?: PageParams): Promise<CouponListResponse> {
+  const res = await get<BackendListResponse<BackendCenterCoupon>>('/coupons/center', normalizePageParams(params))
+  return normalizeListResponse(res, normalizeCenterCoupon)
 }
 
 /**
  * Claim a coupon
- * POST /api/v1/user/coupons/{id}/claim
+ * POST /api/v1/user/coupons/{id}/receive
  */
-export function claimCoupon(couponId: string): Promise<UserCoupon> {
-  return post(`/coupons/${couponId}/claim`)
+export async function claimCoupon(couponId: string): Promise<UserCoupon> {
+  const res = await post<BackendUserCoupon>(`/coupons/${couponId}/receive`)
+  return normalizeUserCoupon(res)
 }
 
 /**
  * Get user's coupons (我的优惠券)
  * GET /api/v1/user/coupons
  */
-export function getMyCoupons(params?: { status?: UserCouponStatus; page?: number; page_size?: number }): Promise<UserCouponListResponse> {
-  return get('/coupons', params)
+export async function getMyCoupons(params?: { status?: UserCouponStatus } & PageParams): Promise<UserCouponListResponse> {
+  const res = await get<BackendListResponse<BackendUserCoupon>>('/coupons', {
+    ...(params?.status ? { status: params.status } : {}),
+    ...normalizePageParams(params)
+  })
+  return normalizeListResponse(res, normalizeUserCoupon)
 }
 
 /**
@@ -170,16 +342,18 @@ export const getCouponList = getMyCoupons
 
 /**
  * Get available coupons for order
- * GET /api/v1/user/coupons/for-order
+ * GET /api/v1/user/coupons/available
  */
-export function getCouponsForOrder(orderAmount: number): Promise<OrderCoupon[]> {
-  return get('/coupons/for-order', { order_amount: orderAmount })
+export async function getCouponsForOrder(orderAmount: number): Promise<OrderCoupon[]> {
+  const res = await get<BackendUserCoupon[]>('/coupons/available', { amount: orderAmount })
+  return (res || []).map(normalizeOrderCoupon)
 }
 
 /**
  * Get user coupon by ID
  * GET /api/v1/user/coupons/{id}
  */
-export function getUserCouponById(id: string): Promise<UserCoupon> {
-  return get(`/coupons/${id}`)
+export async function getUserCouponById(id: string): Promise<UserCoupon> {
+  const res = await get<BackendUserCoupon>(`/coupons/${id}`)
+  return normalizeUserCoupon(res)
 }

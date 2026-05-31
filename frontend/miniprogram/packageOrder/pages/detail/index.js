@@ -1,5 +1,6 @@
 // packageOrder/pages/detail/index.js - 订单详情页面
 const orderService = require('../../../services/order')
+const uploadService = require('../../../services/upload')
 const { ORDER_STATUS, ORDER_STATUS_TEXT } = require('../../../config/constants')
 
 Page({
@@ -472,6 +473,13 @@ Page({
     this.setData({ 'reviewData.images': images })
   },
 
+  async uploadReviewImages(images) {
+    if (!images || images.length === 0) {
+      return []
+    }
+    return uploadService.uploadImages(images, 'review')
+  },
+
   // 提交评价
   async submitReview() {
     const { orderId, currentReviewItem, reviewData, operating } = this.data
@@ -486,8 +494,7 @@ Page({
     this.setData({ operating: true })
 
     try {
-      // TODO: 上传图片到OSS
-      // const uploadedImages = await this.uploadImages(reviewData.images)
+      const uploadedImages = await this.uploadReviewImages(reviewData.images)
 
       await orderService.submitReview({
         order_id: orderId,
@@ -495,7 +502,7 @@ Page({
         product_id: currentReviewItem.product_id,
         rating: reviewData.rating,
         content: reviewData.content,
-        images: reviewData.images, // 实际应该是上传后的URL
+        images: uploadedImages,
         anonymous: reviewData.anonymous
       })
 

@@ -193,7 +193,7 @@ const loadingRanking = ref(false)
 const syncing = ref(false)
 
 // Dashboard data
-const dashboard = ref<TrafficDashboard>({
+const emptyDashboard: TrafficDashboard = {
   today_push_traffic: 0,
   today_play_traffic: 0,
   today_total_traffic: 0,
@@ -201,7 +201,9 @@ const dashboard = ref<TrafficDashboard>({
   yesterday_total: 0,
   day_over_day_change: 0,
   month_over_month_change: 0
-})
+}
+
+const dashboard = ref<TrafficDashboard>({ ...emptyDashboard })
 
 // Trend data
 const trendGranularity = ref<'hour' | 'day' | 'week' | 'month'>('day')
@@ -238,8 +240,8 @@ async function loadDashboardData() {
     dashboard.value = await trafficStatsApi.getDashboard()
   } catch (error) {
     console.error('Failed to load dashboard:', error)
-    // Use mock data for demo
-    dashboard.value = getMockDashboard()
+    dashboard.value = { ...emptyDashboard }
+    ElMessage.error('流量概览加载失败')
   } finally {
     loadingDashboard.value = false
   }
@@ -260,8 +262,8 @@ async function loadTrendData() {
     renderTrendChart()
   } catch (error) {
     console.error('Failed to load trend:', error)
-    // Use mock data
-    trendData.value = getMockTrendData()
+    trendData.value = []
+    ElMessage.error('流量趋势加载失败')
     await nextTick()
     renderTrendChart()
   } finally {
@@ -279,8 +281,8 @@ async function loadDistributionData() {
     renderDistributionChart()
   } catch (error) {
     console.error('Failed to load distribution:', error)
-    // Use mock data
-    distributionData.value = getMockDistributionData()
+    distributionData.value = []
+    ElMessage.error('流量分布加载失败')
     await nextTick()
     renderDistributionChart()
   } finally {
@@ -296,8 +298,8 @@ async function loadTenantRanking() {
     tenantRanking.value = res.data || []
   } catch (error) {
     console.error('Failed to load ranking:', error)
-    // Use mock data
-    tenantRanking.value = getMockRankingData()
+    tenantRanking.value = []
+    ElMessage.error('租户流量排行加载失败')
   } finally {
     loadingRanking.value = false
   }
@@ -502,74 +504,6 @@ function goToTenants() {
 
 function goToTenantDetail(tenantId: string) {
   router.push(`/tenant/${tenantId}`)
-}
-
-// Mock data generators
-function getMockDashboard(): TrafficDashboard {
-  return {
-    today_push_traffic: 1024 * 1024 * 1024 * 2.5,
-    today_play_traffic: 1024 * 1024 * 1024 * 15.8,
-    today_total_traffic: 1024 * 1024 * 1024 * 18.3,
-    month_total_traffic: 1024 * 1024 * 1024 * 456.7,
-    yesterday_total: 1024 * 1024 * 1024 * 16.2,
-    day_over_day_change: 12.96,
-    month_over_month_change: -5.3
-  }
-}
-
-function getMockTrendData(): TrafficTrendPoint[] {
-  const data: TrafficTrendPoint[] = []
-  const days = trendGranularity.value === 'hour' ? 1 : 7
-  const points = trendGranularity.value === 'hour' ? 24 : days
-  
-  for (let i = points - 1; i >= 0; i--) {
-    const date = new Date()
-    if (trendGranularity.value === 'hour') {
-      date.setHours(date.getHours() - i)
-    } else {
-      date.setDate(date.getDate() - i)
-    }
-    
-    const pushTraffic = Math.floor(Math.random() * 1024 * 1024 * 1024 * 3)
-    const playTraffic = Math.floor(Math.random() * 1024 * 1024 * 1024 * 20)
-    
-    data.push({
-      time_stamp: date.toISOString(),
-      push_traffic_bytes: pushTraffic,
-      play_traffic_bytes: playTraffic,
-      total_traffic_bytes: pushTraffic + playTraffic
-    })
-  }
-  return data
-}
-
-function getMockDistributionData(): TrafficDistribution[] {
-  if (distributionType.value === 'region') {
-    return [
-      { name: 'CN', value: 1024 * 1024 * 1024 * 380, percentage: 83.2 },
-      { name: 'OverSeas', value: 1024 * 1024 * 1024 * 76.7, percentage: 16.8 }
-    ]
-  }
-  return [
-    { name: 'FLV', value: 1024 * 1024 * 1024 * 250, percentage: 54.7 },
-    { name: 'HLS', value: 1024 * 1024 * 1024 * 150, percentage: 32.8 },
-    { name: 'RTMP', value: 1024 * 1024 * 1024 * 56.7, percentage: 12.5 }
-  ]
-}
-
-function getMockRankingData(): TenantTrafficRank[] {
-  return [
-    { tenant_id: '1', tenant_name: '示例租户A', total_traffic_bytes: 1024 * 1024 * 1024 * 120, percentage: 26.3 },
-    { tenant_id: '2', tenant_name: '示例租户B', total_traffic_bytes: 1024 * 1024 * 1024 * 95, percentage: 20.8 },
-    { tenant_id: '3', tenant_name: '示例租户C', total_traffic_bytes: 1024 * 1024 * 1024 * 78, percentage: 17.1 },
-    { tenant_id: '4', tenant_name: '示例租户D', total_traffic_bytes: 1024 * 1024 * 1024 * 56, percentage: 12.3 },
-    { tenant_id: '5', tenant_name: '示例租户E', total_traffic_bytes: 1024 * 1024 * 1024 * 42, percentage: 9.2 },
-    { tenant_id: '6', tenant_name: '示例租户F', total_traffic_bytes: 1024 * 1024 * 1024 * 28, percentage: 6.1 },
-    { tenant_id: '7', tenant_name: '示例租户G', total_traffic_bytes: 1024 * 1024 * 1024 * 18, percentage: 3.9 },
-    { tenant_id: '8', tenant_name: '示例租户H', total_traffic_bytes: 1024 * 1024 * 1024 * 10, percentage: 2.2 },
-    { tenant_id: '9', tenant_name: '示例租户I', total_traffic_bytes: 1024 * 1024 * 1024 * 5, percentage: 1.1 },
-    { tenant_id: '10', tenant_name: '示例租户J', total_traffic_bytes: 1024 * 1024 * 1024 * 4.5, percentage: 1.0 }
-  ]
 }
 
 // Handle window resize

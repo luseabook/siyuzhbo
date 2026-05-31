@@ -313,13 +313,13 @@ async function loadOverview() {
     overview.value = res
   } catch (error: any) {
     console.error('Failed to load traffic overview:', error)
-    // Use mock data if API fails
     overview.value = {
-      total_traffic: 10000,
-      allocated_traffic: 5000,
-      unallocated_traffic: 5000,
-      used_traffic: 3000
+      total_traffic: 0,
+      allocated_traffic: 0,
+      unallocated_traffic: 0,
+      used_traffic: 0
     }
+    ElMessage.error('流量概览加载失败')
   } finally {
     loadingOverview.value = false
   }
@@ -337,13 +337,9 @@ async function loadPurchaseLogs() {
     purchasePagination.total = res.total || 0
   } catch (error: any) {
     console.error('Failed to load purchase logs:', error)
-    // Use mock data if API fails
-    purchaseLogs.value = [
-      { id: '1', amount: 1000, note: '初始采购', created_at: '2024-01-01T10:00:00Z' },
-      { id: '2', amount: 500, note: '追加采购', created_at: '2024-02-15T14:30:00Z' },
-      { id: '3', amount: 2000, note: '季度采购', created_at: '2024-03-20T09:00:00Z' }
-    ]
-    purchasePagination.total = 3
+    purchaseLogs.value = []
+    purchasePagination.total = 0
+    ElMessage.error('采购记录加载失败')
   } finally {
     loadingLogs.value = false
   }

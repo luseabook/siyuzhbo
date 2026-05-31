@@ -142,6 +142,7 @@ import {
   type ProductBasicStats,
   type ProductRankItem
 } from '@/api/statistic'
+import { buildCsv, downloadCsv } from '@/utils/csvExport'
 
 // 日期快捷选项
 const dateShortcuts = [
@@ -311,8 +312,23 @@ function onRankSearch() {
 // 导出
 async function onExport() {
   try {
-    await exportProductStats(dataTime.value)
-    // 处理导出逻辑
+    const res = await exportProductStats(dataTime.value, {
+      sort: rankForm.sort,
+      cate_id: rankForm.cate_id,
+      limit: 10000
+    })
+    const keys = res.filekey || []
+    const headers = res.header || []
+    if (keys.length === 0 || headers.length === 0) {
+      ElMessage.warning('暂无可导出数据')
+      return
+    }
+
+    const columns = keys.map((key, index) => ({
+      key,
+      header: headers[index] || key
+    }))
+    downloadCsv(res.filename || 'product_stats.csv', buildCsv(columns, res.export || []))
     ElMessage.success('导出成功')
   } catch {
     ElMessage.error('导出失败')
