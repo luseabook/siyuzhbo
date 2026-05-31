@@ -77,6 +77,8 @@ weipay/
 # Local tool / AI agent state (not for repo)
 .claude/
 .omc/
+.omx/
+.shared/
 .deploy-artifacts/
 .deploy-build/
 .artifacts/
