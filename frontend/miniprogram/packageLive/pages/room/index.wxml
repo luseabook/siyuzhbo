@@ -248,21 +248,36 @@
     <!-- 底部操作栏：输入框 + 快捷表情 + 购物袋 + 点赞 -->
     <view class="v-bottom-bar">
       <view class="v-input-box">
-        <input 
-          class="v-direct-input" 
-          placeholder="{{isMuted ? '您已被禁言' : '说点什么...'}}" 
+        <!-- 无 value 绑定，发送后通过 inputResetToggle 重建，避免全屏原生播放器上方每字重排 -->
+        <input
+          wx:if="{{!inputResetToggle}}"
+          class="v-direct-input"
+          data-input-mode="vertical"
+          placeholder="{{isMuted ? '您已被禁言' : '说点什么...'}}"
           placeholder-class="v-input-placeholder"
-          value="{{inputMessage}}" 
-          bindinput="onInputMessage" 
-          bindconfirm="sendDanmaku" 
-          disabled="{{isMuted}}" 
+          bindinput="onInputMessage"
+          bindconfirm="sendDanmaku"
+          disabled="{{isMuted}}"
           maxlength="50"
           confirm-type="send"
-          adjust-position="{{true}}"
+          adjust-position="{{false}}"
+        />
+        <input
+          wx:else
+          class="v-direct-input"
+          data-input-mode="vertical"
+          placeholder="{{isMuted ? '您已被禁言' : '说点什么...'}}"
+          placeholder-class="v-input-placeholder"
+          bindinput="onInputMessage"
+          bindconfirm="sendDanmaku"
+          disabled="{{isMuted}}"
+          maxlength="50"
+          confirm-type="send"
+          adjust-position="{{false}}"
         />
         <!-- 快捷表情按钮 -->
         <view class="v-emoji-trigger" catchtap="toggleEmojiBar">😊</view>
-        <view wx:if="{{inputMessage}}" class="v-send-btn-inline" bindtap="sendDanmaku">发送</view>
+        <view wx:if="{{hasInputMessage}}" class="v-send-btn-inline" bindtap="sendDanmaku">发送</view>
       </view>
       <view class="v-bottom-actions">
         <!-- 购物车（badge弹跳动画） -->
@@ -424,7 +439,7 @@
       <!-- 底部操作栏 -->
       <view class="bottom-bar">
         <view class="input-area">
-          <input class="message-input" placeholder="{{isMuted ? '您已被禁言' : '说点什么...'}}" value="{{inputMessage}}" bindinput="onInputMessage" bindconfirm="sendDanmaku" disabled="{{isMuted}}" maxlength="50"/>
+          <input class="message-input" data-input-mode="horizontal" placeholder="{{isMuted ? '您已被禁言' : '说点什么...'}}" value="{{inputMessage}}" bindinput="onInputMessage" bindconfirm="sendDanmaku" disabled="{{isMuted}}" maxlength="50"/>
           <view class="send-btn" bindtap="sendDanmaku">发送</view>
         </view>
         <view class="action-buttons">

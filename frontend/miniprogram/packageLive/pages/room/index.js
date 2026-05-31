@@ -136,6 +136,8 @@ Page({
     // 弹幕聊天 - Requirements 11.2-11.8
     danmakuList: [],      // 弹幕列表
     inputMessage: '',     // 输入的消息
+    hasInputMessage: false, // 是否已有可发送输入
+    inputResetToggle: false, // 用于发送后重建无绑定输入框
     canSendMessage: true, // 是否可以发送消息（频率限制）
     sendCooldown: 0,      // 发送冷却时间
 
@@ -223,6 +225,9 @@ Page({
 
   // 观看时长计时器
   watchTimer: null,
+
+  // 直播间输入框的即时值，避免竖屏原生播放器上方每个字都 setData 重排
+  inputMessageValue: '',
 
   // 悬浮红包倒计时定时器
   floatingRedPacketTimer: null,
@@ -1210,19 +1215,38 @@ Page({
    * 输入消息
    */
   onInputMessage(e) {
-    this.setData({ inputMessage: e.detail.value })
+    const value = (e.detail && e.detail.value) || ''
+    const mode = e.currentTarget && e.currentTarget.dataset
+      ? e.currentTarget.dataset.inputMode
+      : ''
+    const hasInputMessage = value.trim().length > 0
+
+    this.inputMessageValue = value
+
+    if (mode === 'vertical') {
+      if (this.data.hasInputMessage !== hasInputMessage) {
+        this.setData({ hasInputMessage })
+      }
+      return
+    }
+
+    const updates = { inputMessage: value }
+    if (this.data.hasInputMessage !== hasInputMessage) {
+      updates.hasInputMessage = hasInputMessage
+    }
+    this.setData(updates)
   },
 
   /**
    * 发送弹幕 - Requirements 11.4, 11.7, 11.8
    */
-  sendDanmaku() {
+  sendDanmaku(e) {
     // 检查登录状态
     if (!this.checkLogin('发送弹幕')) {
       return
     }
 
-    const { inputMessage, isMuted, canSendMessage } = this.data
+    const { isMuted, canSendMessage } = this.data
 
     // 检查禁言状态 - Requirements 11.8
     if (isMuted) {
@@ -1237,6 +1261,12 @@ Page({
     }
 
     // 检查消息内容
+    if (e && e.detail && typeof e.detail.value === 'string') {
+      this.inputMessageValue = e.detail.value
+    }
+    const inputMessage = typeof this.inputMessageValue === 'string'
+      ? this.inputMessageValue
+      : (this.data.inputMessage || '')
     const content = inputMessage.trim()
     if (!content) {
       wx.showToast({ title: '请输入消息内容', icon: 'none' })
@@ -1255,8 +1285,13 @@ Page({
         room_id: this.data.roomId
       })
 
-      // 清空输入框
-      this.setData({ inputMessage: '' })
+      // 清空输入框。竖屏输入框不绑定 value，需要重建一次来清掉原生输入态。
+      this.inputMessageValue = ''
+      this.setData({
+        inputMessage: '',
+        hasInputMessage: false,
+        inputResetToggle: !this.data.inputResetToggle
+      })
 
       // 启动发送冷却 - Requirements 11.7
       this.startSendCooldown()
