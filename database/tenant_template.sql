@@ -2665,6 +2665,33 @@ ALTER TABLE ONLY TENANT_SCHEMA_PLACEHOLDER.tenant_traffic ALTER COLUMN id SET DE
 -- Missing tables from migration 046
 -- ============================================
 
+CREATE TABLE IF NOT EXISTS TENANT_SCHEMA_PLACEHOLDER.attachment_categories (
+    id character varying(36) NOT NULL,
+    name character varying(100) NOT NULL,
+    parent_id character varying(36),
+    sort integer DEFAULT 0,
+    created_at timestamp with time zone DEFAULT now()
+);
+
+ALTER TABLE ONLY TENANT_SCHEMA_PLACEHOLDER.attachment_categories
+    ADD CONSTRAINT attachment_categories_pkey PRIMARY KEY (id);
+
+CREATE TABLE IF NOT EXISTS TENANT_SCHEMA_PLACEHOLDER.attachments (
+    id character varying(36) NOT NULL,
+    category_id character varying(36),
+    name character varying(200) NOT NULL,
+    url text NOT NULL,
+    file_type character varying(20) NOT NULL,
+    file_size bigint DEFAULT 0,
+    mime_type character varying(100) DEFAULT ''::character varying,
+    width integer DEFAULT 0,
+    height integer DEFAULT 0,
+    created_at timestamp with time zone DEFAULT now()
+);
+
+ALTER TABLE ONLY TENANT_SCHEMA_PLACEHOLDER.attachments
+    ADD CONSTRAINT attachments_pkey PRIMARY KEY (id);
+
 CREATE TABLE IF NOT EXISTS TENANT_SCHEMA_PLACEHOLDER.wechat_merchant_accounts (
     id character varying(36) DEFAULT gen_random_uuid()::text NOT NULL,
     name character varying(100) NOT NULL,
@@ -2890,6 +2917,9 @@ CREATE INDEX IF NOT EXISTS idx_groupon_groups_activity_id ON TENANT_SCHEMA_PLACE
 -- wechat_merchant_accounts
 CREATE UNIQUE INDEX IF NOT EXISTS idx_wechat_merchant_mch_id_unique ON TENANT_SCHEMA_PLACEHOLDER.wechat_merchant_accounts (mch_id) WHERE is_deleted = false;
 CREATE INDEX IF NOT EXISTS idx_wechat_merchant_enabled ON TENANT_SCHEMA_PLACEHOLDER.wechat_merchant_accounts (enabled) WHERE is_deleted = false;
+CREATE INDEX IF NOT EXISTS idx_attachments_category ON TENANT_SCHEMA_PLACEHOLDER.attachments (category_id);
+CREATE INDEX IF NOT EXISTS idx_attachments_type ON TENANT_SCHEMA_PLACEHOLDER.attachments (file_type);
+CREATE INDEX IF NOT EXISTS idx_attachments_created ON TENANT_SCHEMA_PLACEHOLDER.attachments (created_at DESC);
 
 -- merchant_payment_stats
 CREATE UNIQUE INDEX IF NOT EXISTS idx_merchant_stats_merchant_date ON TENANT_SCHEMA_PLACEHOLDER.merchant_payment_stats (merchant_id, date);

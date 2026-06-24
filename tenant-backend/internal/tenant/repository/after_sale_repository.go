@@ -31,6 +31,7 @@ func generateAfterSaleNo() string {
 // Create creates a new after-sale request
 // Requirements 45.1: Create after-sale
 func (r *AfterSaleRepository) Create(ctx context.Context, tenantID string, afterSale *models.AfterSale) error {
+	schema := resolveTenantSchema(tenantID)
 	if afterSale.ID == "" {
 		afterSale.ID = uuid.New().String()
 	}
@@ -57,7 +58,7 @@ func (r *AfterSaleRepository) Create(ctx context.Context, tenantID string, after
 			product_id, product_name, product_img, sku_spec, price, quantity,
 			timeout_at, created_at, updated_at
 		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
-	`, tenantID)
+	`, schema)
 
 	_, err := r.db.Pool().Exec(ctx, query,
 		afterSale.ID, afterSale.AfterSaleNo, afterSale.OrderID, afterSale.OrderItemID,
@@ -73,6 +74,7 @@ func (r *AfterSaleRepository) Create(ctx context.Context, tenantID string, after
 // GetByID gets an after-sale by ID
 // Requirements 45.2: View after-sale details
 func (r *AfterSaleRepository) GetByID(ctx context.Context, tenantID, id string) (*models.AfterSale, error) {
+	schema := resolveTenantSchema(tenantID)
 	query := fmt.Sprintf(`
 		SELECT a.id, a.after_sale_no, a.order_id, COALESCE(a.order_item_id, ''), a.member_id,
 			a.type, a.status, a.reason, COALESCE(a.description, ''), a.images, a.refund_amount,
@@ -94,7 +96,7 @@ func (r *AfterSaleRepository) GetByID(ctx context.Context, tenantID, id string) 
 		LEFT JOIN %s.orders o ON a.order_id = o.id
 		LEFT JOIN %s.members m ON a.member_id = m.id
 		WHERE a.id = $1
-	`, tenantID, tenantID, tenantID)
+	`, schema, schema, schema)
 
 	as := &models.AfterSale{}
 	var imagesJSON []byte
@@ -121,9 +123,10 @@ func (r *AfterSaleRepository) GetByID(ctx context.Context, tenantID, id string) 
 
 // UpdateStatus updates after-sale status
 func (r *AfterSaleRepository) UpdateStatus(ctx context.Context, tenantID, id string, status models.AfterSaleStatus) error {
+	schema := resolveTenantSchema(tenantID)
 	query := fmt.Sprintf(`
 		UPDATE %s.after_sales SET status = $1, updated_at = $2 WHERE id = $3
-	`, tenantID)
+	`, schema)
 	_, err := r.db.Pool().Exec(ctx, query, status, time.Now(), id)
 	return err
 }
@@ -131,6 +134,7 @@ func (r *AfterSaleRepository) UpdateStatus(ctx context.Context, tenantID, id str
 // UpdateProcess updates after-sale processing info
 // Requirements 45.3, 45.4: Process after-sale (approve/reject)
 func (r *AfterSaleRepository) UpdateProcess(ctx context.Context, tenantID, id string, req *models.ProcessAfterSaleRequest, operator string, status models.AfterSaleStatus) error {
+	schema := resolveTenantSchema(tenantID)
 	now := time.Now()
 	query := fmt.Sprintf(`
 		UPDATE %s.after_sales 
@@ -138,7 +142,7 @@ func (r *AfterSaleRepository) UpdateProcess(ctx context.Context, tenantID, id st
 			reject_reason = $5, return_address = $6, return_contact = $7, return_phone = $8,
 			updated_at = $9
 		WHERE id = $10
-	`, tenantID)
+	`, schema)
 	_, err := r.db.Pool().Exec(ctx, query,
 		status, operator, now, req.Remark, req.RejectReason,
 		req.ReturnAddress, req.ReturnContact, req.ReturnPhone, now, id,
@@ -148,13 +152,14 @@ func (r *AfterSaleRepository) UpdateProcess(ctx context.Context, tenantID, id st
 
 // UpdateReturnShipment updates return shipment info
 func (r *AfterSaleRepository) UpdateReturnShipment(ctx context.Context, tenantID, id, expressCompany, expressNo string) error {
+	schema := resolveTenantSchema(tenantID)
 	now := time.Now()
 	query := fmt.Sprintf(`
 		UPDATE %s.after_sales 
 		SET return_express_company = $1, return_express_no = $2, return_shipped_at = $3,
 			status = $4, updated_at = $5
 		WHERE id = $6
-	`, tenantID)
+	`, schema)
 	_, err := r.db.Pool().Exec(ctx, query, expressCompany, expressNo, now, models.AfterSaleStatusReturned, now, id)
 	return err
 }
@@ -162,10 +167,11 @@ func (r *AfterSaleRepository) UpdateReturnShipment(ctx context.Context, tenantID
 // UpdateReturnReceived updates return received status
 // Requirements 45.6: Confirm return received
 func (r *AfterSaleRepository) UpdateReturnReceived(ctx context.Context, tenantID, id string) error {
+	schema := resolveTenantSchema(tenantID)
 	now := time.Now()
 	query := fmt.Sprintf(`
 		UPDATE %s.after_sales SET return_received_at = $1, updated_at = $2 WHERE id = $3
-	`, tenantID)
+	`, schema)
 	_, err := r.db.Pool().Exec(ctx, query, now, now, id)
 	return err
 }
@@ -173,25 +179,27 @@ func (r *AfterSaleRepository) UpdateReturnReceived(ctx context.Context, tenantID
 // UpdateExchangeShipment updates exchange shipment info
 // Requirements 45.7: Ship exchange product
 func (r *AfterSaleRepository) UpdateExchangeShipment(ctx context.Context, tenantID, id, expressCompany, expressNo string) error {
+	schema := resolveTenantSchema(tenantID)
 	now := time.Now()
 	query := fmt.Sprintf(`
 		UPDATE %s.after_sales 
 		SET exchange_express_company = $1, exchange_express_no = $2, exchange_shipped_at = $3,
 			status = $4, updated_at = $5
 		WHERE id = $6
-	`, tenantID)
+	`, schema)
 	_, err := r.db.Pool().Exec(ctx, query, expressCompany, expressNo, now, models.AfterSaleStatusCompleted, now, id)
 	return err
 }
 
 // UpdateRefundComplete updates refund completion info
 func (r *AfterSaleRepository) UpdateRefundComplete(ctx context.Context, tenantID, id, refundID string) error {
+	schema := resolveTenantSchema(tenantID)
 	now := time.Now()
 	query := fmt.Sprintf(`
 		UPDATE %s.after_sales 
 		SET refund_id = $1, refunded_at = $2, status = $3, updated_at = $4
 		WHERE id = $5
-	`, tenantID)
+	`, schema)
 	_, err := r.db.Pool().Exec(ctx, query, refundID, now, models.AfterSaleStatusCompleted, now, id)
 	return err
 }
@@ -199,12 +207,13 @@ func (r *AfterSaleRepository) UpdateRefundComplete(ctx context.Context, tenantID
 // UpdateAutoApproved marks after-sale as auto-approved
 // Requirements 45.8: Auto approve on timeout
 func (r *AfterSaleRepository) UpdateAutoApproved(ctx context.Context, tenantID, id string) error {
+	schema := resolveTenantSchema(tenantID)
 	now := time.Now()
 	query := fmt.Sprintf(`
 		UPDATE %s.after_sales 
 		SET auto_approved = TRUE, status = $1, processed_at = $2, updated_at = $3
 		WHERE id = $4
-	`, tenantID)
+	`, schema)
 	_, err := r.db.Pool().Exec(ctx, query, models.AfterSaleStatusProcessing, now, now, id)
 	return err
 }
@@ -212,6 +221,7 @@ func (r *AfterSaleRepository) UpdateAutoApproved(ctx context.Context, tenantID, 
 // List lists after-sales with pagination and filtering
 // Requirements 45.1: View after-sale list
 func (r *AfterSaleRepository) List(ctx context.Context, tenantID string, filter *models.AfterSaleFilter) (*models.AfterSaleListResponse, error) {
+	schema := resolveTenantSchema(tenantID)
 	conditions := []string{}
 	args := []interface{}{}
 	argIndex := 1
@@ -267,7 +277,7 @@ func (r *AfterSaleRepository) List(ctx context.Context, tenantID string, filter 
 		SELECT COUNT(*) FROM %s.after_sales a
 		LEFT JOIN %s.orders o ON a.order_id = o.id
 		%s
-	`, tenantID, tenantID, whereClause)
+	`, schema, schema, whereClause)
 
 	var total int64
 	err := r.db.Pool().QueryRow(ctx, countQuery, args...).Scan(&total)
@@ -303,7 +313,7 @@ func (r *AfterSaleRepository) List(ctx context.Context, tenantID string, filter 
 		%s
 		ORDER BY a.created_at DESC
 		LIMIT $%d OFFSET $%d
-	`, tenantID, tenantID, tenantID, whereClause, argIndex, argIndex+1)
+	`, schema, schema, schema, whereClause, argIndex, argIndex+1)
 
 	args = append(args, perPage, offset)
 
@@ -343,6 +353,7 @@ func (r *AfterSaleRepository) List(ctx context.Context, tenantID string, filter 
 // GetStatistics gets after-sale statistics
 // Requirements 45.9: View after-sale statistics
 func (r *AfterSaleRepository) GetStatistics(ctx context.Context, tenantID string) (*models.AfterSaleStatistics, error) {
+	schema := resolveTenantSchema(tenantID)
 	query := fmt.Sprintf(`
 		SELECT 
 			COUNT(*) as total_count,
@@ -352,7 +363,7 @@ func (r *AfterSaleRepository) GetStatistics(ctx context.Context, tenantID string
 			COUNT(*) FILTER (WHERE status = 'completed') as completed_count,
 			COUNT(*) FILTER (WHERE status = 'rejected') as rejected_count
 		FROM %s.after_sales
-	`, tenantID)
+	`, schema)
 
 	stats := &models.AfterSaleStatistics{}
 	err := r.db.Pool().QueryRow(ctx, query).Scan(
@@ -365,6 +376,7 @@ func (r *AfterSaleRepository) GetStatistics(ctx context.Context, tenantID string
 
 // CreateLog creates an after-sale log entry
 func (r *AfterSaleRepository) CreateLog(ctx context.Context, tenantID string, log *models.AfterSaleLog) error {
+	schema := resolveTenantSchema(tenantID)
 	if log.ID == "" {
 		log.ID = uuid.New().String()
 	}
@@ -373,7 +385,7 @@ func (r *AfterSaleRepository) CreateLog(ctx context.Context, tenantID string, lo
 	query := fmt.Sprintf(`
 		INSERT INTO %s.after_sale_logs (id, after_sale_id, action, operator, remark, created_at)
 		VALUES ($1, $2, $3, $4, $5, $6)
-	`, tenantID)
+	`, schema)
 
 	_, err := r.db.Pool().Exec(ctx, query,
 		log.ID, log.AfterSaleID, log.Action, log.Operator, log.Remark, log.CreatedAt,
@@ -383,12 +395,13 @@ func (r *AfterSaleRepository) CreateLog(ctx context.Context, tenantID string, lo
 
 // GetLogsByAfterSaleID gets logs for an after-sale
 func (r *AfterSaleRepository) GetLogsByAfterSaleID(ctx context.Context, tenantID, afterSaleID string) ([]*models.AfterSaleLog, error) {
+	schema := resolveTenantSchema(tenantID)
 	query := fmt.Sprintf(`
 		SELECT id, after_sale_id, action, COALESCE(operator, ''), COALESCE(remark, ''), created_at
 		FROM %s.after_sale_logs
 		WHERE after_sale_id = $1
 		ORDER BY created_at DESC
-	`, tenantID)
+	`, schema)
 
 	rows, err := r.db.Pool().Query(ctx, query, afterSaleID)
 	if err != nil {
@@ -412,10 +425,11 @@ func (r *AfterSaleRepository) GetLogsByAfterSaleID(ctx context.Context, tenantID
 // GetTimeoutAfterSales gets after-sales that have timed out
 // Requirements 45.8: Auto approve on timeout
 func (r *AfterSaleRepository) GetTimeoutAfterSales(ctx context.Context, tenantID string) ([]*models.AfterSale, error) {
+	schema := resolveTenantSchema(tenantID)
 	query := fmt.Sprintf(`
 		SELECT id FROM %s.after_sales
 		WHERE status = 'pending' AND timeout_at < NOW() AND auto_approved = FALSE
-	`, tenantID)
+	`, schema)
 
 	rows, err := r.db.Pool().Query(ctx, query)
 	if err != nil {

@@ -83,6 +83,20 @@ func (h *FeedbackHandler) GetFeedback(c echo.Context) error {
 	return c.JSON(http.StatusOK, feedback)
 }
 
+func (h *FeedbackHandler) GetStatistics(c echo.Context) error {
+	tenantID := getTenantID(c)
+	if tenantID == "" {
+		return echo.NewHTTPError(http.StatusBadRequest, "tenant context not found")
+	}
+
+	stats, err := h.feedbackService.GetStatistics(c.Request().Context(), tenantID)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, "failed to get feedback statistics")
+	}
+
+	return c.JSON(http.StatusOK, stats)
+}
+
 // ReplyFeedback replies to a feedback
 // POST /api/v1/operator/feedbacks/:id/reply
 // Requirements 29.6: Admin reply to feedback

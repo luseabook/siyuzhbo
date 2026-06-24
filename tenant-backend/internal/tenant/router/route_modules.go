@@ -581,6 +581,7 @@ func registerOperatorContentRoutes(operator *echo.Group, db *database.PostgresPo
 
 	feedbacks := operator.Group("/feedbacks")
 	feedbacks.GET("", feedbackHandler.ListFeedbacks)
+	feedbacks.GET("/statistics", feedbackHandler.GetStatistics)
 	feedbacks.GET("/:id", feedbackHandler.GetFeedback)
 	feedbacks.POST("/:id/reply", feedbackHandler.ReplyFeedback)
 	feedbacks.PUT("/:id/status", feedbackHandler.UpdateFeedbackStatus)

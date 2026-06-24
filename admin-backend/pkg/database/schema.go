@@ -137,8 +137,12 @@ func (m *SchemaManager) initializeFromTemplate(ctx context.Context, tenantID, te
 		return fmt.Errorf("failed to read template file: %w", err)
 	}
 
-	// 替换占位符为实际的 schema 名称
-	sql := strings.ReplaceAll(string(content), "TENANT_SCHEMA_PLACEHOLDER", schemaName)
+	// 先创建 schema，再清洗模板中与目标环境不兼容或重复的语句
+	if err := m.CreateSchema(ctx, tenantID); err != nil {
+		return err
+	}
+
+	sql := normalizeTemplateSQL(string(content), schemaName)
 
 	// 执行 SQL
 	if err := m.pool.Exec(ctx, sql); err != nil {
@@ -146,6 +150,31 @@ func (m *SchemaManager) initializeFromTemplate(ctx context.Context, tenantID, te
 	}
 
 	return nil
+}
+
+func normalizeTemplateSQL(input, schemaName string) string {
+	replaced := strings.ReplaceAll(input, "TENANT_SCHEMA_PLACEHOLDER", schemaName)
+	lines := strings.Split(replaced, "\n")
+	filtered := make([]string, 0, len(lines))
+
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		switch {
+		case strings.HasPrefix(trimmed, `\restrict`):
+			continue
+		case strings.HasPrefix(trimmed, `\unrestrict`):
+			continue
+		case trimmed == "SET transaction_timeout = 0;":
+			continue
+		case trimmed == fmt.Sprintf("CREATE SCHEMA %s;", schemaName):
+			continue
+		case trimmed == fmt.Sprintf("ALTER SCHEMA %s OWNER TO live_user;", schemaName):
+			continue
+		}
+		filtered = append(filtered, line)
+	}
+
+	return strings.Join(filtered, "\n")
 }
 
 // initializeFromCode 使用代码定义的表结构初始化租户 schema（备用方案）

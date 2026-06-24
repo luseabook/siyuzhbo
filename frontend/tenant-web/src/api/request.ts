@@ -22,6 +22,8 @@ import {
   isRetryableError,
   DEFAULT_RETRYABLE_CODES,
 } from '@/utils/error'
+import { buildLoginRedirectUrl } from '@/utils/authRedirect'
+import { getTenantHeaderValue } from './tenantHeader'
 
 // ============ 配置 ============
 
@@ -59,6 +61,15 @@ const http = axios.create({
 
 http.interceptors.request.use(
   (config) => {
+    const tenantId = getTenantHeaderValue(window.location.search, {
+      get(key: string) {
+        return localStorage.getItem(key) || ''
+      }
+    })
+    if (tenantId) {
+      config.headers['X-Tenant-ID'] = tenantId
+    }
+
     const needsAuth = !NO_AUTH_PATTERNS.some(pattern => 
       pattern.test(config.url || '')
     )
@@ -218,8 +229,8 @@ function handleAuthError(error: ApiError): void {
 
   // 跳转到登录页
   const currentPath = window.location.pathname
-  if (currentPath !== '/login') {
-    window.location.href = `/login?redirect=${encodeURIComponent(currentPath)}`
+  if (currentPath !== '/tenant/login') {
+    window.location.href = buildLoginRedirectUrl('/tenant/', currentPath)
   }
 }
 

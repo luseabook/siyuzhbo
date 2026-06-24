@@ -2,6 +2,8 @@
 
 import (
 	"fmt"
+	"os"
+	"regexp"
 	"strings"
 
 	"github.com/spf13/viper"
@@ -81,14 +83,18 @@ type JWTConfig struct {
 func LoadConfig(configPath string) (*Config, error) {
 	v := viper.New()
 
-	v.SetConfigFile(configPath)
-	v.SetConfigType("yaml")
-
 	// Environment variable support
 	v.AutomaticEnv()
 	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
 
-	if err := v.ReadInConfig(); err != nil {
+	rawConfig, err := os.ReadFile(configPath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read config file: %w", err)
+	}
+
+	expandedConfig := expandEnvPlaceholders(string(rawConfig))
+	v.SetConfigType("yaml")
+	if err := v.ReadConfig(strings.NewReader(expandedConfig)); err != nil {
 		return nil, fmt.Errorf("failed to read config file: %w", err)
 	}
 
@@ -98,6 +104,27 @@ func LoadConfig(configPath string) (*Config, error) {
 	}
 
 	return &cfg, nil
+}
+
+var envPlaceholderPattern = regexp.MustCompile(`\$\{([A-Z0-9_]+)(:-([^}]*))?\}`)
+
+func expandEnvPlaceholders(input string) string {
+	return envPlaceholderPattern.ReplaceAllStringFunc(input, func(match string) string {
+		parts := envPlaceholderPattern.FindStringSubmatch(match)
+		if len(parts) < 2 {
+			return match
+		}
+
+		if value, ok := os.LookupEnv(parts[1]); ok && value != "" {
+			return value
+		}
+
+		if len(parts) >= 4 {
+			return parts[3]
+		}
+
+		return ""
+	})
 }
 
 // GetDSN returns PostgreSQL connection string

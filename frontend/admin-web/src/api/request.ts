@@ -22,6 +22,8 @@ import {
   isRetryableError,
   DEFAULT_RETRYABLE_CODES,
 } from '@/utils/error'
+import { buildLoginRedirectUrl } from '@/utils/authRedirect'
+import { getAdminRouterBase } from '@/utils/runtimeBase'
 
 // ============ 配置 ============
 
@@ -245,8 +247,10 @@ function handleAuthError(error: ApiError): void {
   
   // 跳转到登录页
   const currentPath = window.location.pathname
-  if (currentPath !== '/login') {
-    window.location.href = `/login?redirect=${encodeURIComponent(currentPath)}`
+  const basePath = getAdminRouterBase(window.location.hostname)
+  const loginPath = basePath === '/' ? '/login' : '/admin/login'
+  if (currentPath !== loginPath) {
+    window.location.href = buildLoginRedirectUrl(basePath, currentPath)
   }
 }
 

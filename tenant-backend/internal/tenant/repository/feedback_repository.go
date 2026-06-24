@@ -293,3 +293,39 @@ func (r *FeedbackRepository) DeleteFeedback(ctx context.Context, tenantID, id st
 	}
 	return nil
 }
+
+func (r *FeedbackRepository) GetStatistics(ctx context.Context, tenantID string) (*models.FeedbackStatistics, error) {
+	schema := database.GetSchemaName(tenantID)
+	query := fmt.Sprintf(`
+		SELECT
+			COUNT(*) AS total_feedbacks,
+			COUNT(*) FILTER (WHERE status = 'pending') AS pending_feedbacks,
+			COUNT(*) FILTER (WHERE status = 'processing') AS processing_feedbacks,
+			COUNT(*) FILTER (WHERE status = 'replied') AS replied_feedbacks,
+			COUNT(*) FILTER (WHERE status = 'closed') AS closed_feedbacks,
+			COUNT(*) FILTER (WHERE created_at >= CURRENT_DATE) AS today_feedbacks,
+			COUNT(*) FILTER (WHERE type = 'suggestion') AS suggestion_count,
+			COUNT(*) FILTER (WHERE type = 'bug') AS bug_count,
+			COUNT(*) FILTER (WHERE type = 'complaint') AS complaint_count,
+			COUNT(*) FILTER (WHERE type = 'other') AS other_count
+		FROM %s.feedbacks
+	`, schema)
+
+	stats := &models.FeedbackStatistics{}
+	if err := r.db.Pool().QueryRow(ctx, query).Scan(
+		&stats.TotalFeedbacks,
+		&stats.PendingFeedbacks,
+		&stats.ProcessingFeedbacks,
+		&stats.RepliedFeedbacks,
+		&stats.ClosedFeedbacks,
+		&stats.TodayFeedbacks,
+		&stats.SuggestionCount,
+		&stats.BugCount,
+		&stats.ComplaintCount,
+		&stats.OtherCount,
+	); err != nil {
+		return nil, fmt.Errorf("failed to get feedback statistics: %w", err)
+	}
+
+	return stats, nil
+}

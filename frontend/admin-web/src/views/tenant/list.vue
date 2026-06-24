@@ -64,6 +64,15 @@
             <el-button size="small" type="primary" link @click="viewDetail(row)">
               详情
             </el-button>
+            <el-button
+              v-if="row.status === 'active'"
+              size="small"
+              type="success"
+              link
+              @click="openTenantConsole(row)"
+            >
+              进入后台
+            </el-button>
             <el-button 
               size="small" 
               type="info" 
@@ -176,6 +185,7 @@ import { tenantApi, type Tenant, type CreateTenantRequest } from '@/api/tenant'
 import TenantAuditForm from '@/components/tenant/TenantAuditForm.vue'
 import TenantQuotaForm from '@/components/tenant/TenantQuotaForm.vue'
 import { formatDateTime } from '@/utils/date'
+import { buildTenantConsoleUrl } from '@/utils/tenantConsole'
 
 const router = useRouter()
 
@@ -282,6 +292,10 @@ function handlePageChange(page: number) {
 // View detail
 function viewDetail(tenant: Tenant) {
   router.push(`/tenants/${tenant.id}`)
+}
+
+function openTenantConsole(tenant: Tenant) {
+  window.open(buildTenantConsoleUrl(window.location.origin, tenant.id), '_blank', 'noopener,noreferrer')
 }
 
 // Show create dialog

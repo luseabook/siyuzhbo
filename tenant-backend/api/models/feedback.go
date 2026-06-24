@@ -79,3 +79,16 @@ type FeedbackListResponse struct {
 	PerPage int         `json:"per_page"`
 	Data    []*Feedback `json:"data"`
 }
+
+type FeedbackStatistics struct {
+	TotalFeedbacks      int64 `json:"total_feedbacks"`
+	PendingFeedbacks    int64 `json:"pending_feedbacks"`
+	ProcessingFeedbacks int64 `json:"processing_feedbacks"`
+	RepliedFeedbacks    int64 `json:"replied_feedbacks"`
+	ClosedFeedbacks     int64 `json:"closed_feedbacks"`
+	TodayFeedbacks      int64 `json:"today_feedbacks"`
+	SuggestionCount     int64 `json:"suggestion_count"`
+	BugCount            int64 `json:"bug_count"`
+	ComplaintCount      int64 `json:"complaint_count"`
+	OtherCount          int64 `json:"other_count"`
+}

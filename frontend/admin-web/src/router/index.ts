@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
+import { getAdminRouterBase } from '@/utils/runtimeBase'
 
 /**
  * 路由元信息类型定义
@@ -235,6 +236,16 @@ const layoutRoutes: RouteRecordRaw = {
  */
 const redirectRoutes: RouteRecordRaw[] = [
   {
+    path: '/admin/:pathMatch(.*)*',
+    redirect: to => {
+      const rawPath = Array.isArray(to.params.pathMatch)
+        ? to.params.pathMatch.join('/')
+        : (to.params.pathMatch as string | undefined) || ''
+
+      return rawPath ? `/${rawPath}` : '/'
+    }
+  },
+  {
     path: '/tenants',
     redirect: '/tenant/list'
   },
@@ -255,6 +266,22 @@ const redirectRoutes: RouteRecordRaw[] = [
     redirect: '/resource/traffic'
   },
   {
+    path: '/traffic/management',
+    redirect: '/resource/traffic'
+  },
+  {
+    path: '/traffic/prepaid',
+    redirect: '/resource/prepaid'
+  },
+  {
+    path: '/traffic/dashboard',
+    redirect: '/traffic-stats/dashboard'
+  },
+  {
+    path: '/traffic/alerts',
+    redirect: '/traffic-stats/alert-config'
+  },
+  {
     path: '/config',
     redirect: '/system/config'
   }
@@ -267,7 +294,7 @@ const routes: RouteRecordRaw[] = [
 ]
 
 const router = createRouter({
-  history: createWebHistory(),
+  history: createWebHistory(getAdminRouterBase(window.location.hostname)),
   routes
 })
 

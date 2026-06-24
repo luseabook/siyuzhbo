@@ -103,3 +103,7 @@ func (s *FeedbackService) CloseFeedback(ctx context.Context, tenantID, id string
 	s.log.Info("Feedback closed", "tenant_id", tenantID, "feedback_id", id)
 	return nil
 }
+
+func (s *FeedbackService) GetStatistics(ctx context.Context, tenantID string) (*models.FeedbackStatistics, error) {
+	return s.repo.GetStatistics(ctx, tenantID)
+}

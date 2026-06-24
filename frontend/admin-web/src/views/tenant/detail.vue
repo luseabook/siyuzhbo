@@ -38,6 +38,10 @@
 
         <!-- Action Buttons -->
         <div class="action-buttons">
+          <el-button type="success" @click="openTenantConsole">
+            <el-icon><Link /></el-icon>
+            进入租户后台
+          </el-button>
           <el-button type="primary" @click="copyLoginLink">
             <el-icon><Link /></el-icon>
             复制登录链接
@@ -354,6 +358,7 @@ import TenantAuditForm from '@/components/tenant/TenantAuditForm.vue'
 import TenantQuotaForm from '@/components/tenant/TenantQuotaForm.vue'
 import TenantOperators from '@/components/tenant/TenantOperators.vue'
 import { formatDateTime } from '@/utils/date'
+import { buildTenantConsoleUrl } from '@/utils/tenantConsole'
 
 const route = useRoute()
 const router = useRouter()
@@ -558,12 +563,17 @@ function copySecretKey() {
   ElMessage.success('已复制到剪贴板')
 }
 
+function getTenantConsoleUrl() {
+  return buildTenantConsoleUrl(window.location.origin, tenantId)
+}
+
+function openTenantConsole() {
+  window.open(getTenantConsoleUrl(), '_blank', 'noopener,noreferrer')
+}
+
 // Copy login link
 function copyLoginLink() {
-  // 获取租户端登录链接（生产环境需要配置实际域名）
-  const tenantWebUrl = window.location.origin.replace(':3000', ':3001')
-  const loginUrl = `${tenantWebUrl}/login?tenant_id=${tenantId}`
-  navigator.clipboard.writeText(loginUrl)
+  navigator.clipboard.writeText(getTenantConsoleUrl())
   ElMessage.success('登录链接已复制，可发送给租户运营人员')
 }
 
