@@ -1,0 +1,215 @@
+/* 
+ * Modern Minimalist UI System for Live Commerce Admin
+ * Palette: Pure White, Deep Charcoal, Electric Blue (accent)
+ * Easing: Custom Non-linear Physics (Ease-out-expo)
+ */
+
+:root {
+  /* Brand Primary Colors (Monochrome System) */
+  --el-color-primary: #111111 !important;
+  --el-color-primary-light-3: #2d2d2d !important;
+  --el-color-primary-light-5: #4a4a4a !important;
+  --el-color-primary-light-7: #767676 !important;
+  --el-color-primary-light-8: #a3a3a3 !important;
+  --el-color-primary-light-9: #f0f0f0 !important;
+  --el-color-primary-dark-2: #000000 !important;
+
+  /* Accent Highlight (Electric Blue / Champagne Gold) */
+  --accent-color: #0052d9;
+  --accent-color-hover: #0045b5;
+  --accent-color-light: rgba(0, 82, 217, 0.05);
+  --accent-gold: #c5a880;
+
+  /* Base Typography (No absolute black, deep slate only) */
+  --el-text-color-primary: #111111 !important;
+  --el-text-color-regular: #2d2d2d !important;
+  --el-text-color-secondary: #666666 !important;
+  --el-text-color-placeholder: #a0a0a0 !important;
+
+  /* Background Aesthetics (Clean space) */
+  --el-bg-color: #ffffff !important;
+  --el-bg-color-page: #f8f9fa !important; /* Extremely soft light grey page bg */
+  --el-bg-color-overlay: #ffffff !important;
+
+  /* Border System (Ultra-fine light grey lines) */
+  --el-border-color: #ededed !important;
+  --el-border-color-light: #f3f3f3 !important;
+  --el-border-color-lighter: #f8f9fa !important;
+  --el-border-color-extra-light: #fafafa !important;
+
+  /* Layout and Shadow Structure */
+  --el-border-radius-base: 8px !important;
+  --el-border-radius-small: 4px !important;
+  --el-border-radius-round: 24px !important;
+  --el-box-shadow-light: 0 16px 32px rgba(0, 0, 0, 0.02) !important;
+  --el-box-shadow: 0 24px 48px rgba(0, 0, 0, 0.04) !important;
+
+  /* Non-linear Physics Easing (Ease-out-expo) */
+  --el-transition-duration: 0.35s !important;
+  --el-transition-duration-fast: 0.2s !important;
+  --el-transition-function-ease-in-out: cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+/* Base Body Styles */
+body {
+  background-color: var(--el-bg-color-page);
+  color: var(--el-text-color-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Global Non-linear Transitions */
+* {
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+/* --- Card Styles (Minimalist Floating Containers) --- */
+.el-card {
+  border: 1px solid var(--el-border-color-light) !important;
+  border-radius: var(--el-border-radius-base) !important;
+  box-shadow: var(--el-box-shadow-light) !important;
+  background-color: #ffffff !important;
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.4s cubic-bezier(0.16, 1, 0.3, 1) !important;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.04) !important;
+  }
+
+  &__header {
+    border-bottom: 1px solid var(--el-border-color-light) !important;
+    padding: 16px 20px !important;
+  }
+}
+
+/* --- Button Refinement (Tactile Feedbacks) --- */
+.el-button {
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), 
+              background-color 0.3s cubic-bezier(0.16, 1, 0.3, 1), 
+              border-color 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  font-weight: 500 !important;
+  border-radius: 6px !important;
+
+  &:hover {
+    transform: scale(1.02);
+  }
+
+  &:active {
+    transform: scale(0.97);
+  }
+
+  &--primary {
+    background-color: #111111 !important;
+    border-color: #111111 !important;
+    color: #ffffff !important;
+
+    &:hover, &:focus {
+      background-color: #2d2d2d !important;
+      border-color: #2d2d2d !important;
+      color: #ffffff !important;
+      box-shadow: 0 8px 16px rgba(0, 0, 0, 0.08) !important;
+    }
+  }
+
+  &--text {
+    color: var(--el-text-color-regular) !important;
+    &:hover {
+      color: #000000 !important;
+    }
+  }
+}
+
+/* --- Form Controls Focus Effects --- */
+.el-input__wrapper, .el-textarea__inner {
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  box-shadow: 0 0 0 1px var(--el-border-color) inset !important;
+  background-color: #ffffff !important;
+
+  &:hover {
+    box-shadow: 0 0 0 1px var(--el-text-color-secondary) inset !important;
+  }
+
+  &.is-focus, &:focus {
+    box-shadow: 0 0 0 1px var(--accent-color) inset, 0 0 0 4px var(--accent-color-light) inset !important;
+  }
+}
+
+/* --- Tables & Headers (Minimal border separation) --- */
+.el-table {
+  --el-table-border-color: var(--el-border-color-light) !important;
+  --el-table-header-bg-color: var(--el-bg-color-page) !important;
+  border-radius: var(--el-border-radius-base) !important;
+  overflow: hidden;
+  border: 1px solid var(--el-border-color-light) !important;
+
+  th.el-table__cell {
+    color: var(--el-text-color-secondary) !important;
+    font-weight: 600 !important;
+  }
+
+  tr {
+    transition: background-color 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    &:hover > td.el-table__cell {
+      background-color: var(--el-border-color-lighter) !important;
+    }
+  }
+}
+
+/* --- Dialog and Modals (Physical Transition & Blur Overlay) --- */
+.el-overlay {
+  background-color: rgba(255, 255, 255, 0.7) !important;
+  backdrop-filter: blur(10px) !important;
+  transition: opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+.el-dialog {
+  border-radius: 12px !important;
+  box-shadow: 0 32px 64px rgba(0, 0, 0, 0.06) !important;
+  border: 1px solid var(--el-border-color-light) !important;
+  overflow: hidden;
+  animation: dialogUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both !important;
+}
+
+@keyframes dialogUp {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* --- Tabs and Segmented Controls --- */
+.el-tabs__item {
+  font-weight: 500 !important;
+  color: var(--el-text-color-secondary) !important;
+  transition: color 0.3s cubic-bezier(0.16, 1, 0.3, 1) !important;
+
+  &:hover, &.is-active {
+    color: #111111 !important;
+  }
+}
+
+.el-tabs__active-bar {
+  background-color: #111111 !important;
+}
+
+/* --- Staggered Fade-in Animation for main contents --- */
+.main, .el-main {
+  animation: pageFadeIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) both !important;
+}
+
+@keyframes pageFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

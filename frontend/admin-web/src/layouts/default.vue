@@ -8,9 +8,9 @@
         :default-active="activeMenu"
         :default-openeds="defaultOpeneds"
         router
-        background-color="#304156"
-        text-color="#bfcbd9"
-        active-text-color="#ffffff"
+        background-color="#ffffff"
+        text-color="#555555"
+        active-text-color="#111111"
         class="sidebar-menu"
       >
         <template v-for="route in menuRoutes" :key="route.path">

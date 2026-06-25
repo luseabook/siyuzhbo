@@ -8,9 +8,9 @@
         <el-menu
           :default-active="route.path"
           router
-          background-color="#304156"
-          text-color="#bfcbd9"
-          active-text-color="#ffffff"
+          background-color="#ffffff"
+          text-color="#555555"
+          active-text-color="#111111"
           class="sidebar-menu"
         >
           <el-menu-item index="/dashboard">
@@ -426,12 +426,16 @@ function logout() {
 <style lang="scss" scoped>
 .layout-container {
   height: 100vh;
+  display: flex;
 
   .aside {
-    background-color: #304156;
+    background-color: #ffffff;
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    border-right: 1px solid var(--el-border-color);
+    box-shadow: none;
+    z-index: 10;
   }
 
   .logo {
@@ -439,14 +443,34 @@ function logout() {
     display: flex;
     align-items: center;
     justify-content: center;
-    background-color: #263445;
+    background-color: #ffffff;
+    border-bottom: 1px solid var(--el-border-color-light);
     flex-shrink: 0;
 
     .logo-text {
-      color: #fff;
-      font-size: 18px;
-      font-weight: 600;
+      color: #111111;
+      font-size: 16px;
+      font-weight: 700;
       letter-spacing: 2px;
+      position: relative;
+      display: inline-block;
+
+      &::after {
+        content: '';
+        position: absolute;
+        bottom: -4px;
+        left: 0;
+        width: 100%;
+        height: 2px;
+        background-color: var(--accent-color);
+        transform: scaleX(0.3);
+        transform-origin: left;
+        transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      &:hover::after {
+        transform: scaleX(1);
+      }
     }
   }
 
@@ -461,52 +485,95 @@ function logout() {
 
   .sidebar-menu {
     border-right: none;
+    padding: 12px 0;
 
+    // Capsule Style Menu Item
     .el-menu-item,
     :deep(.el-sub-menu__title) {
-      height: 50px;
-      line-height: 50px;
+      height: 46px;
+      line-height: 46px;
+      margin: 4px 12px;
+      border-radius: 8px;
+      color: var(--el-text-color-regular);
+      font-weight: 500;
+      transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1) !important;
 
       .el-icon {
-        font-size: 18px;
-        margin-right: 8px;
+        font-size: 17px;
+        margin-right: 10px;
+        color: var(--el-text-color-secondary);
+        transition: color 0.35s cubic-bezier(0.16, 1, 0.3, 1);
         vertical-align: middle;
+      }
+
+      &:hover {
+        background-color: var(--el-border-color-lighter) !important;
+        color: #111111 !important;
+        transform: translateX(2px);
+
+        .el-icon {
+          color: #111111;
+        }
       }
     }
 
     .el-menu-item {
-      &:hover {
-        background-color: rgba(64, 158, 255, 0.2) !important;
-      }
-
       &.is-active {
-        background-color: #409eff !important;
-        color: #fff !important;
+        background-color: var(--accent-color-light) !important;
+        color: var(--accent-color) !important;
+        font-weight: 600;
+
+        .el-icon {
+          color: var(--accent-color);
+        }
+
+        &::before {
+          content: '';
+          position: absolute;
+          left: 0;
+          top: 13px;
+          height: 20px;
+          width: 3px;
+          border-radius: 0 4px 4px 0;
+          background-color: var(--accent-color);
+        }
       }
     }
 
-    :deep(.el-sub-menu__title):hover {
-      background-color: rgba(64, 158, 255, 0.2) !important;
+    :deep(.el-sub-menu) {
+      .el-menu {
+        background-color: #ffffff !important;
+        padding: 2px 0;
+      }
+
+      .el-menu-item {
+        margin: 2px 12px 2px 24px;
+        padding-left: 20px !important;
+        height: 40px;
+        line-height: 40px;
+        font-size: 13px;
+        color: var(--el-text-color-secondary);
+
+        &.is-active {
+          background-color: var(--accent-color-light) !important;
+          color: var(--accent-color) !important;
+          font-weight: 600;
+        }
+      }
     }
 
-    :deep(.el-sub-menu .el-menu-item) {
-      padding-left: 50px !important;
-      height: 44px;
-      line-height: 44px;
-      min-width: auto;
-    }
-
-    // 菜单角标样式
+    // Badge styling
     .menu-badge {
       margin-left: 8px;
       
       :deep(.el-badge__content) {
-        background-color: #f56c6c;
+        background-color: #111111;
+        color: #ffffff;
         border: none;
-        font-size: 10px;
-        height: 16px;
-        line-height: 16px;
-        padding: 0 5px;
+        font-size: 9px;
+        height: 15px;
+        line-height: 15px;
+        padding: 0 4px;
       }
     }
 
