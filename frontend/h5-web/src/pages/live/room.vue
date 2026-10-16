@@ -404,7 +404,7 @@ const enterRoom = async () => { try { await enterLiveRoom(roomId.value); addSyst
 const leaveRoom = async () => { try { await leaveLiveRoom(roomId.value) } catch (e) { console.error('Leave room error:', e) } }
 
 const getWsBaseUrl = () => {
-  return (import.meta as any).env?.VITE_WS_URL || 'wss://zsh5.hezechenxiu.cn'
+  return (import.meta as any).env?.VITE_WS_URL || 'wss://saas.1e1e.cn'
 }
 
 const connectWebSocket = () => {

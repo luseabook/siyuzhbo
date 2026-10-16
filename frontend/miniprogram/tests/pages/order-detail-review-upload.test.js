@@ -63,7 +63,7 @@ describe('order detail review image upload', () => {
   })
 
   it('uploads local review images before submitting the review', async () => {
-    vi.spyOn(uploadService, 'uploadImages').mockResolvedValue(['https://saas.hezechenxiu.cn/uploads/images/review/review-1.png'])
+    vi.spyOn(uploadService, 'uploadImages').mockResolvedValue(['https://saas.1e1e.cn/uploads/images/review/review-1.png'])
     vi.spyOn(orderService, 'submitReview').mockResolvedValue({})
     const ctx = createPageContext(pageOptions)
 
@@ -76,7 +76,7 @@ describe('order detail review image upload', () => {
       product_id: 'product-1',
       rating: 5,
       content: '商品不错',
-      images: ['https://saas.hezechenxiu.cn/uploads/images/review/review-1.png'],
+      images: ['https://saas.1e1e.cn/uploads/images/review/review-1.png'],
       anonymous: false
     })
   })

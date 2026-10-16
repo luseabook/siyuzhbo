@@ -19,7 +19,7 @@ export const useUserStore = defineStore('user', () => {
     return (import.meta as any).env?.VITE_STATIC_URL || ''
     // #endif
     // #ifndef H5
-    return 'https://zsh5.hezechenxiu.cn'
+    return 'https://saas.1e1e.cn'
     // #endif
   }
 

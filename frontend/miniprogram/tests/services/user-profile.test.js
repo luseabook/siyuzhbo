@@ -33,6 +33,6 @@ describe('User profile service', () => {
     const result = await userService.uploadAvatar('wxfile://tmp/avatar.jpg')
 
     expect(uploadOptions.url).toContain('/upload/image?category=avatar')
-    expect(result.url).toBe('https://saas.hezechenxiu.cn/uploads/images/avatar/avatar-1.png')
+    expect(result.url).toBe('https://saas.1e1e.cn/uploads/images/avatar/avatar-1.png')
   })
 })

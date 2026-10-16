@@ -34,7 +34,7 @@ describe('diy product list freshness', () => {
             original_price: 19.9,
             sales: 28,
             stock: 500,
-            main_image: 'https://saas.hezechenxiu.cn/uploads/images/product/2026/05/29/fresh-toothpaste.png'
+            main_image: 'https://saas.1e1e.cn/uploads/images/product/2026/05/29/fresh-toothpaste.png'
           }
         }
       })
@@ -91,7 +91,7 @@ describe('diy product list freshness', () => {
       original_price: 19.9,
       sales: 28,
       stock: 500,
-      image: 'https://saas.hezechenxiu.cn/uploads/images/product/2026/05/29/fresh-toothpaste.png'
+      image: 'https://saas.1e1e.cn/uploads/images/product/2026/05/29/fresh-toothpaste.png'
     })
   })
 })

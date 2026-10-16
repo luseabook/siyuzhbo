@@ -34,6 +34,6 @@ describe('upload image service', () => {
 
     expect(uploadOptions.url).toContain('/upload/image?category=review')
     expect(uploadOptions.name).toBe('file')
-    expect(result.url).toBe('https://saas.hezechenxiu.cn/uploads/images/review/review-1.png')
+    expect(result.url).toBe('https://saas.1e1e.cn/uploads/images/review/review-1.png')
   })
 })

@@ -82,11 +82,11 @@ describe('user-info-modal', () => {
   it('uploads a chosen temporary avatar before saving user info', async () => {
     const userService = require('../../services/user')
     const uploadAvatar = vi.spyOn(userService, 'uploadAvatar').mockResolvedValue({
-      url: 'https://saas.hezechenxiu.cn/uploads/images/avatar/avatar-1.png'
+      url: 'https://saas.1e1e.cn/uploads/images/avatar/avatar-1.png'
     })
     const updateUserInfo = vi.spyOn(userService, 'updateUserInfo').mockResolvedValue({
       nickname: '罗伯特',
-      avatar: 'https://saas.hezechenxiu.cn/uploads/images/avatar/avatar-1.png'
+      avatar: 'https://saas.1e1e.cn/uploads/images/avatar/avatar-1.png'
     })
 
     global.wx.showLoading = vi.fn()
@@ -119,7 +119,7 @@ describe('user-info-modal', () => {
     expect(uploadAvatar).toHaveBeenCalledWith('wxfile://tmp/avatar.jpg')
     expect(updateUserInfo).toHaveBeenCalledWith({
       nickname: '罗伯特',
-      avatar: 'https://saas.hezechenxiu.cn/uploads/images/avatar/avatar-1.png'
+      avatar: 'https://saas.1e1e.cn/uploads/images/avatar/avatar-1.png'
     })
     expect(events.some(event => event.name === 'complete')).toBe(true)
   })

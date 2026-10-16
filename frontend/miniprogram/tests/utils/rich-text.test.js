@@ -28,7 +28,7 @@ describe('product detail rich text formatting', () => {
 
     const formatted = formatProductDescriptionRichText(html)
 
-    expect(formatted).toContain('src="https://saas.hezechenxiu.cn/uploads/images/2026/05/30/detail.png"')
+    expect(formatted).toContain('src="https://saas.1e1e.cn/uploads/images/2026/05/30/detail.png"')
     expect(formatted).not.toContain('src="/uploads/images/2026/05/30/detail.png"')
   })
 })

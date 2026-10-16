@@ -39,16 +39,16 @@ describe('Request Service - Media URL normalization', () => {
 
     const result = await get('/public/live/rooms', {}, { showError: false })
 
-    expect(result.data.cover).toBe('https://saas.hezechenxiu.cn/uploads/images/live-cover.png')
-    expect(result.data.anchor_avatar).toBe('https://saas.hezechenxiu.cn/uploads/images/avatar.png')
-    expect(result.data.play_url).toBe('https://saas.hezechenxiu.cn/streams/live/index.m3u8')
+    expect(result.data.cover).toBe('https://saas.1e1e.cn/uploads/images/live-cover.png')
+    expect(result.data.anchor_avatar).toBe('https://saas.1e1e.cn/uploads/images/avatar.png')
+    expect(result.data.play_url).toBe('https://saas.1e1e.cn/streams/live/index.m3u8')
     expect(result.data.images).toEqual([
-      'https://saas.hezechenxiu.cn/uploads/images/product-1.png',
-      'https://saas.hezechenxiu.cn/assets/images/default-product.png'
+      'https://saas.1e1e.cn/uploads/images/product-1.png',
+      'https://saas.1e1e.cn/assets/images/default-product.png'
     ])
-    expect(result.data.online_users[0].avatar).toBe('https://saas.hezechenxiu.cn/uploads/images/user-1.png')
+    expect(result.data.online_users[0].avatar).toBe('https://saas.1e1e.cn/uploads/images/user-1.png')
     expect(result.data.online_users[1].avatar).toBe('https://cdn.example.com/user-2.png')
-    expect(result.data.product.main_image).toBe('https://saas.hezechenxiu.cn/assets/images/default-product.png')
-    expect(result.data.product.cover).toBe('https://saas.hezechenxiu.cn/uploads/images/product-cover.png')
+    expect(result.data.product.main_image).toBe('https://saas.1e1e.cn/assets/images/default-product.png')
+    expect(result.data.product.cover).toBe('https://saas.1e1e.cn/uploads/images/product-cover.png')
   })
 })

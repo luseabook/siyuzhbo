@@ -3,13 +3,13 @@
 // 环境配置
 const ENV = {
   development: {
-    baseURL: 'https://saas.hezechenxiu.cn/api/v1',
-    wsURL: 'wss://saas.hezechenxiu.cn/ws',
+    baseURL: 'https://saas.1e1e.cn/api/v1',
+    wsURL: 'wss://saas.1e1e.cn/ws',
     tenantID: ''
   },
   production: {
-    baseURL: 'https://saas.hezechenxiu.cn/api/v1',
-    wsURL: 'wss://saas.hezechenxiu.cn/ws',
+    baseURL: 'https://saas.1e1e.cn/api/v1',
+    wsURL: 'wss://saas.1e1e.cn/ws',
     tenantID: ''
   }
 }
