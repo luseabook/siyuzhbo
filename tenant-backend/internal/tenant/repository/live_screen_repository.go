@@ -116,7 +116,8 @@ func (r *LiveScreenRepository) GetRealTimeData(ctx context.Context, tenantID, ro
 	
 	// Get room stats
 	roomQuery := fmt.Sprintf(`
-		SELECT view_count, like_count, sales_amount, order_count, started_at
+		SELECT view_count, like_count, sales_amount, order_count,
+		       started_at AT TIME ZONE current_setting('TimeZone')
 		FROM %s.live_rooms WHERE id = $1
 	`, schema)
 	
@@ -147,17 +148,20 @@ func (r *LiveScreenRepository) GetRealTimeData(ctx context.Context, tenantID, ro
 		orderCount = calculatedOrderCount
 	}
 
-	// Get comment count
-	commentQuery := fmt.Sprintf(`
-		SELECT COUNT(*) FROM %s.room_comments WHERE room_id = $1
-	`, schema)
+	// Get danmaku count from the WebSocket danmaku table (not room_comments,
+	// which stores the live-screen comment list).
 	var danmakuCount int
-	r.db.Pool().QueryRow(ctx, commentQuery, roomID).Scan(&danmakuCount)
+	if conn, connErr := r.db.WithSchema(ctx, schema); connErr == nil {
+		conn.QueryRow(ctx, `SELECT COUNT(*) FROM danmakus WHERE room_id = $1`, roomID).Scan(&danmakuCount)
+		conn.Release()
+	}
 
 	// Calculate duration
 	duration := 0
 	if startedAt != nil {
-		duration = int(time.Since(*startedAt).Seconds())
+		if d := int(time.Since(*startedAt).Seconds()); d > 0 {
+			duration = d
+		}
 	}
 
 	// Get online count from room_users table (if exists)
@@ -636,7 +640,7 @@ func (r *LiveScreenRepository) GetStreamStatus(ctx context.Context, tenantID, ro
 	
 	// Get room status to determine if streaming
 	query := fmt.Sprintf(`
-		SELECT status, started_at FROM %s.live_rooms WHERE id = $1
+		SELECT status, started_at AT TIME ZONE current_setting('TimeZone') FROM %s.live_rooms WHERE id = $1
 	`, schema)
 
 	var status string
@@ -649,7 +653,9 @@ func (r *LiveScreenRepository) GetStreamStatus(ctx context.Context, tenantID, ro
 	isStreaming := status == "live" || status == "pushing"
 	duration := 0
 	if startedAt != nil && isStreaming {
-		duration = int(time.Since(*startedAt).Seconds())
+		if d := int(time.Since(*startedAt).Seconds()); d > 0 {
+			duration = d
+		}
 	}
 
 	streamStatus := &models.StreamStatus{
@@ -1203,7 +1209,7 @@ func (r *LiveScreenRepository) GetAnchorStatus(ctx context.Context, tenantID, ro
 
 	// Get room info for live duration
 	roomQuery := fmt.Sprintf(`
-		SELECT status, started_at FROM %s.live_rooms WHERE id = $1
+		SELECT status, started_at AT TIME ZONE current_setting('TimeZone') FROM %s.live_rooms WHERE id = $1
 	`, schema)
 
 	var status string
@@ -1240,7 +1246,9 @@ func (r *LiveScreenRepository) GetAnchorStatus(ctx context.Context, tenantID, ro
 
 	// Calculate live duration
 	if startedAt != nil && anchorStatus.IsOnline {
-		anchorStatus.LiveDuration = int(time.Since(*startedAt).Seconds())
+		if d := int(time.Since(*startedAt).Seconds()); d > 0 {
+			anchorStatus.LiveDuration = d
+		}
 		anchorStatus.StartTime = startedAt
 	}
 

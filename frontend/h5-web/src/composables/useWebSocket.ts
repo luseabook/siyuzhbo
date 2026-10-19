@@ -218,10 +218,14 @@ export function useWebSocket(options: WebSocketOptions) {
    */
   function getWebSocketURL(): string {
     const userStore = useUserStore()
-    const baseUrl = import.meta.env.VITE_WS_BASE_URL || 'wss://api.example.com'
+    const baseUrl = import.meta.env.VITE_WS_BASE_URL || (
+      typeof location !== 'undefined' && location.host
+        ? `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}`
+        : 'wss://saas.1e1e.cn'
+    )
     const token = userStore.token || ''
     
-    return `${baseUrl}/ws/live?room_id=${roomId}&token=${token}`
+    return `${baseUrl}/ws/danmaku/${roomId}?token=${token}`
   }
 
   /**

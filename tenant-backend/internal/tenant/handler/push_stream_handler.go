@@ -181,12 +181,17 @@ func (h *PushStreamHandler) StopStreamMonitoring(c echo.Context) error {
 // GET /api/v1/operator/rooms/:id/stream/status
 // Requirements 17.4: Check stream status
 func (h *PushStreamHandler) GetStreamStatus(c echo.Context) error {
+	tenantID := getTenantID(c)
+	if tenantID == "" {
+		return echo.NewHTTPError(http.StatusBadRequest, "tenant context not found")
+	}
+
 	roomID := c.Param("id")
 	if roomID == "" {
 		return echo.NewHTTPError(http.StatusBadRequest, "room ID is required")
 	}
 
-	status, err := h.pushStreamService.GetStreamStatus(roomID)
+	status, err := h.pushStreamService.GetStreamStatus(c.Request().Context(), tenantID, roomID)
 	if err != nil {
 		return echo.NewHTTPError(http.StatusNotFound, err.Error())
 	}

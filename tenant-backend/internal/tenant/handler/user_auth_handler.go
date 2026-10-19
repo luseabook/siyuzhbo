@@ -2,12 +2,15 @@
 
 import (
 	"net/http"
+	"regexp"
 
 	"live-commerce-tenant/internal/tenant/service"
 	"live-commerce-tenant/pkg/middleware"
 
 	"github.com/labstack/echo/v4"
 )
+
+var phonePattern = regexp.MustCompile(`^1[3-9]\d{9}$`)
 
 type UserAuthHandler struct {
 	authService *service.UserAuthService
@@ -134,10 +137,26 @@ func (h *UserAuthHandler) SendCode(c echo.Context) error {
 			"message": "手机号不能为空",
 		})
 	}
+	if !phonePattern.MatchString(req.Phone) {
+		return c.JSON(http.StatusBadRequest, map[string]interface{}{
+			"code":    1,
+			"message": "手机号格式不正确",
+		})
+	}
 
-	// TODO: 实现短信发送逻辑
-	// 这里应该调用短信服务发送验证码
-	// 暂时返回成功，实际生产环境需要实现
+	tenantSchema := middleware.GetSchema(c)
+	if err := h.authService.SendVerificationCode(c.Request().Context(), tenantSchema, req.Phone); err != nil {
+		if err == service.ErrSMSNotReady {
+			return c.JSON(http.StatusServiceUnavailable, map[string]interface{}{
+				"code":    1,
+				"message": "短信服务未配置，暂时无法发送验证码",
+			})
+		}
+		return c.JSON(http.StatusTooManyRequests, map[string]interface{}{
+			"code":    1,
+			"message": err.Error(),
+		})
+	}
 
 	return c.JSON(http.StatusOK, map[string]interface{}{
 		"code":    0,

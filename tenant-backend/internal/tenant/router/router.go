@@ -954,6 +954,9 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 
 	// Initialize user auth service with shop config service for WeChat login
 	userAuthService := service.NewUserAuthService(db, log, shopConfigService, userJWTSecret)
+	if redisClient != nil {
+		userAuthService.SetCodeStore(service.NewVerificationCodeStore(redisClient))
+	}
 	userAuthHandler := handler.NewUserAuthHandler(userAuthService)
 
 	registerUserAuthRoutes(api, user, userAuthHandler)

@@ -6,10 +6,13 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"os"
+	"strings"
 	"time"
 
 	"live-commerce-tenant/pkg/database"
 	"live-commerce-tenant/pkg/logger"
+	"live-commerce-tenant/pkg/sms"
 	"live-commerce-tenant/pkg/wechat"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -23,6 +26,12 @@ type UserAuthService struct {
 	jwtSecret      string
 	jwtExpireHours int
 	jwtConfigSvc   *JWTConfigService // For SaaS multi-tenant JWT support
+	codeStore      *VerificationCodeStore
+}
+
+// SetCodeStore wires the Redis-backed verification code store used by phone login.
+func (s *UserAuthService) SetCodeStore(store *VerificationCodeStore) {
+	s.codeStore = store
 }
 
 // NewUserAuthService creates a new user auth service
@@ -83,10 +92,18 @@ type UserLoginResponse struct {
 
 // PhoneLogin handles phone + verification code login
 func (s *UserAuthService) PhoneLogin(ctx context.Context, tenantSchema, phone, code string) (*UserLoginResponse, error) {
-	// TODO: Verify SMS code with SMS service
-	// Skip verification for now, implement in production
 	if code == "" {
 		return nil, errors.New("verification code is required")
+	}
+
+	// A code only counts if it was issued for this tenant and phone and has not
+	// expired. Any non-empty code must not be accepted.
+	tenantID := database.GetTenantIDFromSchema(tenantSchema)
+	if s.codeStore == nil {
+		return nil, ErrSMSNotReady
+	}
+	if err := s.codeStore.Verify(ctx, tenantID, phone, code); err != nil {
+		return nil, err
 	}
 
 	// Find or create user
@@ -96,7 +113,6 @@ func (s *UserAuthService) PhoneLogin(ctx context.Context, tenantSchema, phone, c
 	}
 
 	// Generate JWT token with tenant-specific secret
-	tenantID := database.GetTenantIDFromSchema(tenantSchema)
 	token, err := s.generateTokenForTenant(ctx, user.ID, tenantSchema, tenantID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate token: %w", err)
@@ -106,6 +122,65 @@ func (s *UserAuthService) PhoneLogin(ctx context.Context, tenantSchema, phone, c
 		Token: token,
 		User:  user,
 	}, nil
+}
+
+// SendVerificationCode issues a code and delivers it through the tenant's SMS
+// provider. It fails closed when no provider is configured.
+func (s *UserAuthService) SendVerificationCode(ctx context.Context, tenantSchema, phone string) error {
+	if s.codeStore == nil {
+		return ErrSMSNotReady
+	}
+
+	tenantID := database.GetTenantIDFromSchema(tenantSchema)
+	code, err := s.codeStore.Issue(ctx, tenantID, phone)
+	if err != nil {
+		return err
+	}
+	if err := s.sendSMS(ctx, tenantSchema, phone, code); err != nil {
+		s.codeStore.Discard(ctx, tenantID, phone)
+		return err
+	}
+	return nil
+}
+
+// sendSMS delivers the code through the tenant's configured provider.
+func (s *UserAuthService) sendSMS(ctx context.Context, tenantSchema, phone, code string) error {
+	templateCode := strings.TrimSpace(os.Getenv("SMS_VERIFY_TEMPLATE_CODE"))
+	if templateCode == "" {
+		return ErrSMSNotReady
+	}
+
+	conn, err := s.db.WithSchema(ctx, tenantSchema)
+	if err != nil {
+		return ErrSMSNotReady
+	}
+	defer conn.Release()
+
+	var provider, accessKeyID, accessKeySecret, signName string
+	var enabled bool
+	err = conn.QueryRow(ctx, `
+		SELECT provider, access_key_id, access_key_secret, sign_name, enabled
+		FROM sms_config WHERE enabled = true ORDER BY is_primary DESC LIMIT 1
+	`).Scan(&provider, &accessKeyID, &accessKeySecret, &signName, &enabled)
+	if err != nil || !enabled || accessKeyID == "" || accessKeySecret == "" || signName == "" {
+		return ErrSMSNotReady
+	}
+	if provider != "" && provider != "aliyun" {
+		return fmt.Errorf("unsupported SMS provider: %s", provider)
+	}
+
+	client, err := sms.NewClient(sms.Config{
+		AccessKeyID:     accessKeyID,
+		AccessKeySecret: accessKeySecret,
+		SignName:        signName,
+	})
+	if err != nil {
+		return err
+	}
+	if err := client.SendSMS(ctx, phone, templateCode, map[string]string{"code": code}); err != nil {
+		return fmt.Errorf("failed to send verification code: %w", err)
+	}
+	return nil
 }
 
 // WxMiniProgramLogin handles WeChat mini program login

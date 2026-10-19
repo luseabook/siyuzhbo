@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -166,22 +167,23 @@ func (s *PushStreamService) RequestPushURL(ctx context.Context, tenantID, roomID
 	}
 	defer resp.Body.Close()
 
-	// Handle error responses
+	// Handle error responses. The admin service reports permission and quota
+	// failures with 403 or 402, so both statuses must be mapped here; matching
+	// on substrings keeps this working when the admin wording changes slightly.
 	if resp.StatusCode != http.StatusOK {
 		var errResp struct {
 			Message string `json:"message"`
 		}
 		json.NewDecoder(resp.Body).Decode(&errResp)
-		
+
 		switch resp.StatusCode {
-		case http.StatusForbidden:
-			if errResp.Message == "push permission disabled" {
+		case http.StatusForbidden, http.StatusPaymentRequired:
+			switch {
+			case strings.Contains(errResp.Message, "push permission"):
 				return nil, ErrPushDisabled
-			}
-			if errResp.Message == "insufficient traffic" {
+			case strings.Contains(errResp.Message, "traffic"):
 				return nil, ErrInsufficientTraffic
-			}
-			if errResp.Message == "insufficient balance" {
+			case strings.Contains(errResp.Message, "balance"):
 				return nil, ErrInsufficientBalance
 			}
 		}
@@ -468,23 +470,28 @@ func (s *PushStreamService) StopStreamMonitoring(roomID string) {
 	s.log.Info("Stream monitoring stopped", "room_id", roomID)
 }
 
-// GetStreamStatus gets the current stream status for a room
-func (s *PushStreamService) GetStreamStatus(roomID string) (*models.StreamStatus, error) {
+// GetStreamStatus gets the current stream status for a room.
+// The room row lives in the tenant schema, not in an admin schema.
+func (s *PushStreamService) GetStreamStatus(ctx context.Context, tenantID, roomID string) (*models.StreamStatus, error) {
 	// 首先检查内存中的监控状态
 	s.statusMu.RLock()
 	status, ok := s.streamStatus[roomID]
 	s.statusMu.RUnlock()
 
-	if ok {
+	if ok && status != nil {
 		return status, nil
 	}
 
-	// 如果内存中没有，从 admin.live_rooms 查询直播间状态
-	// 因为阿里云回调更新的是 admin schema 中的状态
-	ctx := context.Background()
+	// 在租户 schema 的连接上查询，避免自行拼接标识符
+	conn, err := s.db.WithSchema(ctx, database.GetSchemaName(tenantID))
+	if err != nil {
+		return &models.StreamStatus{RoomID: roomID, LastCheck: time.Now()}, nil
+	}
+	defer conn.Release()
+
 	var roomStatus string
-	query := `SELECT status FROM admin.live_rooms WHERE id = $1`
-	err := s.db.Pool().QueryRow(ctx, query, roomID).Scan(&roomStatus)
+	var startedAt *time.Time
+	err = conn.QueryRow(ctx, `SELECT status, started_at AT TIME ZONE current_setting('TimeZone') FROM live_rooms WHERE id = $1`, roomID).Scan(&roomStatus, &startedAt)
 	if err != nil {
 		// 直播间不存在，返回默认状态
 		return &models.StreamStatus{
@@ -494,14 +501,20 @@ func (s *PushStreamService) GetStreamStatus(roomID string) (*models.StreamStatus
 		}, nil
 	}
 
-	// 根据直播间状态判断是否在推流
 	isStreaming := roomStatus == "live" || roomStatus == "pushing"
-
-	return &models.StreamStatus{
+	result := &models.StreamStatus{
 		RoomID:      roomID,
 		IsStreaming: isStreaming,
+		StartTime:   startedAt,
 		LastCheck:   time.Now(),
-	}, nil
+	}
+	if startedAt != nil && isStreaming {
+		if d := int(time.Since(*startedAt).Seconds()); d > 0 {
+			result.Duration = d
+		}
+	}
+
+	return result, nil
 }
 
 // monitorStream monitors stream status periodically
