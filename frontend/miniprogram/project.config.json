@@ -65,6 +65,22 @@
       {
         "value": "node_modules",
         "type": "folder"
+      },
+      {
+        "value": ".mimosa",
+        "type": "folder"
+      },
+      {
+        "value": "package-lock.json",
+        "type": "file"
+      },
+      {
+        "value": ".gitignore",
+        "type": "file"
+      },
+      {
+        "value": "assets/images/products",
+        "type": "folder"
       }
     ],
     "include": []
