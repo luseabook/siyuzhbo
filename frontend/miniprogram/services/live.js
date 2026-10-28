@@ -60,6 +60,17 @@ async function enterRoom(roomId) {
 }
 
 /**
+ * 续期播放地址（签名地址会过期，长时间观看需要重新获取）
+ * @param {string} roomId - 直播间ID
+ * @returns {Promise<{play_url: string, rts_url: string, expire_in: number}>}
+ */
+async function renewPlayUrl(roomId) {
+  const url = apiConfig.paths.live.playUrl.replace(':id', roomId)
+  const res = await post(url)
+  return res.data || res
+}
+
+/**
  * 检查用户在直播间的状态（禁言/拉黑）
  * @param {string} roomId - 直播间ID
  * @returns {Promise<{is_muted: boolean, is_banned: boolean}>}
@@ -289,6 +300,7 @@ module.exports = {
   getLiveRooms,
   getRoomDetail,
   enterRoom,
+  renewPlayUrl,
   checkUserStatus,
   getRoomProducts,
   subscribeReminder,

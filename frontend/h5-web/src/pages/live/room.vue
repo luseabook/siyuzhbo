@@ -271,7 +271,7 @@
 <script setup lang="ts">
 import { ref, computed, onUnmounted, nextTick } from 'vue'
 import { onLoad, onUnload, onShow, onHide, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app'
-import { getLiveRoomDetail, getLiveRoomExternalProduct, enterLiveRoom, leaveLiveRoom, likeLiveRoom, getLiveRoomProducts, sendComment, getRedPacketInfo, getActiveRedPackets } from '../../api'
+import { getLiveRoomDetail, getLiveRoomExternalProduct, enterLiveRoom, leaveLiveRoom, likeLiveRoom, getLiveRoomProducts, sendComment, getRedPacketInfo, getActiveRedPackets, renewLivePlayUrl } from '../../api'
 import { buildExternalLinkWebViewRoute, isSupportedExternalLinkUrl, sanitizeExternalLinkUrl } from '../../utils/externalLink'
 import { getShareParams } from '../../utils/promoter'
 import { useFeatureSwitchStore } from '../../store/featureSwitch'
@@ -379,9 +379,28 @@ onUnmounted(() => { cleanup() })
 
 const initRoom = async () => {
   loading.value = true
-  try { await Promise.all([fetchRoomInfo(), fetchProducts(), enterRoom(), fetchActiveRedPackets(), fetchRTCStatus()]); connectWebSocket(); startRedPacketPolling() }
+  try { await Promise.all([fetchRoomInfo(), fetchProducts(), enterRoom(), fetchActiveRedPackets(), fetchRTCStatus()]); connectWebSocket(); startRedPacketPolling(); startPlayUrlRenewal() }
   catch (e) { console.error('Init room error:', e); uni.showToast({ title: '加载失败', icon: 'none' }) }
   finally { loading.value = false }
+}
+
+// 播放地址带签名，有效期有限；长时观看需在过期前换新地址。
+let playUrlRenewalTimer: ReturnType<typeof setInterval> | null = null
+const startPlayUrlRenewal = () => {
+  stopPlayUrlRenewal()
+  playUrlRenewalTimer = setInterval(async () => {
+    if (!roomId.value) return
+    try {
+      const res: any = await renewLivePlayUrl(roomId.value)
+      const next = res?.play_url || res?.data?.play_url
+      if (next && next !== roomInfo.value.play_url) {
+        roomInfo.value = { ...roomInfo.value, play_url: next }
+      }
+    } catch (e) { console.warn('Play URL renewal failed:', e) }
+  }, 25 * 60 * 1000)
+}
+const stopPlayUrlRenewal = () => {
+  if (playUrlRenewalTimer) { clearInterval(playUrlRenewalTimer); playUrlRenewalTimer = null }
 }
 
 const fetchRoomInfo = async () => {
@@ -851,7 +870,7 @@ const onPlayerReady = () => { loading.value = false }
 const onPlayerWaiting = () => { loading.value = true }
 
 const formatNumber = (num: number) => { if (!num) return '0'; if (num >= 10000) return (num / 10000).toFixed(1) + 'w'; return num.toString() }
-const cleanup = () => { disconnectWebSocket(); stopRedPacketPolling(); leaveRoom() }
+const cleanup = () => { disconnectWebSocket(); stopRedPacketPolling(); stopPlayUrlRenewal(); leaveRoom() }
 
 onShareAppMessage(() => { const shareParams = getShareParams(`/pages/live/room?room_id=${roomId.value}`); return { title: roomInfo.value.name || '精彩直播', path: shareParams.path, imageUrl: roomInfo.value.cover } })
 onShareTimeline(() => { const shareParams = getShareParams(`/pages/live/room?room_id=${roomId.value}`); return { title: roomInfo.value.name || '精彩直播', query: shareParams.query, imageUrl: roomInfo.value.cover } })

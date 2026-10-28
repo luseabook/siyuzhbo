@@ -328,6 +328,7 @@ Page({
     this.clearCooldownTimer()
     this.clearWatchTimer()
     this.clearFloatingRedPacketTimer()
+    this.clearPlayUrlRenewal()
     // 关闭WebSocket
     if (this.ws) {
       this.ws.destroy()
@@ -547,6 +548,11 @@ Page({
 
       // 连接WebSocket - Requirements 11.1
       this.connectWebSocket()
+
+      // 播放地址签名会过期，开播状态下定期换新
+      if (playUrl) {
+        this.startPlayUrlRenewal()
+      }
 
     } catch (e) {
       console.error('初始化直播间失败:', e)
@@ -939,6 +945,41 @@ Page({
       this.playerStartTimer = null
       this.startPlayerPlayback()
     }, 300)
+  },
+
+  /**
+   * 播放地址带签名，有效期有限。开播前提前换新地址，
+   * 避免长时间观看时中途拉流失败。
+   */
+  startPlayUrlRenewal() {
+    this.clearPlayUrlRenewal()
+
+    const renew = async () => {
+      if (this.data.isLiveEnded || !this.data.playUrl) {
+        return
+      }
+      try {
+        const res = await liveService.renewPlayUrl(this.data.roomId)
+        const playUrl = res && (res.play_url || res.playUrl)
+        if (!playUrl || playUrl === this.data.playUrl) {
+          return
+        }
+        this.setDataOptimized({ playUrl })
+        this.queuePlayerPlayback(playUrl)
+      } catch (e) {
+        console.warn('播放地址续期失败，将在下次重试:', e)
+      }
+    }
+
+    // 签名默认 1 小时，25 分钟换一次留足余量
+    this.playUrlRenewalTimer = setInterval(renew, 25 * 60 * 1000)
+  },
+
+  clearPlayUrlRenewal() {
+    if (this.playUrlRenewalTimer) {
+      clearInterval(this.playUrlRenewalTimer)
+      this.playUrlRenewalTimer = null
+    }
   },
 
   clearPlayerStartTimer() {

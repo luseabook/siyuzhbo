@@ -15,6 +15,7 @@ import (
 
 	"live-commerce-tenant/api/models"
 	"live-commerce-tenant/internal/tenant/repository"
+	"live-commerce-tenant/pkg/crypto"
 	"live-commerce-tenant/pkg/database"
 	"live-commerce-tenant/pkg/logger"
 )
@@ -37,6 +38,7 @@ type PushStreamConfig struct {
 	RequestTimeout     time.Duration // HTTP request timeout
 	ExpiryWarningTime  time.Duration // Time before expiry to warn (default 5 minutes)
 	StatusCheckInterval time.Duration // Interval for status checks (default 30 seconds)
+	EncryptionKey      string        // Key used to decrypt LIVE config values stored in admin.system_configs
 }
 
 // PushStreamService handles push stream management for tenant system
@@ -335,7 +337,7 @@ func (s *PushStreamService) getLiveConfig() (*liveConfigCache, error) {
 		AppName: "live", // 默认值
 	}
 
-	for rows.Next() {
+		for rows.Next() {
 		var key, value string
 		if err := rows.Scan(&key, &value); err != nil {
 			continue
@@ -344,13 +346,31 @@ func (s *PushStreamService) getLiveConfig() (*liveConfigCache, error) {
 		case "pull_domain":
 			config.PlayDomain = value
 		case "pull_auth_key":
-			config.PlayAuthKey = value
+			config.PlayAuthKey = s.decryptIfPossible(value)
 		case "app_name":
 			config.AppName = value
 		}
 	}
 
 	return config, nil
+}
+
+// decryptIfPossible returns the plaintext for a value that may be stored
+// AES-encrypted. Plain values fail the auth tag check and are returned as-is,
+// so this is safe for both encrypted and legacy plaintext configs.
+func (s *PushStreamService) decryptIfPossible(value string) string {
+	if value == "" || s.config.EncryptionKey == "" {
+		return value
+	}
+	encryptor, err := crypto.NewEncryptor(s.config.EncryptionKey)
+	if err != nil {
+		return value
+	}
+	plain, err := encryptor.Decrypt(value)
+	if err != nil {
+		return value
+	}
+	return plain
 }
 
 // generateAliyunAuthKey generates Aliyun A-type authentication key
@@ -377,6 +397,29 @@ func (s *PushStreamService) RefreshPushURL(ctx context.Context, tenantID, roomID
 
 	// Request new push URL
 	return s.RequestPushURL(ctx, tenantID, roomID)
+}
+
+// RenewPlayURL returns a playable URL for a live room, requesting a fresh
+// signed URL from the admin service when the cached one has expired or is
+// about to. Viewers stay in the room for longer than a single signed URL
+// lives, so the client refreshes through this path before playback breaks.
+func (s *PushStreamService) RenewPlayURL(ctx context.Context, tenantID, roomID string) (*models.PushURLInfo, error) {
+	info, err := s.GetCachedPushURL(roomID)
+	if err == nil && info != nil && info.PlayURL != "" {
+		if time.Until(info.ExpireTime) > s.config.ExpiryWarningTime {
+			return info, nil
+		}
+	}
+
+	refreshed, err := s.RefreshPushURL(ctx, tenantID, roomID)
+	if err != nil {
+		if info != nil && info.PlayURL != "" {
+			// Renewal failed but the previous signature is still valid.
+			return info, nil
+		}
+		return nil, err
+	}
+	return refreshed, nil
 }
 
 // CheckPushURLExpiry checks if push URL is about to expire and triggers warning

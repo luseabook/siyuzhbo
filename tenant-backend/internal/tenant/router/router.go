@@ -148,7 +148,8 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 
 	// Initialize push stream service first (needed by liveRoomHandler)
 	pushStreamConfig := service.PushStreamConfig{
-		AdminBaseURL: adminBaseURL,
+		AdminBaseURL:  adminBaseURL,
+		EncryptionKey: cfg.EncryptionKey,
 	}
 	pushStreamService := service.NewPushStreamService(db, log, pushStreamConfig, nil)
 
@@ -172,6 +173,11 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 
 	// DIY config handler (需要提前初始化，因为公开路由也会用到)
 	diyService := service.NewDIYService(db, log)
+	// 公开首页也会做功能开关过滤（审核模式/关闭直播），
+	// 这里注入带 Redis 缓存的读取器，避免每次请求都查 feature_switch_configs
+	if redisClient != nil {
+		diyService.SetFeatureSwitchReader(service.NewCachedFeatureSwitchService(db, redisClient, log))
+	}
 	diyConfigHandler := handler.NewDIYConfigHandler(diyService)
 	// DIY handler 需要 shopConfigService 和 db 来获取店铺轮播图
 	diyHandler := handler.NewDIYHandler(diyService, shopConfigService, db)
@@ -240,6 +246,7 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 	publicLiveAuth.GET("/rooms/:id", liveRoomHandler.UserGetRoom)                  // Get live room detail
 	publicLiveAuth.GET("/rooms/:id/products", roomProductHandler.UserListProducts) // Get room products
 	publicLiveAuth.POST("/rooms/:id/enter", liveRoomHandler.UserEnterRoom)         // Enter room
+	publicLiveAuth.POST("/rooms/:id/play-url", liveRoomHandler.UserRenewPlayURL)    // Renew play URL before it expires
 	publicLiveAuth.POST("/rooms/:id/leave", liveRoomHandler.UserLeaveRoom)         // Leave room
 	publicLiveAuth.POST("/rooms/:id/like", liveRoomHandler.UserLikeRoom)           // Like room
 

@@ -76,6 +76,7 @@ export const getLiveRoomExternalProduct = (id: string) => publicGet(`/live/rooms
 export const getLiveRoomProducts = (id: string) => publicGet(`/live/rooms/${id}/products`)
 export const getExplainingProduct = (id: string) => publicGet(`/live/rooms/${id}/products/explaining`)
 export const enterLiveRoom = (id: string) => publicPost(`/live/rooms/${id}/enter`)
+export const renewLivePlayUrl = (id: string) => publicPost(`/live/rooms/${id}/play-url`)
 export const leaveLiveRoom = (id: string) => publicPost(`/live/rooms/${id}/leave`)
 export const likeLiveRoom = (id: string) => publicPost(`/live/rooms/${id}/like`)
 export const sendComment = (id: string, data: any) => post(`/live/rooms/${id}/comments`, data)

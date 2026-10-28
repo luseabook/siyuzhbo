@@ -38,11 +38,12 @@ func (r *PushURLRepository) CreateLog(ctx context.Context, log *models.PushURLLo
 	log.CreatedAt = time.Now()
 
 	query := `
-		INSERT INTO admin.push_url_logs (id, tenant_id, room_id, push_url, stream_name, expire_time, status, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		INSERT INTO admin.push_url_logs (id, tenant_id, room_id, push_url, play_url, rts_url, stream_name, expire_time, status, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 	`
 	_, err := r.db.Pool().Exec(ctx, query,
 		log.ID, log.TenantID, log.RoomID, log.PushURL,
+		log.PlayURL, log.RtsURL,
 		log.StreamName, log.ExpireTime, log.Status, log.CreatedAt,
 	)
 	if err != nil {

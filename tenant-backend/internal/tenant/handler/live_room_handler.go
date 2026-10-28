@@ -839,6 +839,48 @@ func (h *LiveRoomHandler) UserEnterRoom(c echo.Context) error {
 	})
 }
 
+// UserRenewPlayURL returns a freshly signed play URL so a viewer who is still
+// watching does not lose playback when the previous signature expires.
+// POST /api/v1/user/live/rooms/:id/play-url
+func (h *LiveRoomHandler) UserRenewPlayURL(c echo.Context) error {
+	tenantID := getTenantID(c)
+	if tenantID == "" {
+		return echo.NewHTTPError(http.StatusBadRequest, "tenant context not found")
+	}
+
+	id := c.Param("id")
+	if id == "" {
+		return echo.NewHTTPError(http.StatusBadRequest, "room ID is required")
+	}
+
+	room, err := h.liveRoomService.GetByID(c.Request().Context(), tenantID, id)
+	if err != nil {
+		if err == repository.ErrLiveRoomNotFound {
+			return echo.NewHTTPError(http.StatusNotFound, "live room not found")
+		}
+		return echo.NewHTTPError(http.StatusInternalServerError, "failed to get live room")
+	}
+	if room.Status != models.LiveRoomStatusLive && room.Status != models.LiveRoomStatusPushing {
+		return echo.NewHTTPError(http.StatusConflict, "live room is not streaming")
+	}
+
+	if h.pushStreamService == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "push stream service unavailable")
+	}
+
+	info, err := h.pushStreamService.RenewPlayURL(c.Request().Context(), tenantID, id)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, "failed to renew play url")
+	}
+
+	return c.JSON(http.StatusOK, map[string]interface{}{
+		"play_url":   info.PlayURL,
+		"rts_url":    info.RtsURL,
+		"expire_in":  info.ExpireIn,
+		"expire_time": info.ExpireTime,
+	})
+}
+
 // UserLikeRoom handles user liking a room
 // POST /api/v1/user/live/rooms/:id/like
 func (h *LiveRoomHandler) UserLikeRoom(c echo.Context) error {

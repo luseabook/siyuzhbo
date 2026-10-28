@@ -62,6 +62,7 @@ module.exports = {
       list: '/public/live/rooms',
       detail: '/user/live/rooms/:id',
       enter: '/user/live/rooms/:id/enter',
+      playUrl: '/user/live/rooms/:id/play-url',
       products: '/user/live/rooms/:id/products',
       userStatus: '/user/live/rooms/:id/user-status'
     },
