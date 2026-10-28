@@ -242,19 +242,20 @@ func GetStreamName(tenantID, roomID string) string {
 
 // ParseStreamName parses tenant ID and room ID from stream name
 // Stream name format: {tenant_id}_{room_id}
+//
+// Tenant IDs may themselves contain underscores (e.g. "dev_tenant_001") while
+// room IDs are UUIDs and contain only hyphens, so the separator is the LAST
+// underscore, not the first.
 func ParseStreamName(streamName string) (tenantID, roomID string, err error) {
 	if streamName == "" {
 		return "", "", fmt.Errorf("empty stream name")
 	}
-	
-	// Find the first underscore to split tenant_id and room_id
-	// tenant_id is a 32-char hex string without underscores
-	// room_id is a UUID with hyphens but no underscores
-	idx := strings.Index(streamName, "_")
+
+	idx := strings.LastIndex(streamName, "_")
 	if idx <= 0 || idx >= len(streamName)-1 {
 		return "", "", fmt.Errorf("invalid stream name format: %s", streamName)
 	}
-	
+
 	return streamName[:idx], streamName[idx+1:], nil
 }
 

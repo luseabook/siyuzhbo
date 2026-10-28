@@ -111,13 +111,14 @@ func (h *LiveCallbackHandler) onPublish(cb *aliyun.StreamCallback, update *aliyu
 
 	ctx := context.Background()
 
-	// Update push URL log status to 'used' and get group_id
+	// Mark the push URL log used; its id identifies this push session, since
+	// push_url_logs has no group_id column.
 	var groupID string
 	query := `
 		UPDATE admin.push_url_logs 
 		SET status = 'used', used_at = NOW() 
 		WHERE stream_name = $1 AND status = 'generated'
-		RETURNING group_id
+		RETURNING id
 	`
 	err := h.db.Pool().QueryRow(ctx, query, cb.Stream).Scan(&groupID)
 	if err != nil {
@@ -129,6 +130,12 @@ func (h *LiveCallbackHandler) onPublish(cb *aliyun.StreamCallback, update *aliyu
 	// Update tenant schema live room status and create push data record
 	if update.TenantID != "" && update.RoomID != "" {
 		schemaName := "tenant_" + update.TenantID
+		// The tenant id comes from the stream name, so validate it before it is
+		// interpolated into SQL as a schema identifier.
+		if err := database.ValidateSchemaName(schemaName); err != nil {
+			h.log.Warn("Rejected callback with invalid tenant id", "tenant_id", update.TenantID, "error", err)
+			return nil
+		}
 		
 		// Update room status
 		roomQuery := `UPDATE ` + schemaName + `.live_rooms SET status = 'live', started_at = NOW() WHERE id = $1`
@@ -195,6 +202,10 @@ func (h *LiveCallbackHandler) onPublishDone(cb *aliyun.StreamCallback, update *a
 	// Update tenant schema live room status and get push data info
 	if update.TenantID != "" && update.RoomID != "" {
 		schemaName := "tenant_" + update.TenantID
+		if err := database.ValidateSchemaName(schemaName); err != nil {
+			h.log.Warn("Rejected callback with invalid tenant id", "tenant_id", update.TenantID, "error", err)
+			return nil
+		}
 		
 		// Update room status
 		roomQuery := `UPDATE ` + schemaName + `.live_rooms SET status = 'ended', ended_at = NOW() WHERE id = $1`
@@ -306,6 +317,10 @@ func (h *LiveCallbackHandler) onRecordDone(cb *aliyun.StreamCallback, update *al
 	// Store recording URL in tenant schema
 	if update.TenantID != "" && update.RoomID != "" && update.RecordURL != "" {
 		schemaName := "tenant_" + update.TenantID
+		if err := database.ValidateSchemaName(schemaName); err != nil {
+			h.log.Warn("Rejected callback with invalid tenant id", "tenant_id", update.TenantID, "error", err)
+			return nil
+		}
 		recordQuery := `
 			INSERT INTO ` + schemaName + `.live_recordings (room_id, record_url, created_at)
 			VALUES ($1, $2, NOW())
