@@ -18,6 +18,24 @@
         <el-tag :type="statusTagType" size="small">{{ statusText }}</el-tag>
       </div>
       <div class="header-right">
+        <el-button
+          v-if="room.status === 'pending'"
+          type="success"
+          size="small"
+          :loading="startLiveLoading"
+          @click="handleStartLive"
+        >
+          开始直播
+        </el-button>
+        <el-button
+          v-else-if="room.status === 'live' || room.status === 'pushing'"
+          type="warning"
+          size="small"
+          :loading="endLiveLoading"
+          @click="handleEndLive"
+        >
+          结束直播
+        </el-button>
         <span class="current-date">{{ currentDate }}</span>
         <span class="current-time">{{ currentTime }}</span>
         <el-tag :type="connectionTagType" size="small">{{ connectionStatusText }}</el-tag>
@@ -350,7 +368,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { VideoCamera, MoreFilled, Close } from '@element-plus/icons-vue'
 import { 
   useLiveWebSocket, 
@@ -365,6 +383,8 @@ import {
   clearRoomExternalProduct,
   getLiveRoom,
   getPushURL,
+  startLive,
+  endLive,
   sendScreenMessage,
   getScreenUsers,
   muteUser as muteUserApi,
@@ -396,6 +416,8 @@ const centerTab = ref('control')
 
 // Room data
 const room = ref<Partial<LiveRoom>>({ id: roomId, name: '加载中...' })
+const startLiveLoading = ref(false)
+const endLiveLoading = ref(false)
 
 // 播放器相关
 const playUrl = ref('')
@@ -1044,6 +1066,48 @@ function sendAnnouncement() {
 
 function deleteAnnouncement(id: string) {
   announcements.value = announcements.value.filter(a => a.id !== id)
+}
+
+async function handleStartLive() {
+  try {
+    await ElMessageBox.confirm('确定要开始直播吗？开播后用户即可在小程序看到该直播间。', '提示', {
+      confirmButtonText: '开始直播',
+      cancelButtonText: '取消',
+      type: 'info',
+    })
+    startLiveLoading.value = true
+    await startLive(roomId)
+    ElMessage.success('直播已开始')
+    await loadRoomData()
+  } catch (error) {
+    if (error !== 'cancel') {
+      ElMessage.error('开始直播失败')
+      console.error('Failed to start live:', error)
+    }
+  } finally {
+    startLiveLoading.value = false
+  }
+}
+
+async function handleEndLive() {
+  try {
+    await ElMessageBox.confirm('确定要结束直播吗？这将强制断开推流连接，结束后无法恢复。', '提示', {
+      confirmButtonText: '结束直播',
+      cancelButtonText: '取消',
+      type: 'warning',
+    })
+    endLiveLoading.value = true
+    await endLive(roomId)
+    ElMessage.success('直播已结束')
+    await loadRoomData()
+  } catch (error) {
+    if (error !== 'cancel') {
+      ElMessage.error('结束直播失败')
+      console.error('Failed to end live:', error)
+    }
+  } finally {
+    endLiveLoading.value = false
+  }
 }
 
 // Load room data

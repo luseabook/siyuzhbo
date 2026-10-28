@@ -115,6 +115,7 @@
           <template #default="{ row }">
             <div class="action-buttons">
               <el-button size="small" type="primary" @click="goToScreen(row)">中控台</el-button>
+              <el-button v-if="row.type === 'video' && row.status === 'pending'" size="small" type="success" @click="handleStartLive(row)">开始直播</el-button>
               <el-button v-if="row.type === 'video' && row.status !== 'ended'" size="small" type="info" @click="handlePushStream(row)">推流地址</el-button>
               <el-button v-if="row.status === 'live' || row.status === 'pushing'" size="small" type="warning" @click="handleEndLive(row)">结束直播</el-button>
               <el-button size="small" @click="handleShare(row)">分享</el-button>
@@ -224,6 +225,7 @@ import {
   getLiveRooms,
   deleteLiveRoom,
   copyLiveRoom,
+  startLive,
   endLive,
   setRoomVisibility,
   setRoomRts
@@ -441,6 +443,24 @@ function handleConfig(row: LiveRoom) {
 function handleConfigSuccess() {
   // Optionally reload rooms to reflect any changes
   loadRooms()
+}
+
+async function handleStartLive(row: LiveRoom) {
+  try {
+    await ElMessageBox.confirm('确定要开始直播吗？开播后用户即可在小程序看到该直播间。', '提示', {
+      confirmButtonText: '开始直播',
+      cancelButtonText: '取消',
+      type: 'info'
+    })
+    await startLive(row.id)
+    ElMessage.success('直播已开始')
+    loadRooms()
+  } catch (error) {
+    if (error !== 'cancel') {
+      ElMessage.error('开始直播失败')
+      console.error('Failed to start live:', error)
+    }
+  }
 }
 
 async function handleEndLive(row: LiveRoom) {

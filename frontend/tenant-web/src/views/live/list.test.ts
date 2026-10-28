@@ -17,6 +17,7 @@ vi.mock('@/api/live', () => ({
   getLiveRooms: vi.fn(),
   deleteLiveRoom: vi.fn(),
   copyLiveRoom: vi.fn(),
+  startLive: vi.fn(),
   endLive: vi.fn(),
   setRoomVisibility: vi.fn(),
   setRoomRts: vi.fn(),
