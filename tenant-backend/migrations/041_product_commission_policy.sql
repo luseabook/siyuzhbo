@@ -3,7 +3,7 @@
 
 CREATE TABLE IF NOT EXISTS product_commission_policy (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id UUID NOT NULL,
+    tenant_id VARCHAR(64) NOT NULL,
     product_id VARCHAR(36) NOT NULL,
     enabled BOOLEAN DEFAULT false,
     first_rate DECIMAL(5,2) DEFAULT 0 CHECK (first_rate >= 0 AND first_rate <= 100),

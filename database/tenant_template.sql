@@ -1352,7 +1352,7 @@ ALTER TABLE TENANT_SCHEMA_PLACEHOLDER.playbacks OWNER TO live_user;
 
 CREATE TABLE TENANT_SCHEMA_PLACEHOLDER.product_commission_policy (
     id uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY,
-    tenant_id uuid NOT NULL,
+    tenant_id character varying(64) NOT NULL,
     product_id character varying(36) NOT NULL,
     enabled boolean DEFAULT false,
     first_rate numeric(5,2) DEFAULT 0,
