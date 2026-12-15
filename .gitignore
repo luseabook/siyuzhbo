@@ -81,7 +81,9 @@ weipay/
 .shared/
 .deploy-artifacts/
 .deploy-build/
+.deploy-new/
 .artifacts/
+.mimosa/
 
 # Temp files
 nul
