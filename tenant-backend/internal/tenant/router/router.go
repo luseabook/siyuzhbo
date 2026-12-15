@@ -915,6 +915,7 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 	userLive.GET("/rooms/:id", liveRoomHandler.UserGetRoom)                  // Get room detail (30.2)
 	userLive.GET("/rooms/:id/user-status", commentHandler.UserGetOwnStatus)  // Get current user's status in room
 	userLive.POST("/rooms/:id/enter", liveRoomHandler.UserEnterRoom)         // Enter room (30.11, 30.12)
+	userLive.POST("/rooms/:id/play-url", liveRoomHandler.UserRenewPlayURL)   // Renew play URL before it expires
 	userLive.POST("/rooms/:id/leave", liveRoomHandler.UserLeaveRoom)         // Leave room
 	userLive.POST("/rooms/:id/danmaku", liveRoomHandler.UserSendDanmaku)     // Send danmaku
 	userLive.POST("/rooms/:id/like", liveRoomHandler.UserLikeRoom)           // Like (30.4)

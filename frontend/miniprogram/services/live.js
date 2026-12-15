@@ -66,7 +66,7 @@ async function enterRoom(roomId) {
  */
 async function renewPlayUrl(roomId) {
   const url = apiConfig.paths.live.playUrl.replace(':id', roomId)
-  const res = await post(url)
+  const res = await post(url, {}, { showError: false })
   return res.data || res
 }
 
