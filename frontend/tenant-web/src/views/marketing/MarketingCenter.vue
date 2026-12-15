@@ -19,7 +19,8 @@ const tools = ref<MarketingTool[]>([
   { id: 'coupon', name: '优惠券', description: '创建优惠券吸引用户下单', icon: '🎫', route: '/marketing/coupon', category: '促销工具', status: 'active' },
   { id: 'seckill', name: '秒杀活动', description: '限时特惠促进转化', icon: '⚡', route: '/marketing/seckill', category: '促销工具', status: 'active' },
   { id: 'combination', name: '拼团活动', description: '多人拼团享优惠', icon: '👥', route: '/marketing/combination', category: '促销工具', status: 'active' },
-  { id: 'promotion', name: '促销活动', description: '满减/满折等通用促销', icon: '🏷️', route: '/marketing/promotion', category: '促销工具', status: 'active' },
+  { id: 'promotion', name: '促销活动', description: '活动列表/报名统计', icon: '🏷️', route: '/marketing/promotion', category: '促销工具', status: 'active' },
+  { id: 'full-reduction', name: '满减满折', description: '满减/满折/N元N件通用促销', icon: '💰', route: '/marketing/full-reduction', category: '促销工具', status: 'active' },
   // 第二批次上线
   { id: 'sign-in', name: '签到有礼', description: '每日签到领积分，提升留存', icon: '📅', route: '/marketing/sign-in', category: '留存复购', status: 'active' },
   { id: 'points-mall', name: '积分商城', description: '积分兑换商品，消耗积分', icon: '🎁', route: '/marketing/points-mall', category: '留存复购', status: 'active' },

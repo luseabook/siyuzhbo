@@ -202,6 +202,7 @@ import { getDiyPageList, deleteDiyPage, setHomePage, publishDiyPage, copyDiyPage
 import type { DiyPage } from '@/api/diy'
 import { presetTemplates, industryCategories, applyTemplate } from '@/components/diy/components/templates'
 import type { DiyTemplate } from '@/components/diy/components/templates'
+import { buildDiyPreviewUrl } from '@/utils/diyPreviewUrl'
 
 const router = useRouter()
 const loading = ref(false)
@@ -273,7 +274,12 @@ async function confirmCreatePage() {
 function editPage(row: DiyPage) { router.push(`/diy/editor/${row.id}`) }
 
 function previewPage(row: DiyPage) {
-  window.open(`${window.location.origin}/h5/preview?page=${row.id}`, '_blank', 'width=430,height=750')
+  const url = buildDiyPreviewUrl(router, row.id)
+  if (!url) {
+    ElMessage.warning('该页面暂无可预览地址')
+    return
+  }
+  window.open(url, '_blank', 'width=430,height=750')
 }
 
 async function copyPage(row: DiyPage) {

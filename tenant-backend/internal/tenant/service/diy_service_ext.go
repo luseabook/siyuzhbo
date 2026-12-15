@@ -14,11 +14,51 @@ type featureSwitchConfigHelper struct {
 }
 
 func isLiveComponentType(componentType string) bool {
-	return componentType == "live-entry" || componentType == "liveEntry"
+	return normalizeComponentType(componentType) == "live-entry"
 }
 
 func isReviewSensitiveComponentType(componentType string) bool {
-	return isLiveComponentType(componentType) || componentType == "video"
+	return isLiveComponentType(componentType) || normalizeComponentType(componentType) == "video"
+}
+
+// normalizeComponentType 把组件类型统一成 kebab-case。
+//
+// 装修组件类型在历史数据里存在两套写法：租户端编辑器内部用 camelCase
+// （categoryNav、liveEntry），H5 渲染与后端默认首页用 kebab-case
+// （category-nav、live-entry）。这里统一后再比较，避免同一组件因为写法
+// 不同而绕过功能开关过滤。
+func normalizeComponentType(componentType string) string {
+	return strings.ToLower(kebabComponentType(componentType))
+}
+
+func kebabComponentType(componentType string) string {
+	var b strings.Builder
+	b.Grow(len(componentType) + 4)
+	for i, r := range componentType {
+		if r >= 'A' && r <= 'Z' {
+			if i > 0 && componentType[i-1] != '-' {
+				b.WriteByte('-')
+			}
+			b.WriteRune(r + ('a' - 'A'))
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+// categoryNavItemsKey 返回金刚区组件存放条目列表的字段名。
+//
+// 编辑器与 H5 使用 categories，后端早期的默认首页使用 list，
+// 两种都要能过滤，否则功能开关对存量/新建页面失效。
+func categoryNavItemsKey(props map[string]interface{}) string {
+	if _, ok := props["categories"]; ok {
+		return "categories"
+	}
+	if _, ok := props["list"]; ok {
+		return "list"
+	}
+	return ""
 }
 
 func isLiveNavigationItem(name, link string) bool {
@@ -45,8 +85,18 @@ func isReviewSensitiveNavigationItem(name, link string) bool {
 		strings.HasSuffix(lowerLink, ".webm")
 }
 
-// loadFeatureSwitchConfig loads feature switch config from database
+// loadFeatureSwitchConfig loads feature switch config
 func (s *DIYService) loadFeatureSwitchConfig(ctx context.Context, tenantSchema string) (*featureSwitchConfigHelper, error) {
+	// 优先使用注入的缓存实现：公开首页也会走到这里，不能每次请求都查库
+	if s.featureSwitchReader != nil {
+		config, err := s.featureSwitchReader.GetConfig(ctx, tenantSchema)
+		if err != nil {
+			// 读不到时按安全默认处理（不审核、开直播），避免误伤正常租户
+			return &featureSwitchConfigHelper{ReviewMode: false, EnableLive: true}, nil
+		}
+		return &featureSwitchConfigHelper{ReviewMode: config.ReviewMode, EnableLive: config.EnableLive}, nil
+	}
+
 	query := fmt.Sprintf(`
 		SELECT COALESCE(config, '{}') FROM %s.feature_switch_configs WHERE id = 'default' LIMIT 1
 	`, tenantSchema)
@@ -82,8 +132,8 @@ func (s *DIYService) filterComponents(components []DIYComponent, fs *featureSwit
 			continue
 		}
 
-		// Process category-nav component (金刚区)
-		if comp.Type == "category-nav" {
+		// Process category-nav component (金刚区)，兼容 camelCase(categoryNav) 写法
+		if normalizeComponentType(comp.Type) == "category-nav" {
 			// Start with a shallow copy of the component
 			newComp := comp
 			// Deep copy the props map to avoid mutating the original cache/object
@@ -92,27 +142,29 @@ func (s *DIYService) filterComponents(components []DIYComponent, fs *featureSwit
 				newProps[k] = v
 			}
 
-			if list, ok := newProps["list"].([]interface{}); ok {
-				var newList []interface{}
-				for _, item := range list {
-					if itemMap, ok := item.(map[string]interface{}); ok {
-						link, _ := itemMap["link"].(string)
-						name, _ := itemMap["name"].(string)
+			if itemsKey := categoryNavItemsKey(newProps); itemsKey != "" {
+				if list, ok := newProps[itemsKey].([]interface{}); ok {
+					var newList []interface{}
+					for _, item := range list {
+						if itemMap, ok := item.(map[string]interface{}); ok {
+							link, _ := itemMap["link"].(string)
+							name, _ := itemMap["name"].(string)
 
-						// Filter condition:
-						// If (ReviewMode is ON) OR (Live is OFF)
-						// AND (Item is related to Live)
-						// Then -> SKIP
-						if (fs.ReviewMode && isReviewSensitiveNavigationItem(name, link)) ||
-							(!fs.EnableLive && isLiveNavigationItem(name, link)) {
-							continue
+							// Filter condition:
+							// If (ReviewMode is ON) OR (Live is OFF)
+							// AND (Item is related to Live)
+							// Then -> SKIP
+							if (fs.ReviewMode && isReviewSensitiveNavigationItem(name, link)) ||
+								(!fs.EnableLive && isLiveNavigationItem(name, link)) {
+								continue
+							}
+							newList = append(newList, item)
+						} else {
+							newList = append(newList, item)
 						}
-						newList = append(newList, item)
-					} else {
-						newList = append(newList, item)
 					}
+					newProps[itemsKey] = newList
 				}
-				newProps["list"] = newList
 			}
 			newComp.Props = newProps
 			filtered = append(filtered, newComp)

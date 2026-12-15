@@ -37,13 +37,16 @@ func (h *DIYHandler) getShopBanners(ctx context.Context, tenantSchema string) []
 // GetHomePage returns the home page DIY configuration
 // 返回当前设为首页的DIY页面配置
 // 会自动合并店铺设置中的轮播图到DIY轮播图组件
+//
+// 走 GetHomePageWithFilter：审核模式/关闭直播时，前台首页的金刚区条目也要被过滤，
+// 否则功能开关对 C 端不生效（此前只有 operator 路由做了过滤）。
 func (h *DIYHandler) GetHomePage(c echo.Context) error {
 	tenantSchema := middleware.GetSchema(c)
 	ctx := c.Request().Context()
 	
 
-	// 获取当前首页配置
-	page, err := h.diyService.GetHomePageConfig(ctx, tenantSchema)
+	// 获取当前首页配置（含功能开关过滤）
+	page, err := h.diyService.GetHomePageWithFilter(ctx, tenantSchema)
 	if err != nil {
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": err.Error()})
 	}

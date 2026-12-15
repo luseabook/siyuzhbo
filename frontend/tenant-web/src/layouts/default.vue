@@ -6,185 +6,51 @@
       </div>
       <el-scrollbar class="menu-scrollbar">
         <el-menu
-          :default-active="route.path"
+          :default-active="activeMenu"
           router
           background-color="#ffffff"
           text-color="#555555"
           active-text-color="#111111"
           class="sidebar-menu"
         >
-          <el-menu-item index="/dashboard">
+          <!-- 独立入口 -->
+          <el-menu-item v-for="item in standaloneItems" :key="item.path" :index="item.path">
             <el-icon><HomeFilled /></el-icon>
-            <template #title>首页工作台</template>
+            <template #title>{{ item.title }}</template>
           </el-menu-item>
-          <el-sub-menu index="product">
+
+          <!-- 分组菜单：结构与排序来自 @/router/menu，文案与图标来自路由 meta -->
+          <el-sub-menu v-for="group in resolvedMenu" :key="group.key" :index="group.key">
             <template #title>
-              <el-icon><Goods /></el-icon>
-              <span>商品管理</span>
-            </template>
-            <el-menu-item index="/product/list">商品列表</el-menu-item>
-            <el-menu-item index="/product/category">商品分类</el-menu-item>
-          </el-sub-menu>
-          <el-sub-menu index="order">
-            <template #title>
-              <el-icon><Document /></el-icon>
-              <span>订单管理</span>
-            </template>
-            <el-menu-item index="/order/list">订单列表</el-menu-item>
-            <el-menu-item index="/order/aftersale">售后管理</el-menu-item>
-          </el-sub-menu>
-          <el-sub-menu index="complaint">
-            <template #title>
-              <el-icon><Warning /></el-icon>
-              <span>客诉管理</span>
-              <el-badge 
-                v-if="complaintStore.pendingCount > 0" 
-                :value="complaintStore.pendingCount" 
+              <el-icon><component :is="group.icon" /></el-icon>
+              <span>{{ group.label }}</span>
+              <el-badge
+                v-if="group.key === 'complaint' && complaintStore.pendingCount > 0"
+                :value="complaintStore.pendingCount"
                 :max="99"
                 class="menu-badge"
               />
             </template>
-            <el-menu-item index="/complaint">
-              <span>投诉列表</span>
-              <el-badge 
-                v-if="complaintStore.pendingCount > 0" 
-                :value="complaintStore.pendingCount" 
+
+            <!-- 二级分组（如「店铺装修 -> 页面装修」） -->
+            <el-sub-menu v-for="sub in group.children" :key="sub.key" :index="sub.key">
+              <template #title>{{ sub.label }}</template>
+              <el-menu-item v-for="item in sub.items" :key="item.path" :index="item.path">
+                <el-icon v-if="item.icon"><component :is="item.icon" /></el-icon>
+                <span>{{ item.title }}</span>
+              </el-menu-item>
+            </el-sub-menu>
+
+            <el-menu-item v-for="item in group.items" :key="item.path" :index="item.path">
+              <el-icon v-if="item.icon"><component :is="item.icon" /></el-icon>
+              <span>{{ item.title }}</span>
+              <el-badge
+                v-if="item.path === '/complaint' && complaintStore.pendingCount > 0"
+                :value="complaintStore.pendingCount"
                 :max="99"
                 class="submenu-badge"
               />
             </el-menu-item>
-            <el-menu-item index="/complaint/dashboard">客诉统计</el-menu-item>
-          </el-sub-menu>
-          <el-sub-menu index="live">
-            <template #title>
-              <el-icon><VideoCamera /></el-icon>
-              <span>直播管理</span>
-            </template>
-            <el-menu-item index="/live/list">直播间列表</el-menu-item>
-            <el-menu-item index="/live/robot">机器人库</el-menu-item>
-            <el-menu-item index="/live/reward">观看奖励</el-menu-item>
-            <el-menu-item index="/live/red-packet">红包管理</el-menu-item>
-            <el-menu-item index="/live/coupon">优惠券管理</el-menu-item>
-            <el-menu-item index="/live/playback">录播管理</el-menu-item>
-            <el-menu-item index="/live/push-logs">推流日志</el-menu-item>
-            <el-menu-item index="/live/push-data">流量统计</el-menu-item>
-          </el-sub-menu>
-          <el-sub-menu index="user">
-            <template #title>
-              <el-icon><User /></el-icon>
-              <span>用户管理</span>
-            </template>
-            <el-menu-item index="/user/member">会员列表</el-menu-item>
-            <el-menu-item index="/user/tag">标签管理</el-menu-item>
-            <el-menu-item index="/member/points-settings">积分配置</el-menu-item>
-            <el-menu-item index="/member/points-detail">积分明细</el-menu-item>
-          </el-sub-menu>
-          <el-sub-menu index="distribution">
-            <template #title>
-              <el-icon><Share /></el-icon>
-              <span>分销管理</span>
-            </template>
-            <el-menu-item index="/distribution/overview">分销统计</el-menu-item>
-            <el-menu-item index="/distribution/config">分销配置</el-menu-item>
-            <el-menu-item index="/distribution/promoter">推广员列表</el-menu-item>
-            <el-menu-item index="/distribution/spread-customer">推广客户</el-menu-item>
-            <el-menu-item index="/distribution/level">推广员等级</el-menu-item>
-            <!-- <el-menu-item index="/distribution/commission-policy">分佣政策</el-menu-item> -->
-            <el-menu-item index="/distribution/order">推广订单</el-menu-item>
-            <el-menu-item index="/distribution/commission">佣金记录</el-menu-item>
-            <el-menu-item index="/distribution/withdraw">分销提现</el-menu-item>
-            <el-menu-item index="/distribution/rebind-log">换绑日志</el-menu-item>
-          </el-sub-menu>
-          <el-sub-menu index="finance">
-            <template #title>
-              <el-icon><Wallet /></el-icon>
-              <span>财务管理</span>
-            </template>
-            <el-menu-item index="/finance/capital-flow">资金流水</el-menu-item>
-            <el-menu-item index="/finance/commission">佣金管理</el-menu-item>
-            <el-menu-item index="/finance/withdraw">提现管理</el-menu-item>
-          </el-sub-menu>
-          <el-sub-menu index="marketing">
-            <template #title>
-              <el-icon><Present /></el-icon>
-              <span>营销中心</span>
-            </template>
-            <el-menu-item index="/marketing/center">营销总览</el-menu-item>
-            <el-menu-item index="/marketing/coupon">优惠券管理</el-menu-item>
-            <el-menu-item index="/marketing/promotion">促销活动</el-menu-item>
-            <el-menu-item index="/marketing/seckill">秒杀活动</el-menu-item>
-            <el-menu-item index="/marketing/combination">拼团活动</el-menu-item>
-            <el-menu-item index="/marketing/sign-in">签到有礼</el-menu-item>
-            <el-menu-item index="/marketing/points-mall">积分商城</el-menu-item>
-            <el-menu-item index="/marketing/task-center">任务中心</el-menu-item>
-            <el-menu-item index="/marketing/bargain">砍价活动</el-menu-item>
-            <el-menu-item index="/marketing/presale">预售活动</el-menu-item>
-            <el-menu-item index="/marketing/lottery">转盘抽奖</el-menu-item>
-            <el-menu-item index="/marketing/newcomer">新人专享</el-menu-item>
-          </el-sub-menu>
-          <el-sub-menu index="logistics">
-            <template #title>
-              <el-icon><Van /></el-icon>
-              <span>物流管理</span>
-            </template>
-            <el-menu-item index="/logistics/express">快递公司</el-menu-item>
-            <el-menu-item index="/logistics/freight">运费模板</el-menu-item>
-            <el-menu-item index="/logistics/waybill">电子面单</el-menu-item>
-          </el-sub-menu>
-          <el-sub-menu index="store">
-            <template #title>
-              <el-icon><OfficeBuilding /></el-icon>
-              <span>门店管理</span>
-            </template>
-            <el-menu-item index="/store/list">门店列表</el-menu-item>
-            <el-menu-item index="/store/clerks">店员管理</el-menu-item>
-            <el-menu-item index="/store/verifications">核销记录</el-menu-item>
-          </el-sub-menu>
-          <el-sub-menu index="statistic">
-            <template #title>
-              <el-icon><DataLine /></el-icon>
-              <span>数据统计</span>
-            </template>
-            <el-menu-item index="/statistic/product">商品统计</el-menu-item>
-            <el-menu-item index="/statistic/transaction">交易统计</el-menu-item>
-            <el-menu-item index="/statistic/order">订单统计</el-menu-item>
-            <el-menu-item index="/statistic/sales">销售统计</el-menu-item>
-            <el-menu-item index="/statistic/user">用户统计</el-menu-item>
-          </el-sub-menu>
-          <el-sub-menu index="diy">
-            <template #title>
-              <el-icon><Brush /></el-icon>
-              <span>店铺装修</span>
-            </template>
-            <el-sub-menu index="diy-pages">
-              <template #title>页面装修</template>
-              <el-menu-item index="/diy/templates">首页</el-menu-item>
-              <el-menu-item index="/diy/category">商品分类</el-menu-item>
-              <el-menu-item index="/diy/user-center">个人中心</el-menu-item>
-              <el-menu-item index="/diy/product-detail">商品详情</el-menu-item>
-            </el-sub-menu>
-            <el-menu-item index="/diy/theme">主题风格</el-menu-item>
-            <el-menu-item index="/diy/floating-menu">悬浮菜单</el-menu-item>
-          </el-sub-menu>
-          <el-sub-menu index="settings">
-            <template #title>
-              <el-icon><Setting /></el-icon>
-              <span>系统管理</span>
-            </template>
-            <el-menu-item index="/settings/shop">店铺设置</el-menu-item>
-            <el-menu-item index="/settings/miniprogram">
-              <el-icon><Iphone /></el-icon>
-              小程序配置
-            </el-menu-item>
-            <el-menu-item index="/settings/payment">支付配置</el-menu-item>
-            <el-menu-item index="/settings/trade">交易设置</el-menu-item>
-            <el-menu-item index="/settings/sms">短信通道配置</el-menu-item>
-            <el-menu-item index="/settings/feature-switch">功能开关</el-menu-item>
-            <el-menu-item index="/settings/operator">操作员管理</el-menu-item>
-            <el-menu-item index="/settings/role">角色权限</el-menu-item>
-            <el-menu-item index="/settings/form">万能表单</el-menu-item>
-            <el-menu-item index="/settings/attachment">素材管理</el-menu-item>
-            <el-menu-item index="/settings/operation-log">操作日志</el-menu-item>
           </el-sub-menu>
         </el-menu>
       </el-scrollbar>
@@ -250,12 +116,14 @@
 <script setup lang="ts">
 import { computed, ref, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import type { RouteMeta } from 'vue-router'
 import { useUserStore } from '@/store/user'
 import { authApi } from '@/api/auth'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
-import { SwitchButton, UserFilled, Key, Brush, Present, Warning, Iphone, OfficeBuilding } from '@element-plus/icons-vue'
+import { SwitchButton, UserFilled, Key } from '@element-plus/icons-vue'
 import { useComplaintStore } from '@/store/complaint'
 import { NotificationIcon } from '@/components/complaint'
+import { resolveMenu, resolveStandaloneMenu } from '@/router/menu'
 import { onMounted } from 'vue'
 
 const route = useRoute()
@@ -307,83 +175,28 @@ const passwordRules: FormRules = {
   ]
 }
 
-const pageTitle = computed(() => {
-  const titles: Record<string, string> = {
-    '/dashboard': '首页工作台',
-    '/product/list': '商品列表',
-    '/product/category': '商品分类',
-    '/order/list': '订单列表',
-    '/order/aftersale': '售后管理',
-    '/live/list': '直播间列表',
-    '/live/robot': '机器人库',
-    '/live/reward': '观看奖励',
-    '/live/red-packet': '红包管理',
-    '/live/coupon': '优惠券管理',
-    '/live/playback': '录播管理',
-    '/live/push-logs': '推流日志',
-    '/live/push-data': '流量统计',
-    '/user/member': '会员列表',
-    '/distribution/overview': '分销统计',
-    '/distribution/config': '分销配置',
-    '/distribution/promoter': '推广员列表',
-    '/distribution/level': '推广员等级',
-    '/distribution/order': '推广订单',
-    '/distribution/commission': '佣金记录',
-    '/distribution/withdraw': '分销提现',
-    '/distribution/spread-customer': '推广客户',
-    '/distribution/commission-policy': '分佣政策',
-    '/distribution/rebind-log': '换绑日志',
-    '/finance/capital-flow': '资金流水',
-    '/finance/commission': '佣金管理',
-    '/finance/withdraw': '提现管理',
-    '/logistics/express': '快递公司',
-    '/logistics/freight': '运费模板',
-    '/marketing/coupon': '优惠券管理',
-    '/marketing/promotion': '促销活动',
-    '/marketing/seckill': '秒杀活动',
-    '/marketing/combination': '拼团活动',
-    '/statistic/product': '商品统计',
-    '/statistic/transaction': '交易统计',
-    '/statistic/order': '订单统计',
-    '/statistic/sales': '销售统计',
-    '/statistic/user': '用户统计',
-    '/settings/shop': '店铺设置',
-    '/settings/miniprogram': '小程序配置',
-    '/settings/payment': '支付配置',
-    '/settings/feature-switch': '功能开关',
-    '/settings/operator': '操作员管理',
-    '/settings/role': '角色权限',
-    '/diy': '店铺装修',
-    '/diy/templates': '首页装修',
-    '/diy/theme': '主题风格',
-    '/diy/category': '商品分类装修',
-    '/diy/user-center': '个人中心装修',
-    '/diy/product-detail': '商品详情装修',
-    '/diy/floating-menu': '悬浮菜单',
-    '/complaint': '投诉列表',
-    '/complaint/dashboard': '客诉统计',
-    '/member/points-settings': '积分配置',
-    '/member/points-detail': '积分明细',
-    '/settings/trade': '交易设置',
-    '/settings/sms': '短信通道配置',
-    '/marketing/center': '营销中心',
-    '/marketing/sign-in': '签到有礼',
-    '/marketing/points-mall': '积分商城',
-    '/marketing/task-center': '任务中心',
-    '/store/list': '门店管理',
-    '/store/clerks': '店员管理',
-    '/store/verifications': '核销记录',
-    '/marketing/bargain': '砍价活动',
-    '/marketing/presale': '预售活动',
-    '/marketing/lottery': '转盘抽奖',
-    '/logistics/waybill': '电子面单',
-    '/settings/form': '万能表单',
-    '/settings/attachment': '素材管理',
-    '/settings/operation-log': '操作日志',
-    '/marketing/newcomer': '新人专享'
+// 路由 path -> meta，菜单文案与图标全部从这里取，避免再手工维护一份文案
+const routeMetaByPath = computed(() => {
+  const map = new Map<string, RouteMeta>()
+  for (const record of router.getRoutes()) {
+    if (record.meta) {
+      map.set(record.path, record.meta)
+    }
   }
-  return titles[route.path] || ''
+  return map
 })
+
+const getRouteMeta = (path: string) => routeMetaByPath.value.get(path)
+
+const standaloneItems = computed(() => resolveStandaloneMenu(getRouteMeta))
+
+const resolvedMenu = computed(() => resolveMenu(getRouteMeta))
+
+// 当前高亮菜单：详情页用 meta.activeMenu 指回列表页，否则用当前路径
+const activeMenu = computed(() => route.meta.activeMenu || route.path)
+
+// 页头标题直接取路由 meta.title（详情页也能正确显示）
+const pageTitle = computed(() => route.meta.title || '')
 
 function showChangePassword() {
   passwordForm.oldPassword = ''

@@ -83,10 +83,24 @@ type DiyPageListResponse struct {
 	Data    []DiyPage `json:"data"`
 }
 
+// FeatureSwitchReader 读取功能开关配置。
+// 由 router 注入带 Redis 缓存的实现（CachedFeatureSwitchService），
+// 使公开首页在启用过滤时不必每次请求都查一次 feature_switch_configs。
+type FeatureSwitchReader interface {
+	GetConfig(ctx context.Context, tenantSchema string) (*FeatureSwitchConfig, error)
+}
+
 // DIYService handles DIY page operations
 type DIYService struct {
 	db  *database.PostgresPool
 	log *logger.Logger
+	// featureSwitchReader 可选；未注入时 loadFeatureSwitchConfig 直接读库
+	featureSwitchReader FeatureSwitchReader
+}
+
+// SetFeatureSwitchReader 注入功能开关读取器（带缓存实现）。
+func (s *DIYService) SetFeatureSwitchReader(reader FeatureSwitchReader) {
+	s.featureSwitchReader = reader
 }
 
 // NewDIYService creates a new DIY service

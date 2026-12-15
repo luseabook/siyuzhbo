@@ -13,13 +13,14 @@
         <el-tab-pane label="扫码预览" name="qrcode">
           <div class="qrcode-section">
             <div class="qrcode-container" v-loading="generating">
-              <canvas ref="qrcodeCanvas" class="qrcode-canvas"></canvas>
+              <canvas v-if="previewUrl" ref="qrcodeCanvas" class="qrcode-canvas"></canvas>
+              <el-empty v-else description="请先保存页面" :image-size="70" />
             </div>
             <div class="qrcode-tips">
-              <p class="tip-title">使用微信扫描二维码预览</p>
-              <p class="tip-desc">预览链接有效期为24小时</p>
+              <p class="tip-title">手机扫码查看（需在手机上登录后台）</p>
+              <p class="tip-desc">预览的是当前已保存的配置，草稿状态也能查看</p>
             </div>
-            <div class="preview-url">
+            <div class="preview-url" v-if="previewUrl">
               <el-input
                 v-model="previewUrl"
                 readonly
@@ -51,9 +52,9 @@
                 class="phone-content"
                 :style="phoneContentStyle"
               >
-                <template v-for="comp in components" :key="comp.id">
+                <template v-for="comp in visibleComponents" :key="comp.id">
                   <component
-                    v-if="!comp.isHidden"
+                    v-if="getPreviewComponent(comp.type)"
                     :is="getPreviewComponent(comp.type)"
                     :props="comp.props"
                   />
@@ -83,16 +84,19 @@
     </div>
     <template #footer>
       <el-button @click="handleClose">关闭</el-button>
-      <el-button type="primary" @click="openInNewWindow">在新窗口打开</el-button>
+      <el-button type="primary" :disabled="!previewUrl" @click="openInNewWindow">在新窗口打开</el-button>
     </template>
   </el-dialog>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, defineAsyncComponent, nextTick } from 'vue'
+import { ref, computed, watch, nextTick } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { CopyDocument, HomeFilled, Grid, ShoppingCart, User } from '@element-plus/icons-vue'
+import { CopyDocument } from '@element-plus/icons-vue'
 import QRCode from 'qrcode'
+import { getFooterIcon, getPreviewComponent } from './previewRegistry'
+import { buildDiyPreviewUrl } from '@/utils/diyPreviewUrl'
 import type { DIYComponent, PageSettings, FooterConfig } from './components/types'
 
 // Props
@@ -110,40 +114,8 @@ const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void
 }>()
 
-// Preview components mapping
-const previewComponents: Record<string, any> = {
-  banner: defineAsyncComponent(() => import('./preview/BannerPreview.vue')),
-  productList: defineAsyncComponent(() => import('./preview/ProductListPreview.vue')),
-  categoryNav: defineAsyncComponent(() => import('./preview/CategoryNavPreview.vue')),
-  imageAd: defineAsyncComponent(() => import('./preview/ImageAdPreview.vue')),
-  richText: defineAsyncComponent(() => import('./preview/RichTextPreview.vue')),
-  title: defineAsyncComponent(() => import('./preview/TitlePreview.vue')),
-  search: defineAsyncComponent(() => import('./preview/SearchPreview.vue')),
-  notice: defineAsyncComponent(() => import('./preview/NoticePreview.vue')),
-  coupon: defineAsyncComponent(() => import('./preview/CouponPreview.vue')),
-  seckill: defineAsyncComponent(() => import('./preview/SeckillPreview.vue')),
-  groupBuy: defineAsyncComponent(() => import('./preview/GroupBuyPreview.vue')),
-  liveEntry: defineAsyncComponent(() => import('./preview/LivePreview.vue')),
-  video: defineAsyncComponent(() => import('./preview/VideoPreview.vue')),
-  magicCube: defineAsyncComponent(() => import('./preview/MagicCubePreview.vue')),
-  navMenu: defineAsyncComponent(() => import('./preview/NavMenuPreview.vue')),
-  divider: defineAsyncComponent(() => import('./preview/DividerPreview.vue')),
-  blank: defineAsyncComponent(() => import('./preview/BlankPreview.vue'))
-}
-
-// Footer icon mapping
-const footerIcons: Record<string, any> = {
-  home: HomeFilled,
-  'home-fill': HomeFilled,
-  category: Grid,
-  'category-fill': Grid,
-  cart: ShoppingCart,
-  'cart-fill': ShoppingCart,
-  user: User,
-  'user-fill': User
-}
-
 // Refs
+const router = useRouter()
 const qrcodeCanvas = ref<HTMLCanvasElement | null>(null)
 const activeTab = ref('qrcode')
 const generating = ref(false)
@@ -172,30 +144,17 @@ const phoneContentStyle = computed(() => {
 })
 
 // Methods
-function getPreviewComponent(type: string) {
-  return previewComponents[type] || null
-}
-
-function getFooterIcon(icon: string) {
-  return footerIcons[icon] || HomeFilled
-}
-
 function generatePreviewUrl(): string {
-  const baseUrl = window.location.origin
-  if (props.pageId) {
-    return `${baseUrl}/h5/preview?page=${props.pageId}&t=${Date.now()}`
-  }
-  // For unsaved pages, encode config in URL (limited use)
-  return `${baseUrl}/h5/preview?t=${Date.now()}`
+  return buildDiyPreviewUrl(router, props.pageId)
 }
 
 async function generateQRCode() {
-  if (!qrcodeCanvas.value) return
-  
+  previewUrl.value = generatePreviewUrl()
+  // 页面还没保存过（没有 id）时没有可分享的预览地址
+  if (!qrcodeCanvas.value || !previewUrl.value) return
+
   generating.value = true
   try {
-    previewUrl.value = generatePreviewUrl()
-    
     await QRCode.toCanvas(qrcodeCanvas.value, previewUrl.value, {
       width: 200,
       margin: 2,
@@ -222,6 +181,7 @@ async function copyUrl() {
 }
 
 function openInNewWindow() {
+  if (!previewUrl.value) return
   window.open(previewUrl.value, '_blank', 'width=430,height=750')
 }
 

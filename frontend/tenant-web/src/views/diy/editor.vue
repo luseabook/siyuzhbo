@@ -60,13 +60,14 @@
           <el-tab-pane label="扫码预览" name="qrcode">
             <div class="qrcode-section">
               <div class="qrcode-container" v-loading="generatingQR">
-                <canvas ref="qrcodeCanvas" class="qrcode-canvas"></canvas>
+                <canvas v-if="previewUrl" ref="qrcodeCanvas" class="qrcode-canvas"></canvas>
+                <el-empty v-else description="请先保存页面" :image-size="70" />
               </div>
               <div class="qrcode-tips">
-                <p class="tip-title">使用微信扫描二维码预览</p>
-                <p class="tip-desc">预览链接有效期为24小时</p>
+                <p class="tip-title">手机扫码查看（需在手机上登录后台）</p>
+                <p class="tip-desc">预览的是当前已保存的配置，草稿状态也能查看</p>
               </div>
-              <div class="preview-url">
+              <div class="preview-url" v-if="previewUrl">
                 <el-input
                   v-model="previewUrl"
                   readonly
@@ -99,7 +100,14 @@
                   :style="{ backgroundColor: pageConfig.backgroundColor || '#f5f5f5' }"
                 >
                   <template v-for="comp in components" :key="comp.id">
-                    <component :is="getPreviewComponent(comp.type)" :props="comp.props" />
+                    <component
+                      v-if="getPreviewComponent(comp.type)"
+                      :is="getPreviewComponent(comp.type)"
+                      :props="comp.props"
+                    />
+                    <div v-else class="preview-unsupported">
+                      {{ comp.name || comp.type }}（暂不支持预览）
+                    </div>
                   </template>
                   <div v-if="components.length === 0" class="preview-empty">
                     <p>暂无组件</p>
@@ -132,7 +140,7 @@
       </div>
       <template #footer>
         <el-button @click="previewVisible = false">关闭</el-button>
-        <el-button type="primary" @click="openInNewWindow">在新窗口打开</el-button>
+        <el-button type="primary" :disabled="!previewUrl" @click="openInNewWindow">在新窗口打开</el-button>
       </template>
     </el-dialog>
 
@@ -145,7 +153,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, defineAsyncComponent, watch, nextTick } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowLeft, View, DocumentChecked, Upload, HomeFilled, Grid, ShoppingCart, User, CopyDocument, RefreshLeft, RefreshRight, Files } from '@element-plus/icons-vue'
@@ -154,41 +162,15 @@ import PhonePreview from '@/components/diy/PhonePreview.vue'
 import PropertyPanel from '@/components/diy/PropertyPanel.vue'
 import TemplatePicker from '@/components/diy/TemplatePicker.vue'
 import { defaultFooterConfig } from '@/components/diy/components/defaults'
+import { getPreviewComponent as resolvePreviewComponent } from '@/components/diy/previewRegistry'
+import { fromWireComponents, toWireComponents } from '@/components/diy/wireFormat'
+import { buildDiyPreviewUrl } from '@/utils/diyPreviewUrl'
 import { getDiyPage, updateDiyPage, publishDiyPage, createDiyPage } from '@/api/diy'
 import type { DiyPage, PageConfig, DiyComponent as ApiDiyComponent } from '@/api/diy'
 import type { FooterConfig, DIYComponent } from '@/components/diy/components/types'
 import QRCode from 'qrcode'
 
 import { createEditorSnapshot, restoreEditorSnapshot, type EditorStateSnapshot } from './editorHistory'
-
-// 预览组件映射
-const previewComponents: Record<string, any> = {
-  banner: defineAsyncComponent(() => import('@/components/diy/preview/BannerPreview.vue')),
-  productList: defineAsyncComponent(() => import('@/components/diy/preview/ProductListPreview.vue')),
-  categoryNav: defineAsyncComponent(() => import('@/components/diy/preview/CategoryNavPreview.vue')),
-  imageAd: defineAsyncComponent(() => import('@/components/diy/preview/ImageAdPreview.vue')),
-  richText: defineAsyncComponent(() => import('@/components/diy/preview/RichTextPreview.vue')),
-  title: defineAsyncComponent(() => import('@/components/diy/preview/TitlePreview.vue')),
-  search: defineAsyncComponent(() => import('@/components/diy/preview/SearchPreview.vue')),
-  notice: defineAsyncComponent(() => import('@/components/diy/preview/NoticePreview.vue')),
-  coupon: defineAsyncComponent(() => import('@/components/diy/preview/CouponPreview.vue')),
-  seckill: defineAsyncComponent(() => import('@/components/diy/preview/SeckillPreview.vue')),
-  groupBuy: defineAsyncComponent(() => import('@/components/diy/preview/GroupBuyPreview.vue')),
-  liveEntry: defineAsyncComponent(() => import('@/components/diy/preview/LivePreview.vue')),
-  video: defineAsyncComponent(() => import('@/components/diy/preview/VideoPreview.vue')),
-  ranking: defineAsyncComponent(() => import('@/components/diy/preview/RankingPreview.vue')),
-  magicCube: defineAsyncComponent(() => import('@/components/diy/preview/MagicCubePreview.vue')),
-  navMenu: defineAsyncComponent(() => import('@/components/diy/preview/NavMenuPreview.vue')),
-  tabNav: defineAsyncComponent(() => import('@/components/diy/preview/TabNavPreview.vue')),
-  hotspot: defineAsyncComponent(() => import('@/components/diy/preview/HotspotPreview.vue')),
-  divider: defineAsyncComponent(() => import('@/components/diy/preview/DividerPreview.vue')),
-  blank: defineAsyncComponent(() => import('@/components/diy/preview/BlankPreview.vue')),
-  // 互动组件
-  signIn: defineAsyncComponent(() => import('@/components/diy/preview/SignInPreview.vue')),
-  newsRoll: defineAsyncComponent(() => import('@/components/diy/preview/NewsRollPreview.vue')),
-  userInfo: defineAsyncComponent(() => import('@/components/diy/preview/UserInfoPreview.vue')),
-  floatService: defineAsyncComponent(() => import('@/components/diy/preview/FloatServicePreview.vue'))
-}
 
 const route = useRoute()
 const router = useRouter()
@@ -206,8 +188,9 @@ const createDefaultPageConfig = (): PageConfig => ({
 
 const createDefaultFooterConfig = (): FooterConfig => JSON.parse(JSON.stringify(defaultFooterConfig)) as FooterConfig
 
+// 接口数据 -> 编辑器内部数据：组件 type 由 kebab-case 还原成 camelCase
 function normalizeEditorComponents(items: ApiDiyComponent[] | DIYComponent[]): DIYComponent[] {
-  return (items || []) as unknown as DIYComponent[]
+  return fromWireComponents(items as { type: string }[]) as unknown as DIYComponent[]
 }
 
 const pageConfig = ref<PageConfig>(createDefaultPageConfig())
@@ -234,7 +217,7 @@ function generateId() {
 }
 
 function getPreviewComponent(type: string) {
-  return previewComponents[type] || null
+  return resolvePreviewComponent(type)
 }
 
 function handleAddComponent(comp: any) {
@@ -306,7 +289,8 @@ async function handleSave(): Promise<boolean> {
     type: pageType.value,
     config: {
       page: pageConfig.value,
-      components: components.value,
+      // 写入接口前把组件 type 统一成 kebab-case（H5/小程序/后端过滤都按这个写法匹配）
+      components: toWireComponents(components.value),
       footer: footerConfig.value
     },
     // Preserve the current is_published state when saving
@@ -377,17 +361,18 @@ async function handlePublish() {
   }
 }
 
+// 预览地址指向租户端自带的独立预览页（原来的 /h5/preview 页面并不存在）
 function generatePreviewUrlValue(): string {
-  const baseUrl = window.location.origin
-  if (pageId.value && pageId.value !== '0') {
-    return `${baseUrl}/h5/preview?page=${pageId.value}&t=${Date.now()}`
-  }
-  return `${baseUrl}/h5/preview?t=${Date.now()}`
+  return buildDiyPreviewUrl(router, pageId.value)
 }
 
 async function generateQRCode() {
   if (!qrcodeCanvas.value) return
-  
+  if (!previewUrl.value) {
+    // 页面还没保存过（没有 id），没有可分享的预览地址
+    return
+  }
+
   generatingQR.value = true
   try {
     previewUrl.value = generatePreviewUrlValue()
@@ -434,6 +419,7 @@ function copyPreviewLink() {
 }
 
 function openInNewWindow() {
+  if (!previewUrl.value) return
   window.open(previewUrl.value, '_blank', 'width=430,height=750')
 }
 
@@ -767,6 +753,17 @@ onUnmounted(() => {
   align-items: center;
   height: 200px;
   color: #999;
+}
+
+.preview-unsupported {
+  margin: 6px 10px;
+  padding: 10px;
+  border: 1px dashed #dcdfe6;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #909399;
+  text-align: center;
+  background: #fafafa;
 }
 
 .preview-phone-footer {

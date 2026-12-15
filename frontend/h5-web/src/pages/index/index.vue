@@ -36,12 +36,12 @@
       <!-- 装修组件动态渲染 -->
       <template v-if="diyConfig && diyConfig.components.length > 0">
         <view v-for="comp in diyConfig.components" :key="comp.id" class="diy-component-wrapper">
-          <diy-banner v-if="comp.type === 'banner'" :props="asBannerProps(comp.props)" />
-          <diy-product-list v-else-if="comp.type === 'product-list'" :props="asProductListProps(comp.props)" />
-          <diy-category-nav v-else-if="comp.type === 'category-nav'" :props="asCategoryNavProps(comp.props)" />
-          <diy-image-ad v-else-if="comp.type === 'image-ad'" :props="asImageAdProps(comp.props)" />
-          <diy-notice v-else-if="comp.type === 'notice'" :props="asNoticeProps(comp.props)" />
-          <diy-rich-text v-else-if="comp.type === 'rich-text'" :props="asRichTextProps(comp.props)" />
+          <diy-banner v-if="normalizeDiyType(comp.type) === 'banner'" :props="asBannerProps(comp.props)" />
+          <diy-product-list v-else-if="normalizeDiyType(comp.type) === 'product-list'" :props="asProductListProps(comp.props)" />
+          <diy-category-nav v-else-if="normalizeDiyType(comp.type) === 'category-nav'" :props="asCategoryNavProps(comp.props)" />
+          <diy-image-ad v-else-if="normalizeDiyType(comp.type) === 'image-ad'" :props="asImageAdProps(comp.props)" />
+          <diy-notice v-else-if="normalizeDiyType(comp.type) === 'notice'" :props="asNoticeProps(comp.props)" />
+          <diy-rich-text v-else-if="normalizeDiyType(comp.type) === 'rich-text'" :props="asRichTextProps(comp.props)" />
         </view>
       </template>
 
@@ -165,6 +165,7 @@ import DiyCategoryNav from '@/components/diy/DiyCategoryNav.vue'
 import DiyImageAd from '@/components/diy/DiyImageAd.vue'
 import DiyNotice from '@/components/diy/DiyNotice.vue'
 import DiyRichText from '@/components/diy/DiyRichText.vue'
+import { normalizeDiyComponents, normalizeDiyType, normalizeNoticeContent } from '@/components/diy/typeCompat'
 import FloatingMenu from '@/components/common/FloatingMenu.vue'
 
 const featureSwitchStore = useFeatureSwitchStore()
@@ -182,7 +183,9 @@ const asBannerProps = (props: Record<string, any>) => props as BannerProps
 const asProductListProps = (props: Record<string, any>) => props as ProductListProps
 const asCategoryNavProps = (props: Record<string, any>) => props as CategoryNavProps
 const asImageAdProps = (props: Record<string, any>) => props as ImageAdProps
-const asNoticeProps = (props: Record<string, any>) => props as NoticeProps
+// 公告：编辑器历史数据用 notices:[{text,...}]，H5 组件读 content:string[]，两种都要能渲染
+const asNoticeProps = (props: Record<string, any>): NoticeProps =>
+  ({ ...(props ?? {}), content: normalizeNoticeContent(props) }) as NoticeProps
 const asRichTextProps = (props: Record<string, any>) => props as RichTextProps
 
 const statusBarHeight = ref(20)
@@ -222,11 +225,22 @@ function getSystemInfo() {
 
 async function fetchDiyConfig() {
   try {
-    const res = await getHomePage()
-    // 暂时不使用DIY配置，使用默认布局
-    // 因为API返回的组件类型与前端组件不匹配
-    console.log('DIY config:', res)
-  } catch (e) {
+    const res: any = await getHomePage()
+    const config = res?.data ?? res
+    const rawComponents: any[] = Array.isArray(config?.components) ? config.components : []
+
+    if (rawComponents.length === 0) {
+      console.log('DIY config is empty, using default layout')
+      return
+    }
+
+    // 组件 type 统一成 kebab-case 后再交给模板匹配：
+    // 编辑器历史数据是 camelCase(productList)，新数据与后端默认页是 kebab-case(product-list)
+    diyConfig.value = {
+      page: config.page ?? { title: '首页', backgroundColor: '#f5f5f5', backgroundImage: '' },
+      components: normalizeDiyComponents(rawComponents)
+    }
+  } catch {
     console.log('No DIY config, using default layout')
   }
 }
