@@ -169,4 +169,90 @@ describe('user-info-modal', () => {
     expect(updateUserInfo).not.toHaveBeenCalled()
     expect(ctx.triggerEvent).not.toHaveBeenCalled()
   })
+
+  it('still saves nickname and hides loading before toast when avatar upload fails', async () => {
+    const userService = require('../../services/user')
+    vi.spyOn(userService, 'uploadAvatar').mockRejectedValue({ statusCode: 405, message: '上传失败' })
+    const updateUserInfo = vi.spyOn(userService, 'updateUserInfo').mockResolvedValue({
+      nickname: '罗伯特',
+      avatar: '',
+    })
+
+    const calls = []
+    global.wx.showLoading = vi.fn(() => calls.push('showLoading'))
+    global.wx.hideLoading = vi.fn(() => calls.push('hideLoading'))
+    global.wx.showToast = vi.fn((opts) => calls.push(`showToast:${opts.title}`))
+    global.wx.getStorageSync = vi.fn(() => ({ id: 'u1', nickname: 'WechatUser', avatar: '', phone: '18053376318' }))
+    global.wx.setStorageSync = vi.fn()
+
+    const events = []
+    const ctx = {
+      data: {
+        nickname: '罗伯特',
+        avatar: 'wxfile://tmp/avatar.jpg',
+        remoteAvatar: '',
+        phone: '18053376318',
+        saving: false,
+        tempAvatarFile: 'wxfile://tmp/avatar.jpg',
+      },
+      setData(payload) {
+        this.data = { ...this.data, ...payload }
+      },
+      triggerEvent(name, detail) {
+        events.push({ name, detail })
+      },
+    }
+
+    await componentOptions.methods.onSave.call(ctx)
+
+    expect(updateUserInfo).toHaveBeenCalledWith({ nickname: '罗伯特' })
+    expect(events).toContainEqual({
+      name: 'complete',
+      detail: { nickname: '罗伯特', avatar: '', phone: '18053376318' },
+    })
+
+    const toastIdx = calls.indexOf('showToast:昵称已保存，头像上传失败')
+    expect(toastIdx).toBeGreaterThan(-1)
+    expect(calls[toastIdx - 1]).toBe('hideLoading')
+    expect(calls.slice(toastIdx + 1)).not.toContain('hideLoading')
+  })
+
+  it('restores previous avatar and aborts save when nickname is blank and upload fails', async () => {
+    const userService = require('../../services/user')
+    vi.spyOn(userService, 'uploadAvatar').mockRejectedValue({ statusCode: 405, message: '上传失败' })
+    const updateUserInfo = vi.spyOn(userService, 'updateUserInfo').mockResolvedValue({})
+
+    const calls = []
+    global.wx.showLoading = vi.fn(() => calls.push('showLoading'))
+    global.wx.hideLoading = vi.fn(() => calls.push('hideLoading'))
+    global.wx.showToast = vi.fn((opts) => calls.push(`showToast:${opts.title}`))
+
+    const ctx = {
+      data: {
+        nickname: '   ',
+        avatar: 'wxfile://tmp/avatar.jpg',
+        remoteAvatar: 'https://saas.1e1e.cn/uploads/images/avatar/old.png',
+        phone: '',
+        saving: false,
+        tempAvatarFile: 'wxfile://tmp/avatar.jpg',
+      },
+      setData(payload) {
+        this.data = { ...this.data, ...payload }
+      },
+      triggerEvent: vi.fn(),
+    }
+
+    await componentOptions.methods.onSave.call(ctx)
+
+    expect(updateUserInfo).not.toHaveBeenCalled()
+    expect(ctx.triggerEvent).not.toHaveBeenCalled()
+    expect(ctx.data.avatar).toBe('https://saas.1e1e.cn/uploads/images/avatar/old.png')
+    expect(ctx.data.tempAvatarFile).toBe('')
+    expect(ctx.data.saving).toBe(false)
+
+    const toastIdx = calls.indexOf('showToast:头像上传失败，请稍后重试')
+    expect(toastIdx).toBeGreaterThan(-1)
+    expect(calls[toastIdx - 1]).toBe('hideLoading')
+    expect(calls.slice(toastIdx + 1)).not.toContain('hideLoading')
+  })
 })

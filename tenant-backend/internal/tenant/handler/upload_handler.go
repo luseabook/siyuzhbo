@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -127,6 +128,70 @@ func UploadURLFromStoragePath(storagePath string) (string, error) {
 	return "/uploads/" + filepath.ToSlash(rel), nil
 }
 
+func isAllowedImageExt(ext string) bool {
+	switch strings.ToLower(ext) {
+	case ".jpg", ".jpeg", ".png", ".gif", ".webp":
+		return true
+	default:
+		return false
+	}
+}
+
+func extFromImageMIME(mimeType string) string {
+	switch mimeType {
+	case "image/jpeg":
+		return ".jpg"
+	case "image/png":
+		return ".png"
+	case "image/gif":
+		return ".gif"
+	case "image/webp":
+		return ".webp"
+	default:
+		return ""
+	}
+}
+
+// resolveUploadedImageStream inspects up to the first 512 bytes to detect image
+// MIME type for extensionless files (such as WeChat chooseAvatar temp files),
+// rejects disguised HTML/XML payloads, and returns a rewound io.Reader plus a
+// normalized filename guaranteed to carry an allowed image extension.
+func resolveUploadedImageStream(src io.Reader, originalFilename string) (io.Reader, string, error) {
+	var header [512]byte
+	n, readErr := io.ReadFull(src, header[:])
+	if readErr != nil && !errors.Is(readErr, io.EOF) && !errors.Is(readErr, io.ErrUnexpectedEOF) {
+		return nil, "", fmt.Errorf("failed to read file")
+	}
+
+	rewound := io.MultiReader(bytes.NewReader(header[:n]), src)
+	sniffed := ""
+	if n > 0 {
+		sniffed = http.DetectContentType(header[:n])
+	}
+	detectedExt := extFromImageMIME(sniffed)
+	ext := strings.ToLower(filepath.Ext(originalFilename))
+
+	if detectedExt != "" {
+		if isAllowedImageExt(ext) {
+			return rewound, originalFilename, nil
+		}
+		base := strings.TrimSuffix(strings.TrimSpace(originalFilename), filepath.Ext(originalFilename))
+		if base == "" {
+			base = "image"
+		}
+		return rewound, base + detectedExt, nil
+	}
+
+	if !isAllowedImageExt(ext) {
+		return nil, "", fmt.Errorf("only jpg, png, gif, webp formats are supported")
+	}
+	if strings.HasPrefix(sniffed, "text/html") || strings.HasPrefix(sniffed, "text/xml") || strings.HasPrefix(sniffed, "application/xml") {
+		return nil, "", fmt.Errorf("only jpg, png, gif, webp formats are supported")
+	}
+
+	return rewound, originalFilename, nil
+}
+
 // UploadImage handles image upload
 func (h *UploadHandler) UploadImage(c echo.Context) error {
 	file, err := c.FormFile("file")
@@ -141,14 +206,6 @@ func (h *UploadHandler) UploadImage(c echo.Context) error {
 		return c.JSON(http.StatusBadRequest, map[string]interface{}{
 			"code":    1,
 			"message": "file size cannot exceed 5MB",
-		})
-	}
-
-	ext := strings.ToLower(filepath.Ext(file.Filename))
-	if ext != ".jpg" && ext != ".jpeg" && ext != ".png" && ext != ".gif" && ext != ".webp" {
-		return c.JSON(http.StatusBadRequest, map[string]interface{}{
-			"code":    1,
-			"message": "only jpg, png, gif, webp formats are supported",
 		})
 	}
 
@@ -169,9 +226,23 @@ func (h *UploadHandler) UploadImage(c echo.Context) error {
 	}
 	defer src.Close()
 
+	imgReader, resolvedFilename, err := resolveUploadedImageStream(src, file.Filename)
+	if err != nil {
+		if err.Error() == "failed to read file" {
+			return c.JSON(http.StatusInternalServerError, map[string]interface{}{
+				"code":    1,
+				"message": "failed to read file",
+			})
+		}
+		return c.JSON(http.StatusBadRequest, map[string]interface{}{
+			"code":    1,
+			"message": "only jpg, png, gif, webp formats are supported",
+		})
+	}
+
 	var url string
 	if h.ossClient != nil {
-		url, err = h.ossClient.UploadImage(c.Request().Context(), src, file.Filename, category)
+		url, err = h.ossClient.UploadImage(c.Request().Context(), imgReader, resolvedFilename, category)
 		if err != nil {
 			return c.JSON(http.StatusInternalServerError, map[string]interface{}{
 				"code":    1,
@@ -179,7 +250,7 @@ func (h *UploadHandler) UploadImage(c echo.Context) error {
 			})
 		}
 	} else {
-		url, err = h.saveToLocal(src, file.Filename, BuildImageCategoryPath(category))
+		url, err = h.saveToLocal(imgReader, resolvedFilename, BuildImageCategoryPath(category))
 		if err != nil {
 			return c.JSON(http.StatusInternalServerError, map[string]interface{}{
 				"code":    1,
@@ -192,7 +263,7 @@ func (h *UploadHandler) UploadImage(c echo.Context) error {
 		"code": 0,
 		"data": map[string]interface{}{
 			"url":      url,
-			"filename": file.Filename,
+			"filename": resolvedFilename,
 			"size":     file.Size,
 		},
 	})

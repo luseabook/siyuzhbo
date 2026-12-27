@@ -3,6 +3,11 @@ const userService = require('../../../services/user')
 const authService = require('../../../services/auth')
 const { userStore } = require('../../../store/user')
 
+function isLocalTempPath(url) {
+  if (!url || typeof url !== 'string') return false
+  return /^(wxfile:\/\/|http:\/\/tmp\/|https?:\/\/tmp\/|blob:)/i.test(url.trim())
+}
+
 Component({
   properties: {
     // 是否显示
@@ -53,12 +58,15 @@ Component({
   data: {
     nickname: '',
     avatar: '',
+    remoteAvatar: '',
     phone: '',
     saving: false,
     tempAvatarFile: '' // 临时头像文件路径
   },
 
   methods: {
+    isLocalTempPath,
+
     isDefaultNickname(nickname) {
       const trimmed = typeof nickname === 'string' ? nickname.trim() : ''
       if (!trimmed) return true
@@ -73,9 +81,11 @@ Component({
     // 初始化表单数据
     initFormData(userInfo) {
       const nickname = this.isDefaultNickname(userInfo.nickname) ? '' : userInfo.nickname
+      const remoteAvatar = !isLocalTempPath(userInfo.avatar) ? (userInfo.avatar || '') : ''
       this.setData({
         nickname: nickname || '',
         avatar: userInfo.avatar || '',
+        remoteAvatar,
         phone: userInfo.phone || ''
       })
     },
@@ -131,12 +141,12 @@ Component({
           userStore.setUserInfo(userInfo)
         }
 
+        wx.hideLoading()
         wx.showToast({ title: '绑定成功', icon: 'success' })
       } catch (err) {
+        wx.hideLoading()
         console.error('绑定手机号失败:', err)
         wx.showToast({ title: err.message || '绑定失败', icon: 'none' })
-      } finally {
-        wx.hideLoading()
       }
     },
 
@@ -176,53 +186,88 @@ Component({
       this.setData({ saving: true })
 
       try {
-        let avatarUrl = avatar
-        let savedNickname = trimmedNickname || this.data.nickname
-        let savedAvatar = avatarUrl || this.data.avatar
+        const fallbackRemoteAvatar = this.data.remoteAvatar || (!isLocalTempPath(avatar) ? avatar : '')
+        let avatarUrl = !isLocalTempPath(avatar) ? avatar : fallbackRemoteAvatar
+        let avatarUploadFailed = false
 
         // 微信 chooseAvatar 返回的是本地临时路径，保存前必须先上传成服务端 URL。
         if (tempAvatarFile) {
           wx.showLoading({ title: '上传头像...' })
-          const uploadRes = await userService.uploadAvatar(tempAvatarFile)
-          avatarUrl = uploadRes.url
-          savedAvatar = avatarUrl || savedAvatar
-          wx.hideLoading()
-
-          if (!avatarUrl) {
-            throw new Error('头像上传失败')
+          try {
+            const uploadRes = await userService.uploadAvatar(tempAvatarFile)
+            wx.hideLoading()
+            if (!uploadRes || !uploadRes.url) {
+              throw new Error('头像上传失败')
+            }
+            avatarUrl = uploadRes.url
+          } catch (uploadErr) {
+            wx.hideLoading()
+            console.error('上传头像失败:', uploadErr)
+            avatarUploadFailed = true
           }
         }
 
-        // 更新用户信息
+        if (avatarUploadFailed && !trimmedNickname) {
+          this.setData({
+            saving: false,
+            avatar: fallbackRemoteAvatar,
+            tempAvatarFile: ''
+          })
+          wx.showToast({ title: '头像上传失败，请稍后重试', icon: 'none' })
+          return
+        }
+
+        // 更新用户信息（头像上传失败时仍允许保存昵称，避免连带丢失）
         const updateData = {}
         if (trimmedNickname) updateData.nickname = trimmedNickname
-        if (avatarUrl) updateData.avatar = avatarUrl
+        if (avatarUrl && !avatarUploadFailed) updateData.avatar = avatarUrl
+
+        let savedNickname = trimmedNickname || this.data.nickname
+        let savedAvatar = !isLocalTempPath(avatarUrl) ? (avatarUrl || '') : ''
 
         if (Object.keys(updateData).length > 0) {
           wx.showLoading({ title: '保存中...' })
           const result = await userService.updateUserInfo(updateData)
+          wx.hideLoading()
           if (result && result.nickname) savedNickname = result.nickname
-          if (result && result.avatar) savedAvatar = result.avatar
+          if (result && result.avatar && !isLocalTempPath(result.avatar)) {
+            savedAvatar = result.avatar
+          }
           
           // 更新本地用户信息
           const userInfo = wx.getStorageSync('userInfo')
           if (userInfo) {
             if (result && result.nickname) userInfo.nickname = result.nickname
             else if (trimmedNickname) userInfo.nickname = trimmedNickname
-            if (result && result.avatar) userInfo.avatar = result.avatar
-            else if (avatarUrl) userInfo.avatar = avatarUrl
+            if (result && result.avatar && !isLocalTempPath(result.avatar)) {
+              userInfo.avatar = result.avatar
+            } else if (avatarUrl && !avatarUploadFailed && !isLocalTempPath(avatarUrl)) {
+              userInfo.avatar = avatarUrl
+            }
             wx.setStorageSync('userInfo', userInfo)
             userStore.setUserInfo(userInfo)
             
             // 更新 app.globalData
-            const app = getApp()
+            const app = typeof getApp === 'function' ? getApp() : null
             if (app && app.globalData) {
               app.globalData.userInfo = userInfo
             }
           }
         }
 
-        wx.showToast({ title: '保存成功', icon: 'success' })
+        const nextAvatar = savedAvatar || fallbackRemoteAvatar
+        this.setData({
+          saving: false,
+          avatar: nextAvatar,
+          remoteAvatar: nextAvatar,
+          tempAvatarFile: ''
+        })
+
+        if (avatarUploadFailed) {
+          wx.showToast({ title: '昵称已保存，头像上传失败', icon: 'none' })
+        } else {
+          wx.showToast({ title: '保存成功', icon: 'success' })
+        }
         
         // 触发完成事件
         this.triggerEvent('complete', {
@@ -236,11 +281,10 @@ Component({
         }, 1500)
 
       } catch (err) {
+        wx.hideLoading()
+        this.setData({ saving: false })
         console.error('保存用户信息失败:', err)
         wx.showToast({ title: err.message || '保存失败', icon: 'none' })
-      } finally {
-        this.setData({ saving: false })
-        wx.hideLoading()
       }
     }
   }

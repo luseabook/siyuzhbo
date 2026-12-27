@@ -1,6 +1,7 @@
 // packageUser/pages/profile/index.js - 个人资料编辑页面
 const app = getApp()
 const userService = require('../../../services/user')
+const { userStore } = require('../../../store/user')
 
 Page({
   data: {
@@ -64,27 +65,30 @@ Page({
 
   // 上传头像
   async uploadAvatar(tempFilePath) {
+    const previousAvatar = this.data.avatar || ''
+    this.setData({ avatar: tempFilePath })
     wx.showLoading({ title: '上传中...', mask: true })
     
     try {
       const res = await userService.uploadAvatar(tempFilePath)
       
-      const avatarUrl = res.url || (res.data && res.data.url)
+      const avatarUrl = (res && res.url) || (res && res.data && res.data.url)
       
-      if (avatarUrl) {
-        this.setData({
-          avatar: avatarUrl,
-          hasChanges: true
-        })
-        wx.showToast({ title: '头像上传成功', icon: 'success' })
-      } else {
+      if (!avatarUrl) {
         throw new Error('上传返回数据异常')
       }
-    } catch (e) {
-      console.error('上传头像失败:', e)
-      wx.showToast({ title: '上传头像失败', icon: 'none' })
-    } finally {
+
       wx.hideLoading()
+      this.setData({
+        avatar: avatarUrl,
+        hasChanges: true
+      })
+      wx.showToast({ title: '头像上传成功', icon: 'success' })
+    } catch (e) {
+      wx.hideLoading()
+      console.error('上传头像失败:', e)
+      this.setData({ avatar: previousAvatar })
+      wx.showToast({ title: '头像上传失败，请稍后重试', icon: 'none' })
     }
   },
 
@@ -192,12 +196,23 @@ Page({
       const updatedInfo = await userService.updateUserInfo(updateData)
       
       // 更新全局用户信息
+      const baseUserInfo =
+        (app && app.globalData && app.globalData.userInfo) ||
+        wx.getStorageSync('userInfo') ||
+        this.data.userInfo ||
+        {}
       const newUserInfo = {
-        ...app.globalData.userInfo,
-        ...updateData
+        ...baseUserInfo,
+        ...updateData,
+        ...(updatedInfo && typeof updatedInfo === 'object' ? updatedInfo : {})
       }
-      app.globalData.userInfo = newUserInfo
+      if (app && app.globalData) {
+        app.globalData.userInfo = newUserInfo
+      }
       wx.setStorageSync('userInfo', newUserInfo)
+      if (userStore && typeof userStore.setUserInfo === 'function') {
+        userStore.setUserInfo(newUserInfo)
+      }
       
       this.setData({
         userInfo: newUserInfo,
