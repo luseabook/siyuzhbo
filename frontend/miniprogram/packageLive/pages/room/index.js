@@ -101,6 +101,95 @@ function normalizeOnlineUsers(users = []) {
   }))
 }
 
+function isDefaultNickname(nickname) {
+  const trimmed = typeof nickname === 'string' ? nickname.trim() : ''
+  if (!trimmed) return true
+  return (
+    trimmed === 'WechatUser' ||
+    trimmed === '用户' ||
+    trimmed.startsWith('微信用户') ||
+    /^User\d{4}$/.test(trimmed)
+  )
+}
+
+function getCurrentUserInfo(ctx) {
+  const stored = typeof wx !== 'undefined' && typeof wx.getStorageSync === 'function'
+    ? wx.getStorageSync('userInfo')
+    : null
+  if (stored && typeof stored === 'object') {
+    return stored
+  }
+
+  if (ctx && ctx.data && ctx.data.userInfo && typeof ctx.data.userInfo === 'object') {
+    return ctx.data.userInfo
+  }
+
+  if (userStore && userStore.userInfo && typeof userStore.userInfo === 'object') {
+    return userStore.userInfo
+  }
+
+  const app = typeof getApp === 'function' ? getApp() : null
+  if (app && app.globalData && app.globalData.userInfo && typeof app.globalData.userInfo === 'object') {
+    return app.globalData.userInfo
+  }
+
+  return null
+}
+
+function shouldPromptNicknameBeforeDanmaku(ctx) {
+  if (ctx && ctx.hasSkippedNicknamePromptInRoom) {
+    return false
+  }
+  const info = getCurrentUserInfo(ctx)
+  if (!info) {
+    return false
+  }
+  return isDefaultNickname(info.nickname)
+}
+
+function promptNicknameForDanmaku(ctx, content, options = {}) {
+  if (!ctx.ws || !ctx.ws.isConnected) {
+    wx.showToast({ title: '连接已断开，请刷新重试', icon: 'none' })
+    return true
+  }
+  ctx.pendingDanmaku = {
+    content,
+    isEmoji: Boolean(options.isEmoji)
+  }
+  ctx.setData({
+    userInfo: getCurrentUserInfo(ctx),
+    showUserInfoModal: true,
+    showEmojiBar: false
+  })
+  return true
+}
+
+function dispatchDanmaku(ctx, content, options = {}) {
+  if (ctx.ws && ctx.ws.isConnected) {
+    ctx.ws.send('danmaku', {
+      content,
+      room_id: ctx.data.roomId
+    })
+
+    if (!options.isEmoji) {
+      // 清空输入框。竖屏输入框不绑定 value，需要重建一次来清掉原生输入态。
+      ctx.inputMessageValue = ''
+      ctx.setData({
+        inputMessage: '',
+        hasInputMessage: false,
+        inputResetToggle: !ctx.data.inputResetToggle
+      })
+
+      // 启动发送冷却 - Requirements 11.7
+      if (typeof ctx.startSendCooldown === 'function') {
+        ctx.startSendCooldown()
+      }
+    }
+  } else {
+    wx.showToast({ title: '连接已断开，请刷新重试', icon: 'none' })
+  }
+}
+
 Page({
   data: {
     roomId: '',
@@ -202,7 +291,9 @@ Page({
     showEmojiBar: false,          // 快捷表情面板
     showNotice: false,            // 直播公告
     noticeContent: '',            // 公告内容
-    badgeBounce: false            // 购物车badge弹跳
+    badgeBounce: false,           // 购物车badge弹跳
+    userInfo: null,               // 当前用户信息（用于昵称引导弹窗）
+    showUserInfoModal: false      // 是否显示设置昵称弹窗
   },
 
   // WebSocket实例
@@ -236,6 +327,12 @@ Page({
 
   // 连击点赞重置定时器
   likeComboTimer: null,
+
+  // 待发送的弹幕（设置昵称后自动补发）
+  pendingDanmaku: null,
+
+  // 当前直播间会话内是否已跳过昵称设置引导
+  hasSkippedNicknamePromptInRoom: false,
 
   // setData优化器
   _setDataOptimizer: null,
@@ -337,6 +434,7 @@ Page({
     this.clearWatchTimer()
     this.clearFloatingRedPacketTimer()
     this.clearPlayUrlRenewal()
+    this.pendingDanmaku = null
     // 关闭WebSocket
     if (this.ws) {
       this.ws.destroy()
@@ -1382,25 +1480,11 @@ Page({
     }
 
     // 发送消息
-    if (this.ws && this.ws.isConnected) {
-      this.ws.send('danmaku', {
-        content,
-        room_id: this.data.roomId
-      })
-
-      // 清空输入框。竖屏输入框不绑定 value，需要重建一次来清掉原生输入态。
-      this.inputMessageValue = ''
-      this.setData({
-        inputMessage: '',
-        hasInputMessage: false,
-        inputResetToggle: !this.data.inputResetToggle
-      })
-
-      // 启动发送冷却 - Requirements 11.7
-      this.startSendCooldown()
-    } else {
-      wx.showToast({ title: '连接已断开，请刷新重试', icon: 'none' })
+    if (shouldPromptNicknameBeforeDanmaku(this)) {
+      promptNicknameForDanmaku(this, content, { isEmoji: false })
+      return
     }
+    dispatchDanmaku(this, content, { isEmoji: false })
   },
 
   /**
@@ -1459,14 +1543,63 @@ Page({
     }
 
     // 直接发送表情
-    if (this.ws && this.ws.isConnected) {
-      this.ws.send('danmaku', {
-        content: emoji,
-        room_id: this.data.roomId
-      })
+    if (shouldPromptNicknameBeforeDanmaku(this)) {
+      promptNicknameForDanmaku(this, emoji, { isEmoji: true })
+      return
     }
 
+    dispatchDanmaku(this, emoji, { isEmoji: true })
     this.setData({ showEmojiBar: false })
+  },
+
+  isDefaultNickname,
+
+  onUserInfoModalComplete(e) {
+    const detail = (e && e.detail) || {}
+    const nextUserInfo = {
+      ...(getCurrentUserInfo(this) || {})
+    }
+    if (detail.nickname) nextUserInfo.nickname = detail.nickname
+    if (detail.avatar) nextUserInfo.avatar = detail.avatar
+    if (detail.phone) nextUserInfo.phone = detail.phone
+
+    if (typeof wx !== 'undefined' && typeof wx.setStorageSync === 'function') {
+      wx.setStorageSync('userInfo', nextUserInfo)
+    }
+    if (userStore && typeof userStore.setUserInfo === 'function') {
+      userStore.setUserInfo(nextUserInfo)
+    }
+    const app = typeof getApp === 'function' ? getApp() : null
+    if (app && app.globalData) {
+      app.globalData.userInfo = nextUserInfo
+    }
+
+    this.setData({
+      userInfo: nextUserInfo,
+      showUserInfoModal: false
+    })
+
+    const pending = this.pendingDanmaku
+    this.pendingDanmaku = null
+    if (pending && pending.content) {
+      dispatchDanmaku(this, pending.content, pending)
+    }
+  },
+
+  onUserInfoModalSkip() {
+    this.hasSkippedNicknamePromptInRoom = true
+    this.setData({ showUserInfoModal: false })
+
+    const pending = this.pendingDanmaku
+    this.pendingDanmaku = null
+    if (pending && pending.content) {
+      dispatchDanmaku(this, pending.content, pending)
+    }
+  },
+
+  onUserInfoModalClose() {
+    this.pendingDanmaku = null
+    this.setData({ showUserInfoModal: false })
   },
 
   /**

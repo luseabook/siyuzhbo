@@ -632,5 +632,21 @@
       </view>
     </view>
   </van-popup>
+
+  <!-- 首次发弹幕前引导设置昵称 -->
+  <user-info-modal
+    visible="{{showUserInfoModal}}"
+    user-info="{{userInfo}}"
+    title="设置直播间昵称"
+    subtitle="设置昵称后，发送弹幕即可显示你的名字"
+    show-phone="{{false}}"
+    require-nickname="{{true}}"
+    save-text="保存并发送"
+    skip-text="跳过"
+    z-index="{{2000}}"
+    bind:complete="onUserInfoModalComplete"
+    bind:skip="onUserInfoModalSkip"
+    bind:close="onUserInfoModalClose"
+  />
   </block>
 </view>

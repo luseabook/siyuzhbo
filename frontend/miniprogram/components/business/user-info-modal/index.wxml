@@ -4,13 +4,14 @@
   round 
   closeable
   close-on-click-overlay="{{false}}"
+  z-index="{{zIndex}}"
   bind:close="onClose"
   custom-style="width: 85%; max-width: 600rpx;"
 >
   <view class="modal-content">
     <view class="modal-header">
-      <text class="title">完善个人信息</text>
-      <text class="subtitle">完善信息享受更好的服务</text>
+      <text class="title">{{title}}</text>
+      <text class="subtitle">{{subtitle}}</text>
     </view>
 
     <view class="modal-body">
@@ -40,29 +41,31 @@
       </view>
 
       <!-- 手机号 -->
-      <view class="form-item" wx:if="{{!phone}}">
-        <text class="label">手机号</text>
-        <button 
-          class="phone-btn" 
-          open-type="getPhoneNumber" 
-          bindgetphonenumber="onGetPhoneNumber"
-        >
-          <text class="phone-text">{{phone || '点击获取手机号'}}</text>
-          <van-icon name="arrow" size="28rpx" color="#999" />
-        </button>
-      </view>
-      <view class="form-item" wx:else>
-        <text class="label">手机号</text>
-        <view class="phone-display">
-          <text class="phone-number">{{phone}}</text>
-          <van-icon name="success" size="32rpx" color="#07c160" />
+      <block wx:if="{{showPhone}}">
+        <view class="form-item" wx:if="{{!phone}}">
+          <text class="label">手机号</text>
+          <button 
+            class="phone-btn" 
+            open-type="getPhoneNumber" 
+            bindgetphonenumber="onGetPhoneNumber"
+          >
+            <text class="phone-text">{{phone || '点击获取手机号'}}</text>
+            <van-icon name="arrow" size="28rpx" color="#999" />
+          </button>
         </view>
-      </view>
+        <view class="form-item" wx:else>
+          <text class="label">手机号</text>
+          <view class="phone-display">
+            <text class="phone-number">{{phone}}</text>
+            <van-icon name="success" size="32rpx" color="#07c160" />
+          </view>
+        </view>
+      </block>
     </view>
 
     <view class="modal-footer">
-      <button class="modal-action btn-skip" bindtap="onSkip">跳过</button>
-      <button class="modal-action btn-save {{saving ? 'btn-save-loading' : ''}}" bindtap="onSave" loading="{{saving}}">保存</button>
+      <button class="modal-action btn-skip" bindtap="onSkip">{{skipText}}</button>
+      <button class="modal-action btn-save {{saving ? 'btn-save-loading' : ''}}" bindtap="onSave" loading="{{saving}}">{{saveText}}</button>
     </view>
   </view>
 </van-popup>

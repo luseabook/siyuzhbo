@@ -19,6 +19,34 @@ Component({
           this.initFormData(newVal)
         }
       }
+    },
+    title: {
+      type: String,
+      value: '完善个人信息'
+    },
+    subtitle: {
+      type: String,
+      value: '完善信息享受更好的服务'
+    },
+    showPhone: {
+      type: Boolean,
+      value: true
+    },
+    requireNickname: {
+      type: Boolean,
+      value: false
+    },
+    saveText: {
+      type: String,
+      value: '保存'
+    },
+    skipText: {
+      type: String,
+      value: '跳过'
+    },
+    zIndex: {
+      type: Number,
+      value: 100
     }
   },
 
@@ -32,8 +60,14 @@ Component({
 
   methods: {
     isDefaultNickname(nickname) {
-      if (!nickname) return true
-      return nickname === 'WechatUser' || nickname.startsWith('微信用户')
+      const trimmed = typeof nickname === 'string' ? nickname.trim() : ''
+      if (!trimmed) return true
+      return (
+        trimmed === 'WechatUser' ||
+        trimmed === '用户' ||
+        trimmed.startsWith('微信用户') ||
+        /^User\d{4}$/.test(trimmed)
+      )
     },
 
     // 初始化表单数据
@@ -125,8 +159,16 @@ Component({
       
       if (saving) return
 
+      const trimmedNickname = typeof nickname === 'string' ? nickname.trim() : ''
+      const requireNickname = Boolean(this.properties && this.properties.requireNickname)
+
+      if (requireNickname && !trimmedNickname) {
+        wx.showToast({ title: '请输入昵称', icon: 'none' })
+        return
+      }
+
       // 验证
-      if (!nickname && !avatar && !tempAvatarFile) {
+      if (!trimmedNickname && !avatar && !tempAvatarFile) {
         wx.showToast({ title: '请至少填写一项信息', icon: 'none' })
         return
       }
@@ -135,12 +177,15 @@ Component({
 
       try {
         let avatarUrl = avatar
+        let savedNickname = trimmedNickname || this.data.nickname
+        let savedAvatar = avatarUrl || this.data.avatar
 
         // 微信 chooseAvatar 返回的是本地临时路径，保存前必须先上传成服务端 URL。
         if (tempAvatarFile) {
           wx.showLoading({ title: '上传头像...' })
           const uploadRes = await userService.uploadAvatar(tempAvatarFile)
           avatarUrl = uploadRes.url
+          savedAvatar = avatarUrl || savedAvatar
           wx.hideLoading()
 
           if (!avatarUrl) {
@@ -150,18 +195,22 @@ Component({
 
         // 更新用户信息
         const updateData = {}
-        if (nickname) updateData.nickname = nickname
+        if (trimmedNickname) updateData.nickname = trimmedNickname
         if (avatarUrl) updateData.avatar = avatarUrl
 
         if (Object.keys(updateData).length > 0) {
           wx.showLoading({ title: '保存中...' })
           const result = await userService.updateUserInfo(updateData)
+          if (result && result.nickname) savedNickname = result.nickname
+          if (result && result.avatar) savedAvatar = result.avatar
           
           // 更新本地用户信息
           const userInfo = wx.getStorageSync('userInfo')
           if (userInfo) {
-            if (result.nickname) userInfo.nickname = result.nickname
-            if (result.avatar) userInfo.avatar = result.avatar
+            if (result && result.nickname) userInfo.nickname = result.nickname
+            else if (trimmedNickname) userInfo.nickname = trimmedNickname
+            if (result && result.avatar) userInfo.avatar = result.avatar
+            else if (avatarUrl) userInfo.avatar = avatarUrl
             wx.setStorageSync('userInfo', userInfo)
             userStore.setUserInfo(userInfo)
             
@@ -177,8 +226,8 @@ Component({
         
         // 触发完成事件
         this.triggerEvent('complete', {
-          nickname: nickname || this.data.nickname,
-          avatar: avatarUrl || this.data.avatar,
+          nickname: savedNickname,
+          avatar: savedAvatar,
           phone: this.data.phone
         })
         

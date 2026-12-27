@@ -123,4 +123,50 @@ describe('user-info-modal', () => {
     })
     expect(events.some(event => event.name === 'complete')).toBe(true)
   })
+
+  it('clears placeholder nicknames including 用户 and User6318 in initFormData', () => {
+    const ctx = {
+      data: {},
+      isDefaultNickname: componentOptions.methods.isDefaultNickname,
+      setData(payload) {
+        this.data = { ...this.data, ...payload }
+      },
+    }
+
+    componentOptions.methods.initFormData.call(ctx, { nickname: '用户', avatar: '', phone: '' })
+    expect(ctx.data.nickname).toBe('')
+
+    componentOptions.methods.initFormData.call(ctx, { nickname: 'User6318', avatar: '', phone: '' })
+    expect(ctx.data.nickname).toBe('')
+
+    componentOptions.methods.initFormData.call(ctx, { nickname: '小橘猫', avatar: '', phone: '' })
+    expect(ctx.data.nickname).toBe('小橘猫')
+  })
+
+  it('requires a non-blank nickname when requireNickname is enabled', async () => {
+    const userService = require('../../services/user')
+    const updateUserInfo = vi.spyOn(userService, 'updateUserInfo').mockResolvedValue({})
+    global.wx.showToast = vi.fn()
+
+    const ctx = {
+      properties: { requireNickname: true },
+      data: {
+        nickname: '   ',
+        avatar: 'https://example.com/avatar.png',
+        phone: '',
+        saving: false,
+        tempAvatarFile: '',
+      },
+      setData(payload) {
+        this.data = { ...this.data, ...payload }
+      },
+      triggerEvent: vi.fn(),
+    }
+
+    await componentOptions.methods.onSave.call(ctx)
+
+    expect(global.wx.showToast).toHaveBeenCalledWith({ title: '请输入昵称', icon: 'none' })
+    expect(updateUserInfo).not.toHaveBeenCalled()
+    expect(ctx.triggerEvent).not.toHaveBeenCalled()
+  })
 })

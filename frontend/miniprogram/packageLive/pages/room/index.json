@@ -8,6 +8,7 @@
     "van-loading": "@vant/weapp/loading/index",
     "van-icon": "@vant/weapp/icon/index",
     "van-button": "@vant/weapp/button/index",
-    "van-popup": "@vant/weapp/popup/index"
+    "van-popup": "@vant/weapp/popup/index",
+    "user-info-modal": "/components/business/user-info-modal/index"
   }
 }
