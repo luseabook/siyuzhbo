@@ -179,6 +179,7 @@ Page({
 
     // 功能开关
     featureEnabled: false,
+    enableCommerce: false,
 
     // WebSocket状态
     wsConnected: false,
@@ -257,7 +258,10 @@ Page({
       this.setData({ featureEnabled: false, loading: false })
       return
     }
-    this.setData({ featureEnabled: true })
+    this.setData({
+      featureEnabled: true,
+      enableCommerce: featureSwitchStore.enableCommerce
+    })
 
     if (!roomId) {
       this.setData({
@@ -299,6 +303,10 @@ Page({
   },
 
   onShow() {
+    const enableCommerce = featureSwitchStore.enableCommerce
+    if (enableCommerce !== this.data.enableCommerce) {
+      this.setData({ enableCommerce })
+    }
     // 恢复播放
     if (this.data.playUrl && !this.data.isLiveEnded) {
       this.setData({ isPlaying: true })
@@ -1783,6 +1791,7 @@ Page({
    * 显示/隐藏商品列表 - Requirements 13.1
    */
   toggleProductList() {
+    if (!featureSwitchStore.enableCommerce) return
     this.setData({ showProductList: !this.data.showProductList })
   },
 
@@ -1818,6 +1827,7 @@ Page({
    * 购买商品 - Requirements 13.6
    */
   buyProduct(e) {
+    if (!featureSwitchStore.enableCommerce) return
     // 检查登录状态
     if (!this.checkLogin('购买商品')) {
       return
@@ -1897,6 +1907,7 @@ Page({
    * 显示快速购买弹窗
    */
   async showQuickBuy(e) {
+    if (!featureSwitchStore.enableCommerce) return
     // 检查登录状态
     if (!this.checkLogin('购买商品')) {
       return
@@ -2150,6 +2161,7 @@ Page({
    * 提交快速订单
    */
   async submitQuickOrder() {
+    if (!featureSwitchStore.enableCommerce) return
     const { quickBuyProduct, selectedSpecs, buyQuantity, defaultAddress } = this.data
 
     if (!quickBuyProduct) {

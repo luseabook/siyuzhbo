@@ -121,16 +121,6 @@
       }
     ]
   },
-  "permission": {
-    "scope.userLocation": {
-      "desc": "用于获取您的位置信息，以便为您推荐附近的商品和服务"
-    }
-  },
-  "requiredPrivateInfos": [
-    "getLocation",
-    "chooseAddress",
-    "chooseLocation"
-  ],
   "lazyCodeLoading": "requiredComponents",
   "sitemapLocation": "sitemap.json",
   "style": "v2",

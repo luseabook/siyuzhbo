@@ -105,7 +105,7 @@
     </view>
 
     <!-- 底部结算栏 -->
-    <view class="footer safe-area-bottom">
+    <view wx:if="{{enableCommerce}}" class="footer safe-area-bottom">
       <view class="total-info">
         <text>合计：</text>
         <text class="total-price">

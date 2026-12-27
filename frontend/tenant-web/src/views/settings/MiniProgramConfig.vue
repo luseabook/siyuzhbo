@@ -31,7 +31,7 @@
             <el-form-item label="小程序 AppID" prop="mini_app_id">
               <el-input
                 v-model="form.mini_app_id"
-                placeholder="请输入微信小程序 AppID，如 wxdf483ef8b08a46d9"
+                placeholder="请输入微信小程序 AppID，如 wx15f2a572673fc434"
                 maxlength="50"
                 clearable
               />

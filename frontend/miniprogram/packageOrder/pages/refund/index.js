@@ -1,6 +1,7 @@
 // packageOrder/pages/refund/index.js - 退款申请页面
 const orderService = require('../../../services/order')
 const { upload } = require('../../../services/request')
+const { featureSwitchStore } = require('../../../store/featureSwitch')
 
 // 退款原因选项
 const REFUND_REASONS = [
@@ -40,6 +41,10 @@ Page({
   },
 
   onLoad(options) {
+    if (featureSwitchStore.loaded && !featureSwitchStore.enableCommerce) {
+      wx.reLaunch({ url: '/pages/index/index' })
+      return
+    }
     this.setData({
       orderId: options.order_id,
       orderItemId: options.item_id || ''

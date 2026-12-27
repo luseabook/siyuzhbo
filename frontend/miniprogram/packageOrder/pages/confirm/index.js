@@ -1,6 +1,7 @@
 // packageOrder/pages/confirm/index.js - 订单确认页面
 const { get, post } = require('../../../services/request')
 const orderService = require('../../../services/order')
+const { featureSwitchStore } = require('../../../store/featureSwitch')
 
 Page({
   data: {
@@ -33,11 +34,21 @@ Page({
     remark: '',
 
     // 提交状态
-    submitting: false
+    submitting: false,
+
+    // 下单/支付入口开关（审核模式下隐藏）
+    enableCommerce: false
   },
 
   onLoad(options) {
     console.log('[OrderConfirm] onLoad options:', JSON.stringify(options))
+
+    const enableCommerce = featureSwitchStore.enableCommerce
+    this.setData({ enableCommerce })
+    if (featureSwitchStore.loaded && !enableCommerce) {
+      wx.reLaunch({ url: '/pages/index/index' })
+      return
+    }
 
     // 解析来源参数
     if (options.items) {
@@ -107,6 +118,14 @@ Page({
   },
 
   onShow() {
+    const enableCommerce = featureSwitchStore.enableCommerce
+    if (enableCommerce !== this.data.enableCommerce) {
+      this.setData({ enableCommerce })
+    }
+    if (featureSwitchStore.loaded && !enableCommerce) {
+      wx.reLaunch({ url: '/pages/index/index' })
+      return
+    }
     // 从地址选择页返回时检查是否有选中的地址
     const selectedAddress = wx.getStorageSync('selected_address')
     if (selectedAddress) {
@@ -331,6 +350,7 @@ Page({
 
   // 提交订单
   async submitOrder() {
+    if (!featureSwitchStore.enableCommerce) return
     const {
       address, orderItems, selectedCoupon,
       sourceType, cartIds, remark, submitting

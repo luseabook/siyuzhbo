@@ -311,6 +311,7 @@ export interface SettingsStoreState {
 export interface FeatureSwitchConfig {
   review_mode: boolean
   enable_live: boolean
+  enable_commerce?: boolean
   enable_distribution: boolean
   enable_coupon: boolean
   enable_seckill: boolean

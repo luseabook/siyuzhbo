@@ -284,6 +284,11 @@ Page({
     try {
       performanceMonitor.mark('index_diy_fetch_start')
       this.setDataOptimized({ loading: true })
+
+      // 先等功能开关加载完成，避免首次冷启动时 live-entry 被误过滤成空页面
+      if (!featureSwitchStore.loaded) {
+        await featureSwitchStore.load()
+      }
       
       // 清除缓存，确保获取最新数据
       preloadManager.delete('diy_home')

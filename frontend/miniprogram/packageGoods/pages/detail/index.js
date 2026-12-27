@@ -78,7 +78,10 @@ Page({
     
     // 购物车数量
     cartCount: 0,
-    
+
+    // 下单/支付入口开关（审核模式下隐藏）
+    enableCommerce: false,
+
     // 底部安全区域
     safeAreaBottom: 0
   },
@@ -124,10 +127,18 @@ Page({
     this.loadProductDetail()
     this.loadReviews()
     this.getSafeArea()
+    this.updateFeatureState()
   },
 
   onShow() {
+    this.updateFeatureState()
     this.updateCartCount()
+  },
+
+  updateFeatureState() {
+    this.setDataOptimized({
+      enableCommerce: featureSwitchStore.enableCommerce
+    })
   },
 
   onUnload() {
@@ -322,6 +333,7 @@ Page({
    * 显示SKU选择器
    */
   showSku(e) {
+    if (!featureSwitchStore.enableCommerce) return
     const mode = e.currentTarget.dataset.mode || 'both'
     console.log('[ProductDetail] showSku called, mode:', mode)
     this.setData({
@@ -334,6 +346,7 @@ Page({
    * 显示SKU选择器 - 加入购物车模式
    */
   showSkuForCart() {
+    if (!featureSwitchStore.enableCommerce) return
     console.log('[ProductDetail] showSkuForCart called')
     if (this.data.product && this.data.product.stock <= 0) {
       wx.showToast({ title: '商品已售罄', icon: 'none' })
@@ -349,6 +362,7 @@ Page({
    * 显示SKU选择器 - 立即购买模式
    */
   showSkuForBuy() {
+    if (!featureSwitchStore.enableCommerce) return
     console.log('[ProductDetail] showSkuForBuy called')
     if (this.data.product && this.data.product.stock <= 0) {
       wx.showToast({ title: '商品已售罄', icon: 'none' })
@@ -371,6 +385,7 @@ Page({
    * 加入购物车
    */
   async onAddCart(e) {
+    if (!featureSwitchStore.enableCommerce) return
     const { product, sku, quantity, specText } = e.detail
     
     // 检查登录状态
@@ -414,6 +429,7 @@ Page({
    * 立即购买
    */
   async onBuyNow(e) {
+    if (!featureSwitchStore.enableCommerce) return
     console.log('[ProductDetail] onBuyNow triggered, e.detail:', JSON.stringify(e.detail))
     
     const { product, sku, quantity, specText } = e.detail || {}
@@ -504,6 +520,7 @@ Page({
    * 跳转到购物车
    */
   goToCart() {
+    if (!featureSwitchStore.enableCommerce) return
     wx.switchTab({ url: '/pages/cart/index' })
   },
 

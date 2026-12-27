@@ -6,6 +6,7 @@ export interface FeatureSwitch {
   tenant_id: string
   review_mode: boolean           // 审核模式开关
   enable_live: boolean           // 直播功能开关
+  enable_commerce: boolean       // 下单/支付入口开关
   enable_distribution: boolean   // 分销功能开关
   enable_coupon: boolean         // 优惠券功能开关
   enable_red_packet: boolean     // 红包功能开关
@@ -25,6 +26,7 @@ export interface FeatureSwitch {
 export interface UpdateFeatureSwitchRequest {
   review_mode?: boolean
   enable_live?: boolean
+  enable_commerce?: boolean
   enable_distribution?: boolean
   enable_coupon?: boolean
   enable_red_packet?: boolean

@@ -28,6 +28,7 @@ type FeatureSwitchConfig struct {
 	TenantID              string `json:"tenant_id,omitempty"`
 	ReviewMode            bool   `json:"review_mode"`
 	EnableLive            bool   `json:"enable_live"`
+	EnableCommerce        bool   `json:"enable_commerce"`
 	EnableDistribution    bool   `json:"enable_distribution"`
 	EnableCoupon          bool   `json:"enable_coupon"`
 	EnableRedPacket       bool   `json:"enable_red_packet"`
@@ -47,6 +48,7 @@ func getDefaultConfig() *FeatureSwitchConfig {
 	return &FeatureSwitchConfig{
 		ReviewMode:            false,
 		EnableLive:            true,
+		EnableCommerce:        false,
 		EnableDistribution:    true,
 		EnableCoupon:          true,
 		EnableRedPacket:       true,
@@ -100,6 +102,7 @@ func (h *FeatureSwitchHandler) GetOperatorConfig(c echo.Context) error {
 type FeatureSwitchUpdateRequest struct {
 	ReviewMode            *bool `json:"review_mode"`
 	EnableLive            *bool `json:"enable_live"`
+	EnableCommerce        *bool `json:"enable_commerce"`
 	EnableDistribution    *bool `json:"enable_distribution"`
 	EnableCoupon          *bool `json:"enable_coupon"`
 	EnableRedPacket       *bool `json:"enable_red_packet"`
@@ -138,6 +141,9 @@ func (h *FeatureSwitchHandler) UpdateConfig(c echo.Context) error {
 	}
 	if req.EnableLive != nil {
 		config.EnableLive = *req.EnableLive
+	}
+	if req.EnableCommerce != nil {
+		config.EnableCommerce = *req.EnableCommerce
 	}
 	if req.EnableDistribution != nil {
 		config.EnableDistribution = *req.EnableDistribution

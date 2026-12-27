@@ -2,6 +2,7 @@
 const orderService = require('../../../services/order')
 const uploadService = require('../../../services/upload')
 const { ORDER_STATUS, ORDER_STATUS_TEXT } = require('../../../config/constants')
+const { featureSwitchStore } = require('../../../store/featureSwitch')
 
 Page({
   data: {
@@ -31,6 +32,10 @@ Page({
   },
 
   onLoad(options) {
+    if (featureSwitchStore.loaded && !featureSwitchStore.enableCommerce) {
+      wx.reLaunch({ url: '/pages/index/index' })
+      return
+    }
     this.setData({ orderId: options.id })
     this.loadOrderDetail()
 

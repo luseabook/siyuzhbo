@@ -1,6 +1,7 @@
 // packageOrder/pages/list/index.js - 订单列表页面
 const orderService = require('../../../services/order')
 const { ORDER_STATUS, ORDER_STATUS_TEXT, PAGE_SIZE } = require('../../../config/constants')
+const { featureSwitchStore } = require('../../../store/featureSwitch')
 
 Page({
   data: {
@@ -27,6 +28,10 @@ Page({
   },
 
   onLoad(options) {
+    if (featureSwitchStore.loaded && !featureSwitchStore.enableCommerce) {
+      wx.reLaunch({ url: '/pages/index/index' })
+      return
+    }
     // 从参数获取初始Tab
     if (options.status) {
       this.setData({ currentTab: options.status })

@@ -23,6 +23,7 @@ Page({
     menuList: [],
     
     // 功能开关
+    enableCommerce: false,
     enableCustomerService: true,
     enableFeedback: true,
     enableDistribution: true,
@@ -99,6 +100,7 @@ Page({
         icon: 'location-o', 
         title: '收货地址', 
         url: '/packageUser/pages/address/index',
+        feature: 'commerce',
         requireLogin: true
       },
       { 
@@ -132,6 +134,7 @@ Page({
     // 更新功能开关状态
     this.setData({ 
       menuList,
+      enableCommerce: app.isFeatureEnabled('commerce'),
       enableCustomerService: app.isFeatureEnabled('customer_service'),
       enableFeedback: app.isFeatureEnabled('feedback'),
       enableDistribution: app.isFeatureEnabled('distribution')
@@ -201,6 +204,7 @@ Page({
 
   // 跳转订单列表
   goToOrders(e) {
+    if (!this.data.enableCommerce) return
     if (!this.data.isLoggedIn) {
       this.goToLogin()
       return

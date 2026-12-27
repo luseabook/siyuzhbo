@@ -2,6 +2,7 @@
 const app = getApp()
 const cartService = require('../../services/cart')
 const { cartStore } = require('../../store/cart')
+const { featureSwitchStore } = require('../../store/featureSwitch')
 
 Page({
   data: {
@@ -13,10 +14,12 @@ Page({
     selectedCount: 0,
     isLoggedIn: false,
     isEditing: false,        // 编辑模式
-    showInvalidSection: true // 是否显示失效商品区域
+    showInvalidSection: true, // 是否显示失效商品区域
+    enableCommerce: false     // 审核模式下隐藏结算能力
   },
 
   onLoad() {
+    this.updateCommerceState()
     this.checkLoginState()
   },
 
@@ -25,10 +28,31 @@ Page({
     if (typeof this.getTabBar === 'function' && this.getTabBar()) {
       this.getTabBar().setData({ selected: 2 })
     }
+    const enableCommerce = this.updateCommerceState()
     this.checkLoginState()
+    if (!enableCommerce) {
+      this.setData({
+        loading: false,
+        cartItems: [],
+        invalidItems: [],
+        selectedCount: 0,
+        totalPrice: '0.00',
+        isEditing: false
+      })
+      wx.removeTabBarBadge({ index: 2 })
+      return
+    }
     if (app.globalData.isLoggedIn) {
       this.loadCart()
     }
+  },
+
+  updateCommerceState() {
+    const enableCommerce = featureSwitchStore.enableCommerce
+    if (this.data.enableCommerce !== enableCommerce) {
+      this.setData({ enableCommerce })
+    }
+    return enableCommerce
   },
 
   // 下拉刷新
@@ -261,6 +285,10 @@ Page({
 
   // 更新购物车角标
   updateCartBadge(count) {
+    if (!featureSwitchStore.enableCommerce) {
+      wx.removeTabBarBadge({ index: 2 })
+      return
+    }
     if (count > 0) {
       wx.setTabBarBadge({
         index: 2,
@@ -273,6 +301,7 @@ Page({
 
   // 去结算
   goToCheckout() {
+    if (!featureSwitchStore.enableCommerce) return
     const selectedItems = this.data.cartItems.filter(
       item => item.selected && item.available !== false
     )

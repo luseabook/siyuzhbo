@@ -64,7 +64,7 @@
       </view>
 
       <!-- 规格选择入口 -->
-      <view class="spec-entry" bindtap="showSku" data-mode="both" wx:if="{{product.specs.length > 0}}">
+      <view class="spec-entry" bindtap="showSku" data-mode="both" wx:if="{{product.specs.length > 0 && enableCommerce}}">
         <view class="spec-label">规格</view>
         <view class="spec-value">
           <text wx:if="{{selectedSkuText}}">{{selectedSkuText}}</text>
@@ -169,13 +169,13 @@
           <van-icon name="{{isFavorite ? 'star' : 'star-o'}}" size="44rpx" color="{{isFavorite ? '#ff9500' : ''}}" />
           <text>{{isFavorite ? '已收藏' : '收藏'}}</text>
         </view>
-        <view class="action-item cart-action" bindtap="goToCart">
+        <view wx:if="{{enableCommerce}}" class="action-item cart-action" bindtap="goToCart">
           <van-icon name="cart-o" size="44rpx" />
           <text>购物车</text>
           <view wx:if="{{cartCount > 0}}" class="cart-badge">{{cartCount > 99 ? '99+' : cartCount}}</view>
         </view>
       </view>
-      <view class="bottom-buttons">
+      <view wx:if="{{enableCommerce}}" class="bottom-buttons">
         <view class="btn-cart-wrapper" bindtap="showSkuForCart">
           <van-button 
             type="warning" 
@@ -201,6 +201,7 @@
 
     <!-- SKU选择器 -->
     <sku-selector 
+      wx:if="{{enableCommerce}}"
       show="{{showSkuSelector}}"
       product="{{product}}"
       specs="{{product.specs}}"

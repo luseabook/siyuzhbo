@@ -196,52 +196,14 @@ Page({
     this.setData({ 'form.is_default': e.detail.value })
   },
 
-  // 打开地区选择器（使用微信内置选择器）
+  // 打开地区选择器（使用手动输入，避免依赖未开通的隐私接口）
   openAreaPicker() {
-    wx.chooseLocation({
-      success: (res) => {
-        // 从选择的位置解析地址
-        if (res.address) {
-          this.parseAddress(res.address)
-        }
-      },
-      fail: (err) => {
-        // 如果位置选择失败，使用手动输入
-        if (err.errMsg && !err.errMsg.includes('cancel')) {
-          console.log('位置选择失败，使用手动输入')
-        }
-      }
-    })
+    wx.showToast({ title: '请手动填写详细地址', icon: 'none' })
   },
 
   // 使用微信地址选择
   chooseWxAddress() {
-    wx.chooseAddress({
-      success: (res) => {
-        // 如果弹窗未打开，先打开新增弹窗
-        if (!this.data.showEditPopup) {
-          this.openEditPopup('add')
-        }
-        
-        // 延迟设置数据，确保弹窗已打开
-        setTimeout(() => {
-          this.setData({
-            'form.name': res.userName,
-            'form.phone': res.telNumber,
-            'form.province': res.provinceName,
-            'form.city': res.cityName,
-            'form.district': res.countyName,
-            'form.detail': res.detailInfo,
-            areaValue: `${res.provinceName} ${res.cityName} ${res.countyName}`
-          })
-        }, 100)
-      },
-      fail: (err) => {
-        if (err.errMsg && !err.errMsg.includes('cancel')) {
-          wx.showToast({ title: '获取地址失败', icon: 'none' })
-        }
-      }
-    })
+    wx.showToast({ title: '请手动填写收货地址', icon: 'none' })
   },
 
   // 解析地址字符串

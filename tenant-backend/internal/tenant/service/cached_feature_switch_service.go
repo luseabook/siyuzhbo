@@ -17,6 +17,7 @@ type FeatureSwitchConfig struct {
 	TenantID              string `json:"tenant_id,omitempty"`
 	ReviewMode            bool   `json:"review_mode"`
 	EnableLive            bool   `json:"enable_live"`
+	EnableCommerce        bool   `json:"enable_commerce"`
 	EnableDistribution    bool   `json:"enable_distribution"`
 	EnableCoupon          bool   `json:"enable_coupon"`
 	EnableRedPacket       bool   `json:"enable_red_packet"`
@@ -67,6 +68,7 @@ func getDefaultFeatureSwitchConfig() *FeatureSwitchConfig {
 	return &FeatureSwitchConfig{
 		ReviewMode:            false,
 		EnableLive:            true,
+		EnableCommerce:        false,
 		EnableDistribution:    true,
 		EnableCoupon:          true,
 		EnableRedPacket:       true,

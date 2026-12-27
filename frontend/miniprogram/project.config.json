@@ -2,7 +2,7 @@
   "miniprogramRoot": "./",
   "projectname": "live-commerce-miniprogram",
   "description": "私域直播带货小程序",
-  "appid": "wxdf483ef8b08a46d9",
+  "appid": "wx15f2a572673fc434",
   "setting": {
     "urlCheck": true,
     "es6": true,
@@ -90,5 +90,6 @@
     "tabIndent": "insertSpaces",
     "tabSize": 2
   },
-  "simulatorPluginLibVersion": {}
+  "simulatorPluginLibVersion": {},
+  "isGameTourist": false
 }

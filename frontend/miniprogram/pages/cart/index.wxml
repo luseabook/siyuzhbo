@@ -30,7 +30,7 @@
       <!-- 顶部操作栏 -->
       <view class="cart-header" wx:if="{{cartItems.length > 0}}">
         <text class="cart-title">共{{cartItems.length}}件商品</text>
-        <text class="edit-btn" bindtap="toggleEditMode">
+        <text wx:if="{{enableCommerce}}" class="edit-btn" bindtap="toggleEditMode">
           {{isEditing ? '完成' : '编辑'}}
         </text>
       </view>
@@ -189,7 +189,7 @@
       </scroll-view>
 
       <!-- 底部结算栏 -->
-      <view class="cart-footer safe-area-bottom">
+      <view wx:if="{{enableCommerce}}" class="cart-footer safe-area-bottom">
         <!-- 全选 -->
         <view class="select-all" bindtap="toggleSelectAll">
           <view class="checkbox {{selectedAll ? 'checked' : ''}}">

@@ -47,7 +47,7 @@
   </view>
 
   <!-- 订单区域 -->
-  <view class="order-section">
+  <view wx:if="{{enableCommerce}}" class="order-section">
     <view class="section-header" bindtap="goToOrders">
       <text class="section-title">我的订单</text>
       <view class="section-more">

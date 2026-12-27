@@ -29,20 +29,14 @@
   },
   "quickapp": {},
   "mp-weixin": {
-    "appid": "wxdf483ef8b08a46d9",
+    "appid": "wx15f2a572673fc434",
     "setting": {
       "urlCheck": false,
       "es6": true,
       "postcss": true,
       "minified": true
     },
-    "usingComponents": true,
-    "permission": {
-      "scope.userLocation": {
-        "desc": "获取您的位置信息用于配送地址"
-      }
-    },
-    "requiredPrivateInfos": ["getLocation", "chooseAddress"]
+    "usingComponents": true
   },
   "h5": {
     "devServer": {
