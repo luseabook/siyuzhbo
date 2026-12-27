@@ -48,6 +48,27 @@ func authenticatedPublicLiveGroup(publicLive *echo.Group, provider middleware.JW
 	return authenticated
 }
 
+func resolveDanmakuSenderInfo(cachedNickname, cachedAvatar, dbNickname, dbAvatar string) (string, string) {
+	cachedNickname = strings.TrimSpace(cachedNickname)
+	cachedAvatar = strings.TrimSpace(cachedAvatar)
+	dbNickname = strings.TrimSpace(dbNickname)
+	dbAvatar = strings.TrimSpace(dbAvatar)
+
+	nickname := "用户"
+	if dbNickname != "" && dbNickname != "用户" {
+		nickname = dbNickname
+	} else if cachedNickname != "" {
+		nickname = cachedNickname
+	}
+
+	avatar := cachedAvatar
+	if dbAvatar != "" {
+		avatar = dbAvatar
+	}
+
+	return nickname, avatar
+}
+
 func registerPublicShopConfigRoutes(api *echo.Group, public *echo.Group, shopConfigHandler *handler.ShopConfigHandler) {
 	public.GET("/shop/config", shopConfigHandler.GetConfig)                          // Get shop config for mini program
 	public.GET("/shop/customer-service", shopConfigHandler.GetCustomerServiceConfig) // Get customer service config (21.3)
@@ -614,6 +635,7 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 	// Requirements 19.12: WebSocket real-time data push with <3s delay
 	dataPusher := service.NewLiveScreenDataPusher(wsHub, liveScreenService, log)
 	wsHandler := handler.NewWebSocketHandler(wsHub, liveScreenService, dataPusher, userJWTSecret, db.Pool())
+	wsHandler.SetJWTSecretProvider(jwtConfigService)
 
 	// Set room product service to WebSocket handler for explaining product sync
 	// Requirements 5.8: Sync explaining product to new users
@@ -623,6 +645,10 @@ func SetupTenantRoutes(e *echo.Echo, db *database.PostgresPool, redisClient *red
 	liveRoomService.SetPusher(dataPusher)
 	liveScreenHandler.SetDataPusher(dataPusher)
 	wsHub.SetDanmakuHandler(websocket.DanmakuHandlerFunc(func(ctx context.Context, tenantID, roomID, content, userID, nickname, avatar string) error {
+		if userID != "" {
+			dbNickname, dbAvatar := liveRoomService.GetUserInfo(ctx, tenantID, userID)
+			nickname, avatar = resolveDanmakuSenderInfo(nickname, avatar, dbNickname, dbAvatar)
+		}
 		_, err := liveRoomService.SendDanmaku(ctx, tenantID, roomID, &models.SendDanmakuRequest{
 			Content: content,
 		}, userID, nickname, avatar)

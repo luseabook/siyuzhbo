@@ -2,6 +2,7 @@
 
 import (
 	"context"
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -39,6 +40,27 @@ func NewCommentService(db *database.PostgresPool, log *logger.Logger) *CommentSe
 // Requirements 8.4: Check global mute status before sending message
 func (s *CommentService) SetGlobalStatusChecker(checker GlobalUserStatusChecker) {
 	s.globalStatusChecker = checker
+}
+
+// GetUserInfo retrieves member nickname and avatar from the tenant members table.
+func (s *CommentService) GetUserInfo(ctx context.Context, tenantID, memberID string) (string, string) {
+	if s.db == nil || tenantID == "" || memberID == "" || memberID == "anonymous" {
+		return "用户", ""
+	}
+	schema := database.GetSchemaName(tenantID)
+	var nickname, avatar string
+	query := fmt.Sprintf(
+		`SELECT COALESCE(NULLIF(TRIM(nickname), ''), '用户'), COALESCE(avatar, '') FROM %s.members WHERE id = $1`,
+		schema,
+	)
+	if err := s.db.Pool().QueryRow(ctx, query, memberID).Scan(&nickname, &avatar); err != nil {
+		return "用户", ""
+	}
+	nickname = strings.TrimSpace(nickname)
+	if nickname == "" {
+		nickname = "用户"
+	}
+	return nickname, avatar
 }
 
 // ========== Comment Operations ==========

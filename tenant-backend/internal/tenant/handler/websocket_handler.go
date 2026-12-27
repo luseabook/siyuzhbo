@@ -3,10 +3,14 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"live-commerce-tenant/internal/tenant/service"
+	"live-commerce-tenant/pkg/database"
+	"live-commerce-tenant/pkg/middleware"
 	"live-commerce-tenant/pkg/websocket"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -22,7 +26,9 @@ type WebSocketHandler struct {
 	dataPusher         *service.LiveScreenDataPusher
 	roomProductService *service.RoomProductService
 	jwtSecret          string
+	jwtSecretProvider  middleware.JWTSecretProvider
 	db                 *pgxpool.Pool
+	memberLookup       func(ctx context.Context, tenantID, userID string) (string, string)
 }
 
 // NewWebSocketHandler creates a new WebSocketHandler
@@ -48,6 +54,18 @@ func (h *WebSocketHandler) SetRoomProductService(svc *service.RoomProductService
 	h.roomProductService = svc
 }
 
+// SetJWTSecretProvider sets the dynamic JWT secret provider for multi-tenant token verification.
+func (h *WebSocketHandler) SetJWTSecretProvider(provider middleware.JWTSecretProvider) {
+	h.jwtSecretProvider = provider
+}
+
+func buildMemberProfileQuery(schema string) string {
+	return fmt.Sprintf(
+		`SELECT COALESCE(NULLIF(TRIM(nickname), ''), '用户'), COALESCE(avatar, '') FROM %s.members WHERE id = $1`,
+		schema,
+	)
+}
+
 // HandleDanmaku handles WebSocket connections for live room (danmaku + screen data)
 // GET /ws/danmaku/:roomId
 // Requirements 19.12: Real-time data push via WebSocket
@@ -62,14 +80,11 @@ func (h *WebSocketHandler) HandleDanmaku(c echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, "room ID is required")
 	}
 
-	// 获取 tenant schema
-	tenantSchema := "tenant_" + tenantID
-
 	// 从 query 参数获取 token 并解析用户信息
 	var userID, nickname, avatar string
 	token := c.QueryParam("token")
 	if token != "" {
-		userID, nickname, avatar = h.parseUserFromToken(token, tenantSchema)
+		userID, nickname, avatar = h.parseUserFromToken(c.Request().Context(), token, tenantID)
 	}
 
 	if userID != "" {
@@ -151,38 +166,74 @@ func (h *WebSocketHandler) sendExplainingProductToClient(client *websocket.Clien
 }
 
 // parseUserFromToken 从 JWT token 解析用户信息，并从数据库查询昵称和头像
-func (h *WebSocketHandler) parseUserFromToken(tokenString, tenantSchema string) (userID, nickname, avatar string) {
-	if h.jwtSecret == "" {
-		return
+func (h *WebSocketHandler) parseUserFromToken(ctx context.Context, tokenString, tenantID string) (userID, nickname, avatar string) {
+	var secrets []string
+	if h.jwtSecretProvider != nil && tenantID != "" {
+		if dynamicSecret := h.jwtSecretProvider.GetUserSecret(ctx, tenantID); dynamicSecret != "" {
+			secrets = append(secrets, dynamicSecret)
+		}
+	}
+	if h.jwtSecret != "" {
+		if len(secrets) == 0 || secrets[0] != h.jwtSecret {
+			secrets = append(secrets, h.jwtSecret)
+		}
+	}
+	if len(secrets) == 0 {
+		return "", "", ""
 	}
 
-	token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
-		return []byte(h.jwtSecret), nil
-	})
-	if err != nil || !token.Valid {
-		return
+	var token *jwt.Token
+	for _, secret := range secrets {
+		parsed, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
+			if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+				return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
+			}
+			return []byte(secret), nil
+		})
+		if err == nil && parsed != nil && parsed.Valid {
+			token = parsed
+			break
+		}
+	}
+	if token == nil {
+		return "", "", ""
 	}
 
 	claims, ok := token.Claims.(jwt.MapClaims)
 	if !ok {
-		return
+		return "", "", ""
 	}
 
-	if id, ok := claims["user_id"].(string); ok {
-		userID = id
+	if tokenTenantID, _ := claims["tenant_id"].(string); tokenTenantID != "" && tenantID != "" && database.GetSchemaName(tokenTenantID) != database.GetSchemaName(tenantID) {
+		return "", "", ""
+	}
+
+	userID, _ = claims["user_id"].(string)
+	if userID == "" {
+		return "", "", ""
 	}
 
 	// 从数据库查询用户昵称和头像
-	if userID != "" && h.db != nil && tenantSchema != "" {
-		query := `SELECT nickname, avatar FROM ` + tenantSchema + `.members WHERE id = $1`
-		err := h.db.QueryRow(context.Background(), query, userID).Scan(&nickname, &avatar)
+	if h.memberLookup != nil {
+		nickname, avatar = h.memberLookup(ctx, tenantID, userID)
+	} else if h.db != nil && tenantID != "" {
+		schema := database.GetSchemaName(tenantID)
+		err := h.db.QueryRow(ctx, buildMemberProfileQuery(schema), userID).Scan(&nickname, &avatar)
 		if err != nil {
 			// 查询失败，使用默认值
 			nickname = "用户"
+			avatar = ""
 		}
+	} else if h.liveScreenService != nil && tenantID != "" {
+		nickname, avatar = h.liveScreenService.GetUserInfo(ctx, tenantID, userID)
 	}
 
-	return
+	nickname = strings.TrimSpace(nickname)
+	if nickname == "" {
+		nickname = "用户"
+	}
+
+	return userID, nickname, avatar
 }
 
 // GetConnectionStats returns WebSocket connection statistics

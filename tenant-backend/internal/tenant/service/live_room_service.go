@@ -560,6 +560,7 @@ func (s *LiveRoomService) GetUserInfo(ctx context.Context, tenantID, userID stri
 	}
 
 	// If nickname is empty, return default
+	nickname = strings.TrimSpace(nickname)
 	if nickname == "" {
 		nickname = "用户"
 	}

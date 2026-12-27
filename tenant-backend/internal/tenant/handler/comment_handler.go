@@ -1,8 +1,10 @@
 ﻿package handler
 
 import (
+	"context"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"live-commerce-tenant/api/models"
 	"live-commerce-tenant/internal/tenant/repository"
@@ -571,6 +573,32 @@ func (h *CommentHandler) CheckSensitiveWords(c echo.Context) error {
 
 // ========== User Endpoints (for mini program / H5) ==========
 
+func resolveCommentUserInfo(
+	ctx context.Context,
+	tenantID, memberID, ctxNickname, ctxAvatar string,
+	lookup func(context.Context, string, string) (string, string),
+) (string, string) {
+	ctxNickname = strings.TrimSpace(ctxNickname)
+	ctxAvatar = strings.TrimSpace(ctxAvatar)
+
+	if memberID != "" && memberID != "anonymous" && lookup != nil && (ctxNickname == "" || ctxNickname == "用户" || ctxAvatar == "") {
+		dbNickname, dbAvatar := lookup(ctx, tenantID, memberID)
+		dbNickname = strings.TrimSpace(dbNickname)
+		dbAvatar = strings.TrimSpace(dbAvatar)
+		if (ctxNickname == "" || ctxNickname == "用户") && dbNickname != "" {
+			ctxNickname = dbNickname
+		}
+		if ctxAvatar == "" && dbAvatar != "" {
+			ctxAvatar = dbAvatar
+		}
+	}
+
+	if ctxNickname == "" {
+		ctxNickname = "用户"
+	}
+	return ctxNickname, ctxAvatar
+}
+
 // UserSendComment sends a comment from a user
 // POST /api/v1/user/live/rooms/:id/comments
 func (h *CommentHandler) UserSendComment(c echo.Context) error {
@@ -585,21 +613,23 @@ func (h *CommentHandler) UserSendComment(c echo.Context) error {
 	}
 
 	// Get user info from context (set by UserAuthMiddleware)
-	memberID := c.Get("user_id")
-	if memberID == nil {
+	memberID, _ := c.Get("user_id").(string)
+	if memberID == "" {
 		memberID = "anonymous"
 	}
-	nickname := c.Get("nickname")
-	if nickname == nil {
-		nickname = "用户"
-	}
-	avatar := c.Get("avatar")
-	if avatar == nil {
-		avatar = ""
-	}
+	ctxNickname, _ := c.Get("nickname").(string)
+	ctxAvatar, _ := c.Get("avatar").(string)
+	nickname, avatar := resolveCommentUserInfo(
+		c.Request().Context(),
+		tenantID,
+		memberID,
+		ctxNickname,
+		ctxAvatar,
+		h.commentService.GetUserInfo,
+	)
 
 	// Check if user can comment
-	canComment, reason := h.commentService.CanUserComment(c.Request().Context(), tenantID, roomID, memberID.(string))
+	canComment, reason := h.commentService.CanUserComment(c.Request().Context(), tenantID, roomID, memberID)
 	if !canComment {
 		return echo.NewHTTPError(http.StatusForbidden, reason)
 	}
@@ -617,7 +647,7 @@ func (h *CommentHandler) UserSendComment(c echo.Context) error {
 	// Create comment with sensitive word filtering
 	comment, checkResult, err := h.commentService.CreateCommentWithFilter(
 		c.Request().Context(), tenantID, &req,
-		memberID.(string), nickname.(string), avatar.(string),
+		memberID, nickname, avatar,
 	)
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to send comment")

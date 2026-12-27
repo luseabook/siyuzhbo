@@ -921,8 +921,8 @@ func (r *LiveScreenRepository) ListDanmaku(ctx context.Context, tenantID string,
 
 	// Query danmaku
 	query := fmt.Sprintf(`
-		SELECT c.id, c.room_id, c.member_id, COALESCE(c.nickname, m.nickname, '用户') as nickname,
-			   COALESCE(c.avatar, m.avatar, '') as avatar, c.content, c.is_official, 
+		SELECT c.id, c.room_id, c.member_id, COALESCE(NULLIF(NULLIF(TRIM(c.nickname), ''), '用户'), NULLIF(TRIM(m.nickname), ''), '用户') as nickname,
+			   COALESCE(NULLIF(c.avatar, ''), m.avatar, '') as avatar, c.content, c.is_official, 
 			   COALESCE(c.is_pinned, false) as is_pinned, c.created_at
 		FROM %s.room_comments c
 		LEFT JOIN %s.members m ON c.member_id = m.id
@@ -1335,16 +1335,24 @@ func (r *LiveScreenRepository) MuteUser(ctx context.Context, tenantID, roomID, m
 	
 	// First try room_comments (most recent message)
 	commentQuery := fmt.Sprintf(`
-		SELECT nickname, avatar FROM %s.room_comments 
+		SELECT COALESCE(NULLIF(TRIM(nickname), ''), ''), COALESCE(avatar, '') FROM %s.room_comments 
 		WHERE room_id = $1 AND member_id = $2 
 		ORDER BY created_at DESC LIMIT 1
 	`, schema)
 	r.db.Pool().QueryRow(ctx, commentQuery, roomID, memberID).Scan(&nickname, &avatar)
 	
 	// If not found, try members table
-	if nickname == "" {
-		memberQuery := fmt.Sprintf(`SELECT nickname, avatar FROM %s.members WHERE id = $1`, schema)
-		r.db.Pool().QueryRow(ctx, memberQuery, memberID).Scan(&nickname, &avatar)
+	if nickname == "" || nickname == "用户" {
+		memberQuery := fmt.Sprintf(`SELECT COALESCE(NULLIF(TRIM(nickname), ''), ''), COALESCE(avatar, '') FROM %s.members WHERE id = $1`, schema)
+		var dbNickname, dbAvatar string
+		if err := r.db.Pool().QueryRow(ctx, memberQuery, memberID).Scan(&dbNickname, &dbAvatar); err == nil {
+			if dbNickname != "" {
+				nickname = dbNickname
+			}
+			if avatar == "" {
+				avatar = dbAvatar
+			}
+		}
 	}
 	
 	// Default nickname if still empty

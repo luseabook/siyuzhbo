@@ -1309,8 +1309,9 @@ func (s *PaymentService) HandleHuifuNotifyPublic(ctx context.Context, tenantID s
 
 // Helper to fetch user info and trigger callback after success
 func (s *PaymentService) triggerPaymentSuccess(ctx context.Context, tenantID string, order *models.Order, paidAmount float64) {
+	schema := database.GetSchemaName(tenantID)
 	var nickname, avatar string
-	err := s.db.Pool().QueryRow(ctx, fmt.Sprintf("SELECT nickname, avatar FROM tenant_%s.members WHERE id = $1", tenantID), order.MemberID).Scan(&nickname, &avatar)
+	err := s.db.Pool().QueryRow(ctx, fmt.Sprintf(`SELECT COALESCE(NULLIF(TRIM(nickname), ''), '某用户'), COALESCE(avatar, '') FROM %s.members WHERE id = $1`, schema), order.MemberID).Scan(&nickname, &avatar)
 	if err != nil {
 		s.log.Warn("Failed to fetch user info for broadcast", "error", err, "user_id", order.MemberID)
 		nickname = "某用户"
